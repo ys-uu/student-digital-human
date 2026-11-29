@@ -18,6 +18,12 @@ public final class RedisKeys {
     /** 退出登录的 JWT 黑名单，TTL 为该 token 剩余有效期 */
     public static final String TOKEN_BLACKLIST = "ai_tutor:auth:blacklist:%s";
 
+    /** refresh token 白名单，参数为 jti，value 为 userId，TTL 7 天；刷新接口必校验 */
+    public static final String REFRESH_WHITELIST = "ai_tutor:auth:refresh:whitelist:%s";
+
+    /** 用户有效 refresh jti 集合（SET），参数为 userId，支撑登出清理与未来全设备下线 */
+    public static final String REFRESH_USER_SET = "ai_tutor:auth:refresh:user:%s";
+
     /** 用户权限码集合缓存，value 为权限码 JSON 数组，TTL 24h 兜底，角色/权限变更时按 userId 主动清除 */
     public static final String USER_PERMS = "ai_tutor:rbac:perms:%s";
 
@@ -43,4 +49,32 @@ public final class RedisKeys {
 
     /** IP 维度登录锁定标记，TTL 即锁定时长 */
     public static final String LOGIN_LOCK_IP = "ai_tutor:auth:login:lock:ip:%s";
+
+    // ==================== 私信实时通道（v1.7） ====================
+
+    /**
+     * 用户在线连接前缀；实际 key 追加 sessionId，每个连接独立 TTL。
+     */
+    public static final String WS_ONLINE = "ai_tutor:ws:online:%s";
+
+    /**
+     * 私信推送广播频道（Redis Pub/Sub）。
+     * 单实例部署时本实例既发布又订阅，收到自己发布的消息需去重；
+     * 多实例部署时保证跨实例投递可达。
+     */
+    public static final String WS_PRIVATE_CHANNEL = "ai_tutor:ws:private";
+
+    /**
+     * 离线同步游标：记录某用户已确认同步到的最大消息ID。
+     * 客户端重连时优先携带本地游标，未携带时回退到该键值。
+     */
+    public static final String WS_SYNC_CURSOR = "ai_tutor:ws:sync:%s";
+
+    // ==================== 数据大屏 / 消息发号 ====================
+
+    /** 大屏图表聚合快照缓存前缀，实际 key 追加“天数:课程ID”，TTL 60s + 随机抖动 */
+    public static final String DASHBOARD_ANALYTICS_PREFIX = "dashboard:analytics:";
+
+    /** 会话级消息序号发号器，参数为会话ID，value 为当前 seq，TTL 7 天 */
+    public static final String MESSAGE_SEQ = "ai_tutor:seq:conv:%s";
 }

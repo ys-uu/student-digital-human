@@ -1,10 +1,11 @@
 # 大学生辅助学习 AI 数字人系统 — API 接口文档
 
-> **文档版本**：v1.2（精简版）  
-> **编写日期**：2026-09-22（v1.2 修订：2026-11-09）  
-> **适用产品**：大学生辅助学习 AI 数字人系统（MVP 及后续迭代版本）  
+> **文档状态**：当前接口与后续规划  
+> **适用产品**：大学生辅助学习 AI 数字人系统  
 > **对接对象**：Web 前端（H5 / PC）、移动端 H5、第三方校园系统  
-> **接口总数**：86 个（v1.1 为 77 个，v1.2 新增扫码登录接口组 6 个、注册与短信登录接口 3 个）
+> **文档内容**：已实现接口说明、待完成接口规划及通用对接规范
+> **代码核对基线**：2026-11-28，当前工作区提交 `ae090c4`
+> **重要说明**：✅ 仅表示当前源码中已有对应路由及业务代码，不代表已经完成运行期联调或验收；后续代码变更后应同步更新本文档。
 
 ---
 
@@ -26,7 +27,9 @@
 14. [教师后台（FR-10）](#14-教师后台fr-10)
 15. [AI 能力接口](#15-ai-能力接口)
 16. [附录](#16-附录)
-17. [v1.3 架构扩展接口（服务拆分与 RAG）](#17-v13-架构扩展接口服务拆分与-rag)
+17. [架构扩展接口（服务拆分与 RAG）](#17-架构扩展接口服务拆分与-rag)
+18. [当前私信模块实现状态（MongoDB 版本）](#18-当前私信模块实现状态mongodb-版本)
+19. [私信模块后续工作规划](#19-私信模块后续工作规划)
 
 ---
 
@@ -34,32 +37,19 @@
 
 ### 1.1 编写目的
 
-本文档面向**前端开发、第三方对接方、测试工程师**等角色，提供"大学生辅助学习 AI 数字人系统"对外暴露的 RESTful API 接口全集。
-
-v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个功能需求保留一组核心接口，删掉重复通道、内部调试接口以及可由其他接口推导的数据出口。
+本文档面向**前端开发、第三方对接方、测试工程师**等角色，提供系统对外暴露的接口、数据结构、实时通信报文和后续接口规划。
 
 ### 1.2 阅读约定
 
-| 符号 | 含义 | 对应需求 |
+| 符号 | 含义 | 状态/范围 |
 | --- | --- | --- |
-| ✅ | MVP 阶段必须实现（P0） | FR-01~FR-05、FR-08 |
-| 🟡 | V1.1 迭代实现（P1） | FR-06、FR-07、FR-09 |
-| 🟢 | V2.0 实现（P2） | FR-10 |
+| ✅ | 当前源码已有对应接口 | 仅证明代码存在，仍需运行期联调与验收 |
+| 🟡 | 后续迭代接口 | 当前源码未实现，待开发 |
+| 🟢 | 后续扩展接口 | 当前源码未实现，可作为第二阶段功能 |
 | 🔒 | 需要鉴权 | - |
 | 📌 | 关键业务接口 | - |
 
-### 1.3 删减说明（v1.0 → v1.1）
-
-| 删减类别 | 被删接口示例 | 理由 |
-| --- | --- | --- |
-| 重复通道 | 非流式发消息、重新生成回答 | 流式消息接口已覆盖 |
-| 可推导数据 | 累计统计、掌握度详情、会话总结 | 由日报列表 / 掌握度列表 / 会话详情聚合可得 |
-| 管理侧冗余 CRUD | 课程 / 章节 / 知识点 / 试卷的增删改 | 收敛到教师后台「知识库维护」（FR-10） |
-| 内部调试接口 | RAG 检索、引导式答疑直调、切片查询、AI 审计日志 | 属于系统内部调用，不对外开放 |
-| 细分变体 | 图片上传、公式识别、单字典查询 | 并入通用上传 / OCR `mode` 参数 / 字典全量接口 |
-| 边缘场景 | 分享报告、家长查看、数据导出、通知设置 | 不在 FR-01~FR-10 功能范围内 |
-
-### 1.4 术语表
+### 1.3 术语表
 
 | 术语 | 解释 |
 | --- | --- |
@@ -70,14 +60,22 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 | 记忆曲线 | 艾宾浩斯遗忘曲线驱动的复习任务编排（FR-05） |
 | 掌握度 | 基于答题统计综合计算的知识点得分（0-100）（FR-08） |
 
-### 1.5 v1.2 变更记录（2026-11-09）
+### 1.4 当前代码实现范围
 
-| 变更项 | 内容 |
-| --- | --- |
-| ➕ 新增接口组 | 3.6~3.9 扫码登录（模拟扫码 + 白名单校验）共 6 个接口，均免鉴权 |
-| ✏️ 修改 3.1 | `login_type` 枚举语义明确：4=扫码登录（演示环境为模拟扫码） |
-| ✏️ 修改 2.6 | 错误码新增 `1010`（二维码已过期/不存在）；白名单拒绝复用 `1004` |
-| ➖ 不涉及表结构 | 二维码会话存内存/Redis（TTL 120s），白名单走配置文件 `qr.login.whitelist`，无需新建表、无需改 `sys_user` |
+本次按 `backend/src/main/java` 中的 Controller 映射逐项核对，共识别 **40 个 HTTP 路由方法**，其中包含 1 个为兼容旧代码而保留的登录接口。WebSocket 端点不计入该数量。
+
+| 业务域 | 当前代码情况 | 对应章节 |
+| --- | --- | --- |
+| 认证、用户、短信与扫码 | 已有登录、注册、刷新、退出、当前用户、资料修改、短信和模拟扫码代码 | 3 |
+| RBAC | 已有角色、权限树、角色授权、用户列表和用户角色分配代码 | 16.7 补充清单 |
+| 通用文件 | 已有 MinIO 预签名上传、上传确认、下载地址和文件列表代码 | 17.3 |
+| 私信 | 已有 8 个 HTTP 接口及 `/ws/private` WebSocket 通道 | 18 |
+| 教师快捷作业 | 仅有 `POST /api/v1/teacher/homework/quick`，不代表完整作业模块已实现 | 16.7 补充清单 |
+| 教务数据大屏 | 已有概览接口及 WebSocket 推送代码 | 16.7 补充清单 |
+| 健康检查与旧登录 | 已有 `/api/v1/health`；旧 `/api/v1/user/login` 仅为兼容保留 | 16 |
+| 课程、知识库、数字人、AI 会话、作业错题、学习计划、统计报告、课堂备考、通知、教师学情、AI 能力 | 当前未找到对应业务 Controller，统一按待开发接口管理 | 4～15、17.2、17.4～17.6 |
+
+> 文档中的数据库表、字段和返回结构仍需在开发时与增量 SQL、DTO/VO 同步复核。历史规划内容保留用于开发，不再以“✅”表示尚未编码的接口。
 
 ---
 
@@ -168,10 +166,14 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 | 1002 / 1003 | Token 无效 / 过期 | 重新登录或刷新 |
 | 1004 / 1005 | 权限不足 / 资源不存在 | 提示用户 |
 | 1006 | 操作过于频繁 | 稍后重试 |
-| 1010 | 二维码已过期或不存在 | 刷新二维码重新扫码（v1.2 新增） |
+| 1010 | 二维码已过期或不存在 | 刷新二维码重新扫码 |
 | 1011 | 短信验证码错误或已过期 | 重新获取验证码 |
 | 1012 | 账号已被禁用 | 提示用户联系管理员 |
-| 1013 | 触发反爬风控（可疑 UA、蜜罐路径、IP 封禁） | 停止自动化请求，稍后重试或联系管理员（v1.4 新增） |
+| 1013 | 触发反爬风控（可疑 UA、蜜罐路径、IP 封禁） | 停止自动化请求，稍后重试或联系管理员 |
+| 1014 | WebSocket 连接未认证（token 缺失或无效） | 重新登录后重连 |
+| 1015 | 无权与该用户私信（非同一课程师生） | 提示用户，不重试 |
+| 1016 | 教师之间不允许私信 | 提示用户，不重试 |
+| 1017 | 管理员不参与私信，请使用系统通知 | 提示用户，不重试 |
 | 2001 | 课程未开通 | 引导开通 |
 | 2003 | 作业已截止 | 提示截止 |
 | 2004 | 错题已解决 | 不再展示 |
@@ -276,7 +278,7 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 ### 3.6 生成登录二维码（免鉴权）  📌
 
-> **v1.2 新增**。模拟扫码登录的入口。二维码会话为一次性凭证 `qr_token`，**服务端存内存/Redis（TTL 120s），不落库**。白名单账号配置于服务端 `qr.login.whitelist`（逗号分隔），校验发生在 3.8 扫码这一步。
+> 模拟扫码登录的入口。二维码会话为一次性凭证 `qr_token`，**服务端存内存/Redis（TTL 120s），不落库**。白名单账号配置于服务端 `qr.login.whitelist`（逗号分隔），校验发生在 3.8 扫码这一步。
 > 生产上线时若接入真实 App/微信扫码，建议路径统一为 `/api/v1/auth/qr/*`，本组接口路径为当前后端实现的实际路径。
 
 - **接口**：`POST /qr/create`
@@ -294,7 +296,7 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 ### 3.7 轮询二维码状态（免鉴权）  📌
 
-> **v1.2 新增**。PC 端每 1.5s 调用一次。登录成功时响应结构与 3.1 登录接口一致（token / username / id / role），前端可直接复用登录逻辑。
+> PC 端每 1.5s 调用一次。登录成功时响应结构与 3.1 登录接口一致（token / username / id / role），前端可直接复用登录逻辑。
 
 - **接口**：`GET /qr/status?qrToken={qrToken}`
 
@@ -315,7 +317,7 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 ### 3.8 模拟扫码（免鉴权，演示环境专用）  🟡
 
-> **v1.2 新增**。模拟"手机扫码"动作：服务端在此步做**白名单校验** + 用户存在性校验。白名单拒绝时状态机置 5，返回 `code=403`（对应错误码 1004）；账号在白名单但 `sys_user` 无记录时同样拒绝。**生产环境中本接口由真实扫码端调用替代，不存在模拟语义。**
+> 本接口为演示环境模拟扫码接口，服务端执行白名单校验和用户存在性校验。白名单拒绝时状态机置 5，返回 `code=403`（对应错误码 1004）；用户不存在时同样拒绝。
 
 - **接口**：`POST /qr/scan`
 
@@ -336,7 +338,7 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 ### 3.9 扫码确认 / 取消（免鉴权）  🟡
 
-> **v1.2 新增**。手机端的两步收尾动作；确认成功后签发 JWT 并把状态置 2，PC 端在 3.7 轮询中取得 token 完成登录。
+> 手机端的两步收尾动作；确认成功后签发 JWT 并把状态置 2，PC 端在 3.7 轮询中取得 token 完成登录。
 
 - **确认**：`POST /qr/confirm`，参数 `qrToken`，成功响应 `{code:200, msg:"登录成功"}`
 - **取消**：`POST /qr/cancel`，参数 `qrToken`，状态置 4
@@ -404,7 +406,6 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 > **对接表**：`course`、`chapter`、`knowledge_point`、`knowledge_document`  
 > **覆盖需求**：FR-02 课程知识智能导学（学习路径、知识点拆解）、FR-09 自定义课程导入  
-> **删减说明**：课程/章节/知识点的增删改统一收敛到教师后台（FR-10），学生侧只读。
 
 ### 4.1 课程列表（学生端）  🔒 📌
 
@@ -523,6 +524,8 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 ### 4.7 知识库文档上传  🔒
 
+> **口径调整**：本节为早期课程文档模型规划。新开发的 RAG 知识库统一采用第 17.3～17.4 章的“预签名上传 + 知识库挂载 + 入库”流程，不再重复实现本节旧上传链路。
+
 - **接口**：`POST /api/v1/courses/{course_id}/documents`
 - **说明**：上传教材 / 课件 / 习题册，返回文档 ID 后触发解析（4.8）。
 
@@ -557,7 +560,7 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 ## 5. 数字人伴侣（FR-01）
 
-> **对接表**：`digital_human_config`  
+> **对接表**：`avatar_config`
 > **覆盖需求**：FR-01 数字人学习陪伴 —— 统一入口、形象自定义、语音文字动作、情绪反馈、状态感知
 
 ### 5.1 获取数字人配置  🔒 📌
@@ -618,7 +621,7 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 }
 ```
 
-> 情绪反馈（FR-01）通过 6.5 消息点赞/点踩接口实现；语音文字动作通过 6.2 流式消息（含 `audio_url`）与 5.2 `action_config` 实现，不再单设接口。
+> 情绪反馈（FR-01）通过 6.5 消息点赞/点踩接口实现；语音文字动作通过 6.2 流式消息（含 `audio_url`）与 5.2 `action_config` 实现。
 
 ---
 
@@ -626,7 +629,6 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 
 > **对接表**：`chat_session`、`chat_message`  
 > **覆盖需求**：FR-02 数字人讲解、FR-03 AI 智能答疑 —— 自然语言提问、拍照搜题、引导式作答、多轮追问  
-> **删减说明**：删除非流式发消息与重新生成接口，统一走流式通道。
 
 ### 6.1 创建会话  🔒 📌
 
@@ -655,6 +657,8 @@ v1.1 版本以功能需求表（FR-01~FR-10）为准绳做了**瘦身**：每个
 ```
 
 ### 6.2 发送消息（流式，文字/语音/图片统一）  🔒 📌
+
+> **口径调整**：本节保留早期 Java 流式接口模型；架构调整后的新开发统一使用第 17.5.1 节 Python AI 服务路径，避免同时维护两条流式对话链路。
 
 - **接口**：`POST /api/v1/chat/sessions/{session_id}/messages/stream`
 - **覆盖需求**：FR-03 全部四项能力：
@@ -758,7 +762,6 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 > **对接表**：`question`、`homework`、`homework_question`、`homework_submission`  
 > **覆盖需求**：FR-04 作业与习题辅导 —— 作业智能分析、错题本、同类题推荐、完成提醒  
-> **删减说明**：作业批阅（教师侧）见 7.10；错题本拆到第 8 章；完成提醒见第 13 章通知。
 
 ### 7.1 题目详情  🔒
 
@@ -933,9 +936,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 ## 8. 错题本（FR-04）
 
-> **对接表**：`wrong_book`、`answer_record`  
+> **对接表**：`wrong_question`、`answer_record`
 > **覆盖需求**：FR-04 错题本  
-> **删减说明**：删除手动加入错题与错题重练接口 —— 错题由答题记录自动汇总（7.7），重练由同类题推荐（7.2）覆盖。
 
 ### 8.1 错题列表  🔒 📌
 
@@ -987,9 +989,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 ## 9. 预习复习与学习计划（FR-05）
 
-> **对接表**：`study_plan`、`plan_task`  
+> **对接表**：`study_plan`、`review_reminder`
 > **覆盖需求**：FR-05 预习与复习规划 —— 预习清单、复习计划、记忆曲线、抽背默写速记  
-> **删减说明**：删除任务跳过/提醒修改/进度手动更新 —— 进度由完成任务自动推进，提醒由通知中心统一发送。
 
 ### 9.1 学习计划列表  🔒
 
@@ -1092,9 +1093,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 ## 10. 学习统计与掌握度（FR-08）
 
-> **对接表**：`study_stat`、`knowledge_mastery`  
+> **对接表**：`study_stat_daily`、`knowledge_mastery`
 > **覆盖需求**：FR-08 学习数据与成长报告 —— 学情统计、掌握度雷达图数据源  
-> **删减说明**：删除掌握度详情与手动重算 —— 列表已含单知识点数据，重算由答题事件异步触发。
 
 ### 10.1 今日学情统计  🔒
 
@@ -1168,7 +1168,6 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 > **对接表**：`growth_report`  
 > **覆盖需求**：FR-08 学情统计、掌握度雷达图、周月诊断建议  
-> **删减说明**：删除任务进度接口（复用 4.9）、分享与家长查看接口（不在功能表内）。
 
 ### 11.1 报告列表  🔒
 
@@ -1232,7 +1231,6 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 > **对接表**：`exam_paper`、`courseware`  
 > **覆盖需求**：FR-06 课件解析、录音转写（实时追问走 6.2 流式消息）；FR-07 真题解析、考点串讲（押题训练出题走 7.3）  
-> **删减说明**：删除试卷 CRUD（V2.0 教师后台统一维护）。
 
 ### 12.1 试卷列表  🔒 🟡
 
@@ -1313,7 +1311,6 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 > **对接表**：`notification`  
 > **覆盖需求**：FR-04 完成提醒、FR-05 记忆曲线复习提醒（提醒统一走通知中心）  
-> **删减说明**：删除通知详情/全部已读/通知设置 —— 列表已含内容，逐条已读足够，偏好设置并入用户资料。
 
 ### 13.1 通知列表  🔒
 
@@ -1349,7 +1346,6 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 > **对接表**：`sys_user`、`class_info`、`class_member`、`course`、`knowledge_point`、`question`  
 > **覆盖需求**：FR-10 教师 / 管理后台 —— 知识库维护、作业发布批阅统计、班级监控预警  
-> **删减说明**：班级/课程/知识点/题库的常规 CRUD 全部收敛为「批量导入 + 标签维护」两条维护通道；作业发布与批阅见 7.10 / 7.11。
 
 ### 14.1 教师工作台概览（班级监控预警）  🔒 🟢 📌
 
@@ -1376,7 +1372,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 - **接口**：`GET /api/v1/teacher/classes/{class_id}/analysis`
 - **Query**：`course_id`、`start_date`、`end_date`
-- **响应 data**：班级平均学习时长、作业完成率、知识点掌握度分布（含班级维度掌握度，替代单独的班级掌握度接口）。
+- **响应 data**：班级平均学习时长、作业完成率、知识点掌握度分布（含班级维度掌握度）。
 
 ### 14.3 学员个人学情  🔒 🟢 📌
 
@@ -1399,7 +1395,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 ### 14.4 作业统计  🔒 🟢 📌
 
 - **接口**：`GET /api/v1/teacher/homeworks/{homework_id}/stats`
-- **覆盖需求**：FR-10 作业统计（含整班提交情况，替代单独的提交列表接口）。
+- **覆盖需求**：FR-10 作业统计，包含整班提交情况。
 
 **响应 data**
 
@@ -1437,7 +1433,6 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 ## 15. AI 能力接口
 
 > **覆盖需求**：FR-01 语音（TTS/ASR）、FR-03 拍照搜题（OCR）  
-> **删减说明**：删除 RAG 检索、引导式答疑直调、公式识别独立接口、AI 审计日志 —— RAG 与引导式答疑由 6.2 流式消息内部完成；公式识别并入 OCR 的 `mode` 参数；审计日志为内部合规功能。
 
 ### 15.1 TTS 语音合成  🔒
 
@@ -1491,7 +1486,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 ### 16.1 全部字典（前端启动缓存）  🔒
 
 - **接口**：`GET /api/v1/dicts/all`
-- **说明**：一次性返回 `subject_type`、`scene_type`、`question_type`、`plan_type` 等全部枚举字典，替代逐个字典查询。
+- **说明**：一次性返回 `subject_type`、`scene_type`、`question_type`、`plan_type` 等全部枚举字典，前端无需逐个查询。
 
 **响应 data**
 
@@ -1503,6 +1498,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 ```
 
 ### 16.2 通用文件上传  🔒
+
+> **口径调整**：新开发的上传场景优先使用第 17.3 章 MinIO 预签名直传流程；本节后端中转上传接口仅作为可选兼容能力，当前源码未实现。
 
 - **接口**：`POST /api/v1/files/upload`
 - **请求**：multipart/form-data，`file` 字段；`biz_type` 可选标注用途（`image`/`audio`/`doc`）。
@@ -1547,71 +1544,71 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 | FR-09 多学科全覆盖 | 公共课、专业课适配、自定义课程导入 | 4.1（subject_type 筛选）/ 4.3 / 4.7 / 4.8 |
 | FR-10 教师 / 管理后台 | 知识库维护、作业发布批阅统计、班级监控预警 | 14.1~14.7 / 7.10 / 7.11 |
 
-### 16.7 接口清单汇总（86 个）
+### 16.7 基础接口清单汇总
 
-| 序号 | 模块 | 接口名称 | Method | Path | 版本 |
+| 序号 | 模块 | 接口名称 | Method | Path | 代码状态 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 认证 | 登录 | POST | /api/v1/auth/login | ✅ |
 | 2 | 认证 | 刷新令牌 | POST | /api/v1/auth/refresh | ✅ |
 | 3 | 认证 | 退出登录 | POST | /api/v1/auth/logout | ✅ |
 | 4 | 认证 | 当前用户信息 | GET | /api/v1/auth/me | ✅ |
 | 5 | 用户 | 更新个人信息（含改密） | PATCH | /api/v1/users/me | ✅ |
-| 6 | 课程 | 课程列表 | GET | /api/v1/courses | ✅ |
-| 7 | 课程 | 课程详情 | GET | /api/v1/courses/{course_id} | ✅ |
+| 6 | 课程 | 课程列表 | GET | /api/v1/courses | 🟡 |
+| 7 | 课程 | 课程详情 | GET | /api/v1/courses/{course_id} | 🟡 |
 | 8 | 课程 | 自定义课程导入 | POST | /api/v1/courses | 🟡 |
-| 9 | 课程 | 章节树 | GET | /api/v1/courses/{course_id}/chapters | ✅ |
-| 10 | 知识点 | 知识点列表 | GET | /api/v1/chapters/{chapter_id}/knowledge-points | ✅ |
-| 11 | 知识点 | 课程知识点聚合 | GET | /api/v1/courses/{course_id}/knowledge-points/summary | ✅ |
-| 12 | 知识库 | 文档上传 | POST | /api/v1/courses/{course_id}/documents | ✅ |
-| 13 | 知识库 | 触发解析 | POST | /api/v1/documents/{document_id}/parse | ✅ |
-| 14 | 通用 | 异步任务进度 | GET | /api/v1/tasks/{task_id} | ✅ |
-| 15 | 知识库 | 文档列表 | GET | /api/v1/courses/{course_id}/documents | ✅ |
-| 16 | 数字人 | 获取配置 | GET | /api/v1/digital-human/config | ✅ |
-| 17 | 数字人 | 更新配置（形象自定义） | PUT | /api/v1/digital-human/config | ✅ |
-| 18 | 数字人 | 欢迎语（状态感知） | GET | /api/v1/digital-human/greeting | ✅ |
-| 19 | 聊天 | 创建会话 | POST | /api/v1/chat/sessions | ✅ |
-| 20 | 聊天 | 流式发消息 | POST | /api/v1/chat/sessions/{session_id}/messages/stream | ✅ |
-| 21 | 聊天 | 会话列表 | GET | /api/v1/chat/sessions | ✅ |
-| 22 | 聊天 | 会话详情（历史） | GET | /api/v1/chat/sessions/{session_id} | ✅ |
-| 23 | 聊天 | 消息反馈（情绪反馈） | POST | /api/v1/chat/messages/{message_id}/feedback | ✅ |
-| 24 | 聊天 | 结束会话 | POST | /api/v1/chat/sessions/{session_id}/close | ✅ |
-| 25 | 题库 | 题目详情 | GET | /api/v1/questions/{question_id} | ✅ |
-| 26 | 题库 | 同类题推荐 | GET | /api/v1/questions/{question_id}/similar | ✅ |
+| 9 | 课程 | 章节树 | GET | /api/v1/courses/{course_id}/chapters | 🟡 |
+| 10 | 知识点 | 知识点列表 | GET | /api/v1/chapters/{chapter_id}/knowledge-points | 🟡 |
+| 11 | 知识点 | 课程知识点聚合 | GET | /api/v1/courses/{course_id}/knowledge-points/summary | 🟡 |
+| 12 | 知识库 | 文档上传 | POST | /api/v1/courses/{course_id}/documents | 🟡 |
+| 13 | 知识库 | 触发解析 | POST | /api/v1/documents/{document_id}/parse | 🟡 |
+| 14 | 通用 | 异步任务进度 | GET | /api/v1/tasks/{task_id} | 🟡 |
+| 15 | 知识库 | 文档列表 | GET | /api/v1/courses/{course_id}/documents | 🟡 |
+| 16 | 数字人 | 获取配置 | GET | /api/v1/digital-human/config | 🟡 |
+| 17 | 数字人 | 更新配置（形象自定义） | PUT | /api/v1/digital-human/config | 🟡 |
+| 18 | 数字人 | 欢迎语（状态感知） | GET | /api/v1/digital-human/greeting | 🟡 |
+| 19 | 聊天 | 创建会话 | POST | /api/v1/chat/sessions | 🟡 |
+| 20 | 聊天 | 流式发消息 | POST | /api/v1/chat/sessions/{session_id}/messages/stream | 🟡 |
+| 21 | 聊天 | 会话列表 | GET | /api/v1/chat/sessions | 🟡 |
+| 22 | 聊天 | 会话详情（历史） | GET | /api/v1/chat/sessions/{session_id} | 🟡 |
+| 23 | 聊天 | 消息反馈（情绪反馈） | POST | /api/v1/chat/messages/{message_id}/feedback | 🟡 |
+| 24 | 聊天 | 结束会话 | POST | /api/v1/chat/sessions/{session_id}/close | 🟡 |
+| 25 | 题库 | 题目详情 | GET | /api/v1/questions/{question_id} | 🟡 |
+| 26 | 题库 | 同类题推荐 | GET | /api/v1/questions/{question_id}/similar | 🟡 |
 | 27 | 题库 | AI 智能出题 | POST | /api/v1/questions/ai-generate | 🟡 |
-| 28 | 作业 | 学生作业列表 | GET | /api/v1/homeworks | ✅ |
-| 29 | 作业 | 作业详情（智能分析） | GET | /api/v1/homeworks/{homework_id} | ✅ |
-| 30 | 作业 | 开始作答 | POST | /api/v1/homeworks/{homework_id}/start | ✅ |
-| 31 | 作业 | 提交单题 | POST | /api/v1/homeworks/submissions/{submission_id}/answers | ✅ |
-| 32 | 作业 | 提交整份 | POST | /api/v1/homeworks/submissions/{submission_id}/submit | ✅ |
-| 33 | 作业 | 提交记录查询 | GET | /api/v1/homeworks/{homework_id}/submission | ✅ |
+| 28 | 作业 | 学生作业列表 | GET | /api/v1/homeworks | 🟡 |
+| 29 | 作业 | 作业详情（智能分析） | GET | /api/v1/homeworks/{homework_id} | 🟡 |
+| 30 | 作业 | 开始作答 | POST | /api/v1/homeworks/{homework_id}/start | 🟡 |
+| 31 | 作业 | 提交单题 | POST | /api/v1/homeworks/submissions/{submission_id}/answers | 🟡 |
+| 32 | 作业 | 提交整份 | POST | /api/v1/homeworks/submissions/{submission_id}/submit | 🟡 |
+| 33 | 作业 | 提交记录查询 | GET | /api/v1/homeworks/{homework_id}/submission | 🟡 |
 | 34 | 作业 | 教师批改 | PATCH | /api/v1/homeworks/submissions/{submission_id}/grade | 🟢 |
 | 35 | 作业 | 教师发布作业 | POST | /api/v1/homeworks | 🟢 |
-| 36 | 错题 | 错题列表 | GET | /api/v1/wrong-book | ✅ |
-| 37 | 错题 | 标记已掌握 | POST | /api/v1/wrong-book/{id}/resolve | ✅ |
-| 38 | 错题 | 错题统计 | GET | /api/v1/wrong-book/stats | ✅ |
-| 39 | 计划 | 计划列表 | GET | /api/v1/study-plans | ✅ |
-| 40 | 计划 | 创建计划（预习清单） | POST | /api/v1/study-plans | ✅ |
-| 41 | 计划 | 计划详情（含任务） | GET | /api/v1/study-plans/{plan_id} | ✅ |
-| 42 | 计划 | 今日任务 | GET | /api/v1/plan-tasks/today | ✅ |
-| 43 | 计划 | 完成任务 | POST | /api/v1/plan-tasks/{task_id}/finish | ✅ |
-| 44 | 计划 | AI 复习计划（记忆曲线） | POST | /api/v1/study-plans/ai-generate | ✅ |
+| 36 | 错题 | 错题列表 | GET | /api/v1/wrong-book | 🟡 |
+| 37 | 错题 | 标记已掌握 | POST | /api/v1/wrong-book/{id}/resolve | 🟡 |
+| 38 | 错题 | 错题统计 | GET | /api/v1/wrong-book/stats | 🟡 |
+| 39 | 计划 | 计划列表 | GET | /api/v1/study-plans | 🟡 |
+| 40 | 计划 | 创建计划（预习清单） | POST | /api/v1/study-plans | 🟡 |
+| 41 | 计划 | 计划详情（含任务） | GET | /api/v1/study-plans/{plan_id} | 🟡 |
+| 42 | 计划 | 今日任务 | GET | /api/v1/plan-tasks/today | 🟡 |
+| 43 | 计划 | 完成任务 | POST | /api/v1/plan-tasks/{task_id}/finish | 🟡 |
+| 44 | 计划 | AI 复习计划（记忆曲线） | POST | /api/v1/study-plans/ai-generate | 🟡 |
 | 45 | 计划 | 考前冲刺计划 | POST | /api/v1/study-plans/exam-sprint | 🟡 |
-| 46 | 统计 | 今日学情 | GET | /api/v1/study-stats/today | ✅ |
-| 47 | 统计 | 每日学情（趋势） | GET | /api/v1/study-stats/daily | ✅ |
-| 48 | 统计 | 累计学情 | GET | /api/v1/study-stats/total | ✅ |
-| 49 | 统计 | 掌握度列表（雷达图） | GET | /api/v1/mastery | ✅ |
-| 50 | 报告 | 报告列表 | GET | /api/v1/growth-reports | ✅ |
-| 51 | 报告 | 报告详情 | GET | /api/v1/growth-reports/{report_id} | ✅ |
-| 52 | 报告 | 生成报告 | POST | /api/v1/growth-reports/generate | ✅ |
+| 46 | 统计 | 今日学情 | GET | /api/v1/study-stats/today | 🟡 |
+| 47 | 统计 | 每日学情（趋势） | GET | /api/v1/study-stats/daily | 🟡 |
+| 48 | 统计 | 累计学情 | GET | /api/v1/study-stats/total | 🟡 |
+| 49 | 统计 | 掌握度列表（雷达图） | GET | /api/v1/mastery | 🟡 |
+| 50 | 报告 | 报告列表 | GET | /api/v1/growth-reports | 🟡 |
+| 51 | 报告 | 报告详情 | GET | /api/v1/growth-reports/{report_id} | 🟡 |
+| 52 | 报告 | 生成报告 | POST | /api/v1/growth-reports/generate | 🟡 |
 | 53 | 试卷 | 试卷列表 | GET | /api/v1/exam-papers | 🟡 |
 | 54 | 试卷 | 试卷详情（真题解析） | GET | /api/v1/exam-papers/{paper_id} | 🟡 |
 | 55 | 试卷 | 试卷智能解析 | POST | /api/v1/exam-papers/smart-parse | 🟡 |
 | 56 | 课件 | 上传课堂资料 | POST | /api/v1/courses/{course_id}/courseware | 🟡 |
 | 57 | 课件 | 触发解析（ASR） | POST | /api/v1/courseware/{ware_id}/parse | 🟡 |
 | 58 | 课件 | 课件列表与解析结果 | GET | /api/v1/courses/{course_id}/courseware | 🟡 |
-| 59 | 通知 | 通知列表 | GET | /api/v1/notifications | ✅ |
-| 60 | 通知 | 标记已读 | POST | /api/v1/notifications/{id}/read | ✅ |
-| 61 | 通知 | 未读数 | GET | /api/v1/notifications/unread-count | ✅ |
+| 59 | 通知 | 通知列表 | GET | /api/v1/notifications | 🟡 |
+| 60 | 通知 | 标记已读 | POST | /api/v1/notifications/{id}/read | 🟡 |
+| 61 | 通知 | 未读数 | GET | /api/v1/notifications/unread-count | 🟡 |
 | 62 | 教师 | 工作台概览（预警） | GET | /api/v1/teacher/dashboard | 🟢 |
 | 63 | 教师 | 班级学情分析 | GET | /api/v1/teacher/classes/{class_id}/analysis | 🟢 |
 | 64 | 教师 | 学员个人学情 | GET | /api/v1/teacher/students/{user_id}/profile | 🟢 |
@@ -1619,25 +1616,47 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 | 66 | 教师 | 知识点批量导入 | POST | /api/v1/teacher/knowledge-points/batch-import | 🟢 |
 | 67 | 教师 | 知识点标签调整 | PATCH | /api/v1/teacher/knowledge-points/{kp_id}/tags | 🟢 |
 | 68 | 教师 | 题目批量导入 | POST | /api/v1/teacher/questions/batch-import | 🟢 |
-| 69 | AI | TTS 合成 | POST | /api/v1/ai/tts/synthesize | ✅ |
-| 70 | AI | ASR 识别 | POST | /api/v1/ai/asr/recognize | ✅ |
-| 71 | AI | OCR 识别（含拍照搜题） | POST | /api/v1/ai/ocr/recognize | ✅ |
-| 72 | 通用 | 全部字典 | GET | /api/v1/dicts/all | ✅ |
-| 73 | 通用 | 文件上传 | POST | /api/v1/files/upload | ✅ |
+| 69 | AI | TTS 合成 | POST | /api/v1/ai/tts/synthesize | 🟡 |
+| 70 | AI | ASR 识别 | POST | /api/v1/ai/asr/recognize | 🟡 |
+| 71 | AI | OCR 识别（含拍照搜题） | POST | /api/v1/ai/ocr/recognize | 🟡 |
+| 72 | 通用 | 全部字典 | GET | /api/v1/dicts/all | 🟡 |
+| 73 | 通用 | 文件上传 | POST | /api/v1/files/upload | 🟡 |
 | 74 | 通用 | 健康检查 | GET | /api/v1/health | ✅ |
 | 75 | 认证 | 账号注册 | POST | /api/v1/auth/register | ✅ |
 | 76 | 认证 | 发送短信验证码 | POST | /api/v1/auth/sms/code | ✅ |
 | 77 | 认证 | 手机验证码登录 | POST | /api/v1/auth/sms/login | ✅ |
+| 78 | 扫码 | 生成登录二维码 | POST | /qr/create | ✅ |
+| 79 | 扫码 | 轮询二维码状态 | GET | /qr/status | ✅ |
+| 80 | 扫码 | 模拟扫码 | POST | /qr/scan | ✅ |
+| 81 | 扫码 | 确认登录 | POST | /qr/confirm | ✅ |
+| 82 | 扫码 | 取消登录 | POST | /qr/cancel | ✅ |
+| 83 | 扫码 | 模拟手机候选账号 | GET | /qr/mock-users | ✅ |
+| 84 | RBAC | 角色列表 | GET | /api/v1/rbac/roles | ✅ |
+| 85 | RBAC | 角色详情 | GET | /api/v1/rbac/roles/{id} | ✅ |
+| 86 | RBAC | 新增角色 | POST | /api/v1/rbac/roles | ✅ |
+| 87 | RBAC | 修改角色 | PUT | /api/v1/rbac/roles/{id} | ✅ |
+| 88 | RBAC | 删除角色 | DELETE | /api/v1/rbac/roles/{id} | ✅ |
+| 89 | RBAC | 权限树 | GET | /api/v1/rbac/permissions/tree | ✅ |
+| 90 | RBAC | 查询角色权限 | GET | /api/v1/rbac/roles/{id}/permissions | ✅ |
+| 91 | RBAC | 保存角色权限 | PUT | /api/v1/rbac/roles/{id}/permissions | ✅ |
+| 92 | RBAC | 用户列表 | GET | /api/v1/rbac/users | ✅ |
+| 93 | RBAC | 分配用户角色 | PUT | /api/v1/rbac/users/role | ✅ |
+| 94 | 教师 | 一键布置随堂练习 | POST | /api/v1/teacher/homework/quick | ✅ |
+| 95 | 数据大屏 | 大屏首屏概览 | GET | /api/v1/dashboard/overview | ✅ |
+| 96 | 兼容接口 | 旧账号密码登录 | POST | /api/v1/user/login | ✅（兼容保留） |
+| 97 | 文件 | 申请预签名上传 URL | POST | /api/v1/files/presign | ✅ |
+| 98 | 文件 | 上传完成确认 | POST | /api/v1/files/{id}/confirm | ✅ |
+| 99 | 文件 | 申请预签名下载 URL | GET | /api/v1/files/{id}/download-url | ✅ |
+| 100 | 文件 | 文件列表 | GET | /api/v1/files | ✅ |
 
-> 汇总表内列 77 行；此外扫码登录接口组 6 个（`/qr/create`、`/qr/status`、`/qr/scan`、`/qr/confirm`、`/qr/cancel`、`/qr/mock-users`）路径无 `/api/v1` 前缀，单列于 3.6~3.9。合计可调用端点 **86** 个。
+> 补充说明：第 18 章另列出 8 个已经编码的私信 HTTP 接口；`/ws/private` 与数据大屏 WebSocket 均为实时通道，未混入上述 HTTP 清单。
 
 ---
 
-## 17. v1.3 架构扩展接口（服务拆分与 RAG）
+## 17. 架构扩展接口（服务拆分与 RAG）
 
 > 本章对应架构调整：Java 模块化主服务 + Python AI 服务（FastAPI）+ MinIO + Qdrant，由 Nginx 统一入口。
 > 通用规范（Result 包装、错误码、分页、Header）沿用第 2 章；本章只描述路径、参数与服务归属。
-> 与 v1.1 接口的替代/并存关系见 17.8。
 
 ### 17.1 Nginx 路由规则
 
@@ -1769,7 +1788,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 #### 17.5.1 流式对话  🔒 📌
 
 - **接口**：`POST /api/v1/ai/chat/sessions/{session_id}/stream`
-- **说明**：会话由 6.1 创建（v1.3 起 `POST /api/v1/chat/sessions` 增加 `kbId` 参数，其余不变）；Python 验 JWT 并查 Redis 黑名单，结束后自动回调 17.6.2 落库，前端无需单独调用落库接口。
+- **说明**：会话由 6.1 创建（`POST /api/v1/chat/sessions` 支持 `kbId` 参数）；Python 验 JWT 并查 Redis 黑名单，结束后自动回调 17.6.2 落库，前端无需单独调用落库接口。
 
 **请求参数**
 
@@ -1850,19 +1869,260 @@ data: {"messageId": 9101, "promptTokens": 320, "completionTokens": 580,
 | 注销一致性 | — | Python 读 Redis `ai_tutor:auth:blacklist:{token}`，命中即拒绝 |
 | 服务间调用 | `X-Internal-Token` | 长随机串，环境变量注入，不入库 |
 
-### 17.8 与 v1.1 接口的替代关系
 
-| v1.1 接口 | v1.3 处理 |
+---
+
+## 18. 当前私信模块实现状态（MongoDB 版本）
+
+> 本章依据当前代码整理，是私信模块的权威说明。
+
+### 18.1 模块范围与存储分工
+
+当前实现的是登录用户之间的 **1 对 1 私信**，学生和教师可使用，管理员不参与私信。
+
+| 存储 | 职责 |
 | --- | --- |
-| 4.7 文档上传（multipart 中转） | 由 17.3 预签名直传 + 17.4.1 挂载替代 |
-| 4.8 触发解析 | 由 17.4.2 替代，底层经 Python 执行 |
-| 4.9 任务进度查询 | 保留，继续复用 |
-| 6.1 创建会话 | 保留，新增 `kbId` 参数 |
-| 6.2 流式消息 | 由 17.5.1 替代，服务方改为 Python，SSE 事件名兼容 |
-| 16.2 通用文件上传 | 由 17.3 预签名流程替代 |
+| MySQL `private_conversation` | 保存会话关系、最后消息摘要、未读数、已读游标和送达游标 |
+| MongoDB `ai_tutor.private_message` | 保存私信消息文档 |
+| MongoDB `ai_tutor.message_counter` | 保存全局消息 ID 计数器 |
+| Redis | 会话内 seq 发号、在线状态、消息推送相关状态 |
+| MinIO | 保存图片、音频、文件等媒体对象；MongoDB 只存 URL 和元数据 |
+
+MongoDB 初始化脚本为：
+
+```text
+docs/mongo/init-private-chat.js
+```
+
+`docker-compose.yml` 已将该脚本挂载到 `/docker-entrypoint-initdb.d/`。该目录中的脚本只在数据卷首次初始化时自动执行；已存在的数据卷需要手动通过 `mongosh` 执行。
+
+### 18.2 当前 HTTP 接口清单
+
+所有接口均需登录，用户身份从 `SecurityContext` 获取，不接受客户端传入发送者。
+
+| 序号 | 方法 | 路径 | 说明 |
+| --- | --- | --- | --- |
+| 1 | GET | `/api/v1/private/conversations` | 分页查询当前用户会话列表 |
+| 2 | POST | `/api/v1/private/conversations` | 创建或复用 1 对 1 会话 |
+| 3 | GET | `/api/v1/private/conversations/{conversationId}/messages` | 按 `before_seq` 查询历史消息 |
+| 4 | GET | `/api/v1/private/conversations/{conversationId}/messages/range` | 按 seq 区间补洞 |
+| 5 | POST | `/api/v1/private/messages` | HTTP 兜底发送消息 |
+| 6 | POST | `/api/v1/private/conversations/{conversationId}/read` | 标记当前用户已读到指定 seq |
+| 7 | GET | `/api/v1/private/contacts` | 查询可私信联系人 |
+| 8 | GET | `/api/v1/private/upload-url` | 申请 MinIO 预签名上传地址和访问地址 |
+
+### 18.3 接口参数与返回对象
+
+#### 18.3.1 CreateConversationDTO
+
+```json
+{
+  "peerId": 12
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| peerId | Long | 是 | 对方用户 ID |
+
+#### 18.3.2 SendPrivateMessageDTO
+
+```json
+{
+  "to": 12,
+  "content": "你好",
+  "msgType": 1,
+  "mediaUrl": null,
+  "mediaSize": null,
+  "mediaDuration": null,
+  "mediaName": null,
+  "clientMsgId": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| to | Long | 是 | 接收方用户 ID |
+| content | String | 文本必填 | 文本内容，最大 2000 字符 |
+| msgType | Integer | 是 | 1 文本，2 图片，3 文件，4 音频 |
+| mediaUrl | String | 媒体必填 | MinIO 访问地址，最大 512 字符 |
+| mediaSize | Long | 否 | 媒体大小，单位字节 |
+| mediaDuration | Integer | 否 | 音频时长，单位秒 |
+| mediaName | String | 否 | 媒体原始文件名 |
+| clientMsgId | String | 是 | 客户端生成的幂等 ID，最大 64 字符 |
+
+业务层按消息类型校验：文本消息必须有 `content`；图片、文件、音频消息必须有 `mediaUrl`。
+
+#### 18.3.3 ConversationVO
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| conversationId | String | 会话 ID，字符串形式返回以避免前端精度丢失 |
+| conversationNo | String | 会话编号 |
+| peerId | String | 对方用户 ID |
+| peerName | String | 对方姓名 |
+| peerRole | Integer | 对方角色：1 学生，2 教师 |
+| peerAvatarUrl | String | 对方头像 |
+| lastMessagePreview | String | 最后消息摘要 |
+| lastMessageAt | LocalDateTime | 最后消息时间 |
+| unreadCount | Integer | 当前用户未读数 |
+
+#### 18.3.4 MessageVO
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| messageId | String | 全局消息 ID |
+| conversationId | String | 会话 ID |
+| seq | Long | 会话内递增序号 |
+| from | String | 发送者用户 ID |
+| fromName | String | 发送者姓名 |
+| to | String | 接收者用户 ID |
+| content | String | 文本内容；媒体消息可为空 |
+| msgType | Integer | 1 文本，2 图片，3 文件，4 音频 |
+| mediaUrl | String | 媒体访问地址 |
+| mediaSize | Long | 媒体大小 |
+| mediaDuration | Integer | 音频时长 |
+| mediaName | String | 媒体文件名 |
+| deliveredAt | LocalDateTime | 送达时间 |
+| readAt | LocalDateTime | 已读时间 |
+| createTime | LocalDateTime | 发送时间 |
+
+### 18.4 WebSocket 通道
+
+连接地址：
+
+```text
+/ws/private?token={accessToken}
+```
+
+握手阶段由 `WebSocketHandshakeInterceptor` 校验 JWT，校验通过后将用户 ID 写入会话属性。当前报文统一包装为：
+
+```json
+{
+  "type": "private_msg",
+  "data": {}
+}
+```
+
+当前支持的报文类型如下：
+
+| 报文类型 | 方向 | 说明 |
+| --- | --- | --- |
+| connected | S → C | 连接建立成功 |
+| ping | C → S | 客户端心跳 |
+| pong | S → C | 心跳应答 |
+| private_msg | C → S | 发送 1 对 1 消息 |
+| private_ack | S → C | 服务端确认消息已处理 |
+| private_recv | S → C | 向接收者推送消息 |
+| private_read | 双向 | 已读游标和已读通知 |
+| private_delivered | 双向 | 送达回执和送达通知 |
+| private_resync | C → S | 单会话 seq 补洞请求 |
+| sync | C → S | 重连后按全局消息 ID 补拉 |
+| notify | S → C | 系统通知 |
+| error | S → C | 业务异常 |
+
+心跳与在线状态规则：
+
+- 客户端每 30 秒发送一次 `ping`，服务端返回 `pong` 并刷新 Redis 在线标记；
+- Redis 在线标记 TTL 为 60 秒，允许一次心跳丢失；
+- 客户端 10 秒未收到 `pong`，主动断开并重连；
+- 服务端每 15 秒清理一次本地半开连接，避免假在线。
+
+### 18.5 MongoDB 集合与索引
+
+#### 18.5.1 private_message
+
+| 索引名 | 字段 | 特性 | 用途 |
+| --- | --- | --- | --- |
+| _id_ | `{_id: 1}` | 默认索引 | 全局消息 ID |
+| uk_client | `{senderId: 1, clientMsgId: 1}` | 唯一 | 客户端幂等去重 |
+| uk_conv_seq | `{conversationId: 1, seq: 1}` | 唯一 | 会话内 seq 唯一 |
+| idx_receiver_id | `{receiverId: 1, _id: 1}` | 普通 | 接收者离线补拉 |
+
+#### 18.5.2 message_counter
+
+初始文档：
+
+```json
+{
+  "_id": "private_message",
+  "name": "私信消息ID计数器",
+  "currentId": 0
+}
+```
+
+服务端通过 `findOneAndUpdate + upsert + $inc` 原子推进 `currentId`，并发情况下也能生成唯一且递增的全局消息 ID。
+
+### 18.6 当前已知限制
+
+1. `GET /contacts` 返回 `Map`，尚未使用独立 `ContactVO`。
+2. 缺少会话详情、删除会话、撤回消息、删除消息、消息搜索、置顶和免打扰接口。
+3. MinIO 预签名访问地址存在有效期，过期后需要刷新。
+4. 联系人依赖班级、课程、班级成员等基础数据；这些数据缺失时联系人列表为空。
+5. 当前仅支持 1 对 1 私信，不支持群聊。
+
+---
+
+## 19. 私信模块后续工作规划
+
+### 19.1 P0：补齐基础闭环
+
+| 工作项 | 接口/报文 | 说明 |
+| --- | --- | --- |
+| 联系人接口增强 | 改造 `GET /api/v1/private/contacts` | 新增 `ContactVO`，补充最后活跃时间；`online` 字段已由 Redis 在线状态提供 |
+| 会话详情 | `GET /api/v1/private/conversations/{conversationId}` | 返回会话、对方信息、已读/送达游标和未读数 |
+| 未读汇总 | `GET /api/v1/private/unread-summary` | 返回总未读数和各会话未读数 |
+| 媒体地址刷新 | `POST /api/v1/private/media/refresh-url` | 根据 `objectKey` 重新签发 MinIO GET 地址 |
+| 报文字段补齐 | 改造 WebSocket 下行映射 | 确保 `mediaSize`、`mediaDuration`、`mediaName` 等字段完整下发 |
+| 基础数据管理 | 班级、课程、成员相关接口 | 为联系人关系提供稳定数据来源 |
+
+建议在消息文档中增加 `objectKey` 字段，避免后续只能从完整 URL 中解析对象键。
+
+### 19.2 P1：完善常用 IM 能力
+
+| 工作项 | 接口/报文 | 说明 |
+| --- | --- | --- |
+| 撤回消息 | `POST /api/v1/private/messages/{messageId}/recall`；`private_recall` | 仅发送者可撤回，支持时间窗口限制并通知对方 |
+| 单边删除消息 | `DELETE /api/v1/private/messages/{messageId}`；`private_delete` | 只对当前用户隐藏，不影响对方视图 |
+| 删除会话 | `DELETE /api/v1/private/conversations/{conversationId}` | 处理用户侧会话隐藏、未读清零和再次出现规则 |
+| 清空会话 | `POST /api/v1/private/conversations/{conversationId}/clear` | 清空当前用户可见历史，不直接物理删除对方消息 |
+| 会话设置 | `PUT /api/v1/private/conversations/{conversationId}/settings` | 支持置顶、免打扰、备注等设置 |
+| 全部已读 | `POST /api/v1/private/conversations/read-all` | 一次性清零当前用户所有未读数 |
+| 消息搜索 | `GET /api/v1/private/messages/search?keyword=xxx` | 需要结合 Mongo 文本索引或中文搜索方案 |
+| 输入中状态 | `private_typing` | 仅实时传递，不持久化 |
+| 在线状态变化 | `presence_update` | 上线、下线、最后活跃时间变化时通知 |
+| 消息状态更新 | `private_message_update` | 统一承载已读、送达、撤回等状态变化 |
+
+单边删除需要用户维度的隐藏记录，可新增隐藏集合，例如 `private_user_message_hidden`，不应直接删除原始消息文档。
+
+### 19.3 P2：扩展能力
+
+1. **群聊**：新增群会话、群成员、群角色、群消息、邀请、退群、踢人、解散和群已读明细。
+2. **消息举报**：新增 `POST /api/v1/private/messages/{messageId}/report`，保存举报原因、证据和处理状态。
+3. **系统消息**：作业、课程、审批等通知使用独立系统消息模型，避免与普通私信混淆。
+4. **多端实时同步**：一端已读、撤回、删除后，其他同账号设备实时更新。
+5. **消息归档与合规**：按时间归档历史消息，支持审计、导出和保留周期策略。
+
+### 19.4 数据结构调整建议
+
+| 数据对象 | 调整项 |
+| --- | --- |
+| `private_message` | 增加 `objectKey`、`recallTime`、`deleteTime` 等字段 |
+| `private_message` | 搜索场景增加文本索引；当前唯一索引继续保留 |
+| `message_counter` | 后续可支持多个业务计数器，但每个计数器 ID 必须唯一 |
+| `private_conversation` | 置顶、免打扰若按用户区分，应使用 A/B 字段或独立用户设置表 |
+| 隐藏记录集合 | 保存用户单边删除、清空会话后的不可见范围 |
+
+### 19.5 实施原则
+
+1. 优先保持现有接口行为不变，新增能力使用独立 DTO/VO，不直接返回无约束的 `Map`。
+2. 所有发送者身份均从 `SecurityContext` 获取，禁止信任客户端传入的用户 ID。
+3. HTTP 接口作为 WebSocket 不可用时的兜底，两类通道的校验和返回语义应保持一致。
+4. 每个阶段按小 PR 提交，先补文档和测试，再改实现。
+5. 涉及索引调整时必须评估现有数据量和重复数据，避免唯一索引创建失败。
 
 ---
 
 ### 文档结束
 
-> 本文档为 v1.1 精简版。功能覆盖以 16.6「FR 功能覆盖对照表」为准，任何新增接口须先确认对应 FR 需求，避免冗余回归。
+> 当前文档包含当前接口说明和待完成接口规划。任何新增接口须先确认对应业务需求、数据结构和兼容性，再进入开发。

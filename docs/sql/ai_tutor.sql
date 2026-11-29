@@ -738,7 +738,44 @@ CREATE TABLE `auth_login_log` (
   KEY `idx_create_time` (`create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='登录审计日志表';
 
--- 导入后核对：应返回29张表（原27张 + login_whitelist + auth_login_log）。
+-- ============================================================
+-- 私信模块：会话摘要存 MySQL，消息本体存 MongoDB
+-- ------------------------------------------------------------
+-- 1) private_conversation 保存会话关系、未读数、已读和送达进度；
+-- 2) 消息文档 private_message 与计数器 message_counter 见 docs/mongo/init-private-chat.js；
+-- 3) 全局消息 ID 由 MongoDB message_counter 原子自增。
+-- ------------------------------------------------------------
+
+-- 表36：私信会话表
+-- 约定 user_a_id < user_b_id（应用层归一化），配合 uk_pair 保证一对用户仅一条会话。
+CREATE TABLE IF NOT EXISTS `private_conversation` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '会话ID，主键',
+  `conversation_no` VARCHAR(32) NOT NULL COMMENT '会话编号（UUID），唯一',
+  `user_a_id` BIGINT UNSIGNED NOT NULL COMMENT '对话方A，约定 user_a_id < user_b_id',
+  `user_b_id` BIGINT UNSIGNED NOT NULL COMMENT '对话方B',
+  `last_message_id` BIGINT UNSIGNED NULL DEFAULT NULL COMMENT '最后一条消息ID，对应 MongoDB private_message._id',
+  `last_message_at` DATETIME NULL DEFAULT NULL COMMENT '最后一条消息时间，会话列表排序依据',
+  `last_message_preview` VARCHAR(200) NULL DEFAULT NULL COMMENT '最后一条消息摘要（截断存储）',
+  `a_unread_count` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'A 的未读消息数',
+  `b_unread_count` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'B 的未读消息数',
+  `a_last_read_id` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'A 已读到的最新消息ID（游标）',
+  `b_last_read_id` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'B 已读到的最新消息ID（游标）',
+  `a_delivered_seq` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'A 已送达到的最大 seq',
+  `b_delivered_seq` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'B 已送达到的最大 seq',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间',
+  `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最近更新时间',
+  `is_deleted` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '逻辑删除标记：0 未删除，1 已删除',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_private_conversation_user_a` FOREIGN KEY (`user_a_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `fk_private_conversation_user_b` FOREIGN KEY (`user_b_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  UNIQUE KEY `uk_conversation_no` (`conversation_no`),
+  UNIQUE KEY `uk_pair` (`user_a_id`, `user_b_id`),
+  KEY `idx_user_a` (`user_a_id`),
+  KEY `idx_user_b` (`user_b_id`),
+  KEY `idx_last_message_at` (`last_message_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='私信会话表';
+
+-- 导入后核对当前 MySQL 表数量；MongoDB 集合不计入 MySQL 表数量。
 SELECT COUNT(*) AS table_count FROM information_schema.tables WHERE table_schema = 'ai_tutor' AND table_type = 'BASE TABLE';
 
 -- ============================================================
