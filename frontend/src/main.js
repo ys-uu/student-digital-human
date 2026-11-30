@@ -7,6 +7,8 @@ import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import { permission, role } from './directives/permission'
 import './style.css'
+// 埋点 SDK：import 一次即激活全局采集与批量上报
+import './utils/track'
 
 const app = createApp(App)
 const pinia = createPinia()
