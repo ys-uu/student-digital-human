@@ -1,0 +1,265 @@
+<template>
+  <div class="plan-page">
+    <header class="page-header">
+      <div>
+        <h2>发布学习任务</h2>
+        <p class="hint">
+          发布后由后端按艾宾浩斯记忆曲线自动生成 6 次复习提醒，再由定时任务扫描到期并生成通知。
+        </p>
+      </div>
+      <el-button @click="router.push('/admin')">返回控制台</el-button>
+    </header>
+
+    <el-row :gutter="16">
+      <el-col :span="14">
+        <el-card shadow="never">
+          <template #header><b>任务信息</b></template>
+          <el-form :model="form" label-width="110px">
+            <el-form-item label="学生ID">
+              <el-input v-model.number="form.userId" placeholder="如 6" />
+            </el-form-item>
+            <el-form-item label="计划标题">
+              <el-input v-model="form.title" maxlength="100" placeholder="如 高数第三章复习" />
+            </el-form-item>
+            <el-form-item label="计划类型">
+              <el-select v-model="form.planType" style="width: 100%">
+                <el-option :value="1" label="预习" />
+                <el-option :value="2" label="复习" />
+                <el-option :value="3" label="备考" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="开始日期">
+              <el-date-picker
+                v-model="form.startDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="选择开始日期"
+                style="width: 100%"
+              />
+            </el-form-item>
+            <el-form-item label="结束日期">
+              <el-date-picker
+                v-model="form.endDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="可不填"
+                style="width: 100%"
+              />
+            </el-form-item>
+            <el-form-item label="知识点ID">
+              <el-input v-model="form.kpIds" placeholder="多个用逗号分隔，如 1,2,3" />
+            </el-form-item>
+            <el-form-item label="首次提醒">
+              <el-date-picker
+                v-model="form.firstRemindAt"
+                type="datetime"
+                value-format="YYYY-MM-DDTHH:mm:ss"
+                placeholder="默认开始日期 20:00"
+                style="width: 100%"
+              />
+            </el-form-item>
+            <el-form-item label="提醒内容">
+              <el-input v-model="form.remindContent" maxlength="200" placeholder="可空，默认「考点抽背」" />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" :loading="submitting" @click="handleSubmit">发布任务</el-button>
+              <el-button @click="resetForm">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+      </el-col>
+
+      <el-col :span="10">
+        <el-card shadow="never" class="side-card">
+          <template #header><b>记忆曲线阶段</b></template>
+          <el-table :data="stages" size="small">
+            <el-table-column prop="stage" label="阶段" width="70" />
+            <el-table-column prop="label" label="提醒时间" />
+          </el-table>
+          <p class="hint">每个知识点生成 6 条提醒，计划的任务项数 = 知识点数 × 6。</p>
+        </el-card>
+
+        <el-card v-if="result" shadow="never" class="side-card">
+          <template #header><b>发布结果</b></template>
+          <el-descriptions :column="1" border size="small">
+            <el-descriptions-item label="计划ID">{{ result.planId }}</el-descriptions-item>
+            <el-descriptions-item label="知识点数">{{ result.kpCount }}</el-descriptions-item>
+            <el-descriptions-item label="提醒条数">{{ result.reminderCount }}</el-descriptions-item>
+          </el-descriptions>
+          <el-alert type="success" :closable="false" class="result-tip" :title="result.tip" />
+          <div class="result-actions">
+            <el-button type="success" size="small" :loading="scanning" @click="handleScan">
+              立即执行扫描（演示）
+            </el-button>
+            <el-button v-if="isAdmin" type="primary" link size="small" @click="router.push('/admin/reminder')">
+              去提醒演示控制台 →
+            </el-button>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
+  </div>
+</template>
+
+<script setup>
+import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { publishStudyPlan } from '@/api/v1/studyPlan'
+import { scanRemindersNow } from '@/api/v1/reminder'
+import { useUserStore } from '@/stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
+const isAdmin = computed(() => userStore.roleName === 'admin')
+
+const submitting = ref(false)
+const scanning = ref(false)
+const result = ref(null)
+
+// 与后端 STAGE_OFFSET_DAYS / STAGE_LABELS 保持一致
+const stages = [
+  { stage: 1, label: '当天' },
+  { stage: 2, label: '第 1 天' },
+  { stage: 3, label: '第 2 天' },
+  { stage: 4, label: '第 4 天' },
+  { stage: 5, label: '第 7 天' },
+  { stage: 6, label: '第 15 天' }
+]
+
+const form = reactive({
+  userId: 6,
+  title: '',
+  planType: 2,
+  startDate: '',
+  endDate: '',
+  kpIds: '1',
+  firstRemindAt: '',
+  remindContent: ''
+})
+
+function pad(n) {
+  return String(n).padStart(2, '0')
+}
+function fmtDate(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+function fmtDateTime(d) {
+  return `${fmtDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+function resetForm() {
+  const now = new Date()
+  const remind = new Date(now.getTime() + 60 * 1000)
+  form.userId = 6
+  form.title = ''
+  form.planType = 2
+  form.startDate = fmtDate(now)
+  form.endDate = ''
+  form.kpIds = '1'
+  form.firstRemindAt = fmtDateTime(remind)
+  form.remindContent = ''
+  result.value = null
+}
+
+function parseKpIds(text) {
+  const ids = String(text || '')
+    .split(/[,，\s]+/)
+    .map((s) => Number(s))
+    .filter((n) => Number.isInteger(n) && n > 0)
+  return [...new Set(ids)]
+}
+
+async function handleSubmit() {
+  if (!form.userId || !form.title.trim()) {
+    ElMessage.warning('请填写学生ID和计划标题')
+    return
+  }
+  if (!form.startDate) {
+    ElMessage.warning('请选择开始日期')
+    return
+  }
+  const kpIds = parseKpIds(form.kpIds)
+  if (!kpIds.length) {
+    ElMessage.warning('请至少填写一个有效的知识点ID')
+    return
+  }
+
+  submitting.value = true
+  try {
+    const res = await publishStudyPlan(form.userId, {
+      planType: form.planType,
+      title: form.title.trim(),
+      startDate: form.startDate,
+      endDate: form.endDate || null,
+      kpTasks: kpIds.map((kpId) => ({
+        kpId,
+        remindAt: form.firstRemindAt || null,
+        remindContent: form.remindContent || null
+      }))
+    })
+    if (res.code === 200) {
+      result.value = res.data
+      ElMessage.success(res.data.tip || '发布成功')
+    } else {
+      ElMessage.error(res.msg || '发布失败')
+    }
+  } catch (e) {
+    ElMessage.error('发布失败：' + (e.response?.data?.msg || e.message))
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function handleScan() {
+  scanning.value = true
+  try {
+    const res = await scanRemindersNow()
+    if (res.code === 200) {
+      ElMessage.success(res.data.tip || '扫描完成')
+    } else {
+      ElMessage.error(res.msg || '扫描失败')
+    }
+  } catch (e) {
+    ElMessage.error('扫描失败：' + (e.response?.data?.msg || e.message))
+  } finally {
+    scanning.value = false
+  }
+}
+
+resetForm()
+</script>
+
+<style scoped>
+.plan-page {
+  padding: 20px 24px 32px;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.page-header h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.hint {
+  margin: 4px 0 12px;
+  color: #909399;
+  font-size: 13px;
+}
+.side-card {
+  margin-bottom: 16px;
+}
+.result-tip {
+  margin: 12px 0 4px;
+}
+.result-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+</style>

@@ -47,8 +47,10 @@
             <em v-if="unreadCount > 0" class="chat-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</em>
           </button>
           <span class="role-pill">{{ meta.label }}</span>
-          <button class="icon-btn" @click="open('通知中心')" title="通知">
-            <Icon name="bell" /><i class="dot"></i>
+          <button class="icon-btn" @click="openNotice" title="通知提醒">
+            <Icon name="bell" />
+            <em v-if="noticeUnread > 0" class="notice-badge">{{ noticeUnread > 99 ? '99+' : noticeUnread }}</em>
+            <i v-else class="dot"></i>
           </button>
           <button class="icon-btn" @click="open('全局搜索')" title="搜索"><Icon name="search" /></button>
         </div>
@@ -68,11 +70,16 @@
             <div class="badge"><Icon :name="f.icon" /></div>
             <span class="prio" :class="f.prio === 'P0' ? 'p0' : 'p1'">{{ f.prio }}</span>
           </div>
-          <h3>{{ f.name }}</h3>
+          <h3>
+            {{ f.name }}
+            <em v-if="f.noticeBadge && noticeUnread > 0" class="notice-badge card-badge">
+              {{ noticeUnread > 99 ? '99+' : noticeUnread }}
+            </em>
+          </h3>
           <p>{{ f.desc }}</p>
           <div class="card-foot">
             <button class="enter" @click.stop="open(f)">进入<span>→</span></button>
-            <small>界面预览</small>
+            <small>{{ f.path ? '查看' : '界面预览' }}</small>
           </div>
         </article>
       </section>
@@ -85,7 +92,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { usePrivateSocket } from '../composables/usePrivateSocket'
@@ -94,6 +101,7 @@ import Icon from './Icon.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 import { applyTheme, currentTheme } from '../config/themes.js'
 import menus from '../config/menus.js'
+import { getUnreadCount } from '../api/v1/notification'
 
 const props = defineProps({ role: { type: String, required: true } })
 const router = useRouter()
@@ -107,7 +115,33 @@ const current = computed(() => groups.value.find((g) => g.key === activeKey.valu
 const username = computed(() => userStore.userInfo?.realName || userStore.userInfo?.userNo || meta.value.label)
 const initial = computed(() => (username.value || 'U').slice(0, 1).toUpperCase())
 
-onMounted(() => applyTheme(currentTheme()))
+// 通知未读数：5 秒轮询，用于顶栏铃铛和「完成提醒」卡片角标
+const noticeUnread = ref(0)
+let noticeTimer = null
+
+async function loadNoticeUnread() {
+  try {
+    const res = await getUnreadCount()
+    if (res.code === 200) noticeUnread.value = res.data?.count || 0
+  } catch (e) { /* 未登录或接口异常时忽略 */ }
+}
+
+function openNotice() {
+  if (props.role === 'student') {
+    router.push('/student/notifications')
+    return
+  }
+  open('通知中心')
+}
+
+onMounted(() => {
+  applyTheme(currentTheme())
+  loadNoticeUnread()
+  noticeTimer = setInterval(loadNoticeUnread, 5000)
+})
+onUnmounted(() => {
+  if (noticeTimer) clearInterval(noticeTimer)
+})
 
 const open = (item) => {
   if (item && typeof item === 'object' && item.path) {
@@ -201,6 +235,13 @@ const handleLogout = async () => { await userStore.logout(); router.push('/login
   border-radius: 9px; background: #ef4444; color: #fff;
   font-size: 10px; font-style: normal; line-height: 16px; text-align: center;
 }
+.notice-badge {
+  position: absolute; top: -5px; right: -5px;
+  min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 9px; background: #ef4444; color: #fff;
+  font-size: 10px; font-style: normal; line-height: 16px; text-align: center;
+}
+.card-badge { position: static; display: inline-block; margin-left: 6px; vertical-align: 2px; }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; margin-bottom: 22px; }
 .stat { padding: 15px 17px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }

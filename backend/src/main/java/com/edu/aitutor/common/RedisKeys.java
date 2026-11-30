@@ -77,4 +77,18 @@ public final class RedisKeys {
 
     /** 会话级消息序号发号器，参数为会话ID，value 为当前 seq，TTL 7 天 */
     public static final String MESSAGE_SEQ = "ai_tutor:seq:conv:%s";
+
+    // ==================== 埋点实时特征 / 用户画像（v1.8） ====================
+
+    /** 某用户某事件类型在某分钟桶的计数：ai_tutor:track:cnt:{userId}:{eventType}:{minuteBucket}，TTL 25h */
+    public static final String TRACK_CNT = "ai_tutor:track:cnt:%s:%s:%s";
+
+    /** 某用户某分钟桶的停留时长总和(ms)：ai_tutor:track:stay:{userId}:{minuteBucket}，TTL 25h */
+    public static final String TRACK_STAY_SUM = "ai_tutor:track:stay:%s:%s";
+
+    /** 某用户某分钟桶的停留事件条数：ai_tutor:track:staycnt:{userId}:{minuteBucket}，TTL 25h */
+    public static final String TRACK_STAY_CNT = "ai_tutor:track:staycnt:%s:%s";
+
+    /** 用户画像标签缓存，value 为画像 JSON，TTL 1h；画像重算后按 userId 主动清除 */
+    public static final String USER_PORTRAIT = "ai_tutor:portrait:%s";
 }

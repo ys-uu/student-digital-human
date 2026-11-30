@@ -53,7 +53,15 @@ const student = {
         { name: '作业列表', desc: '作业任务、截止提醒与完成状态一览。', icon: 'task', prio: 'P0', tint: tint.amber },
         { name: '错题本', desc: '错题自动收录，按考点筛选与重做。', icon: 'book', prio: 'P0', tint: tint.coral },
         { name: '同类题推荐', desc: '基于错题推荐变式训练，举一反三。', icon: 'spark', prio: 'P0', tint: tint.mint },
-        { name: '完成提醒', desc: '作业截止与学习计划到点提醒。', icon: 'bell', prio: 'P1', tint: tint.blue }
+        {
+          name: '完成提醒',
+          desc: '作业截止与学习计划到点提醒，实时同步。',
+          icon: 'bell',
+          prio: 'P1',
+          tint: tint.blue,
+          path: '/student/notifications',
+          noticeBadge: true
+        }
       ]
     },
     {
@@ -126,6 +134,20 @@ const teacher = {
       ]
     },
     {
+      key: 'plan', title: '学习计划', icon: 'clock', tag: 'FR-05',
+      desc: '发布预习/复习任务，按艾宾浩斯记忆曲线自动生成复习提醒。',
+      features: [
+        {
+          name: '发布学习任务',
+          desc: '选择学生与知识点，发布后自动生成 6 次复习提醒。',
+          icon: 'task',
+          prio: 'P1',
+          tint: tint.mint,
+          path: '/teacher/study-plan'
+        }
+      ]
+    },
+    {
       key: 'class', title: '班级学情', icon: 'chart', tag: 'FR-10',
       desc: '班级学情监控、异常预警与个体画像。',
       features: [
@@ -155,6 +177,20 @@ const admin = {
         { name: '课程管理', desc: '课程创建、开课计划与知识库绑定。', icon: 'book', prio: 'P2', tint: tint.amber },
         { name: '班级管理', desc: '班级划分、成员导入与班主任设置。', icon: 'users', prio: 'P2', tint: tint.coral },
         { name: '人员配置', desc: '教师、助教与学生账号分配。', icon: 'users', prio: 'P2', tint: tint.cyan }
+      ]
+    },
+    {
+      key: 'plan', title: '学习计划', icon: 'clock', tag: 'FR-05',
+      desc: '发布学习任务并按记忆曲线生成复习提醒，支持代学生发布。',
+      features: [
+        {
+          name: '发布学习任务',
+          desc: '选择学生与知识点，发布后自动生成 6 次复习提醒。',
+          icon: 'task',
+          prio: 'P1',
+          tint: tint.mint,
+          path: '/teacher/study-plan'
+        }
       ]
     },
     {
