@@ -84,6 +84,26 @@ qr:
 dashboard:
   demo-simulator: false
 
+# ========= 定时任务调度（Spring @Scheduled + ThreadPoolTaskScheduler） =========
+# 说明：单体架构下定时任务数量少，采用 @Scheduled；多实例/复杂调度再升级 Quartz / XXL-JOB。
+# enabled=false 时整个调度关闭（SchedulingConfig 上的 @ConditionalOnProperty）。
+aitutor:
+  scheduling:
+    enabled: true
+    # 调度线程池大小：默认 Spring 为单线程，慢任务会阻塞其它任务
+    pool-size: 2
+    thread-name-prefix: aitutor-schedule-
+    # 停机时等待在跑任务结束的秒数
+    await-termination-seconds: 10
+    private-chat:
+      # 私信半开连接清理：上一轮结束后等待 fixed-delay 再执行，避免并发修改同一份本地连接表
+      stale-session-cleanup:
+        enabled: true
+        # 启动后首次执行延迟（毫秒）
+        initial-delay: 5000
+        # 上一轮结束后的等待间隔（毫秒）
+        fixed-delay: 15000
+
 # ========= 反爬虫 / 接口频控（可选，不配置时使用代码内置默认值） =========
 # 修改后重启后端生效；阈值需结合校园 NAT、实际并发量调整。
 # anti-crawler:
