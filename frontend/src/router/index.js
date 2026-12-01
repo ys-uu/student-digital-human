@@ -41,10 +41,24 @@ const router = createRouter({
       meta: { roles: ['admin'] }
     },
     {
+      path: '/admin/reminder',
+      name: 'admin-reminder',
+      component: () => import('@/views/admin/reminder/index.vue'),
+      // 学习提醒演示控制台：仅教务可访问
+      meta: { roles: ['admin'] }
+    },
+    {
       path: '/teacher',
       name: 'teacher',
       component: () => import('@/views/teacher/index.vue'),
       // 教师工作台：教师与教务均可访问，便于演示
+      meta: { roles: ['teacher', 'admin'] }
+    },
+    {
+      path: '/teacher/study-plan',
+      name: 'teacher-study-plan',
+      component: () => import('@/views/teacher/study-plan/index.vue'),
+      // 学习任务发布：教师发布给指定学生，教务也可访问
       meta: { roles: ['teacher', 'admin'] }
     },
     {
@@ -67,6 +81,13 @@ const router = createRouter({
       name: 'teacher-enrollment',
       component: () => import('@/views/teacher/ClassJoinRequests.vue'),
       meta: { roles: ['teacher'] }
+    },
+    {
+      path: '/student/notifications',
+      name: 'student-notifications',
+      component: () => import('@/views/student/notifications/index.vue'),
+      // 完成提醒 / 通知中心：学生查看自己的到期提醒
+      meta: { roles: ['student'] }
     },
     {
       path: '/chat',
