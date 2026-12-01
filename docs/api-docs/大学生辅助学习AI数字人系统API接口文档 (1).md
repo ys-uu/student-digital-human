@@ -441,21 +441,41 @@
 - **接口**：`GET /api/v1/courses/{course_id}`
 - **响应 data**：课程基础信息 + 教师信息 + 当前学生学习进度统计。
 
-### 4.3 自定义课程导入  🔒 🟡
+### 4.3 创建自建课  🔒
 
 - **接口**：`POST /api/v1/courses`
 - **覆盖需求**：FR-09 多学科全覆盖 —— 自定义课程导入。
-- **说明**：学生可导入校内未对接的课程（自建课程），上传教材后走 4.6 文档解析流程构建知识库。
+- **说明**：教师创建课程时保存为草稿，课程归当前登录教师所有。重复提交相同的 `requestId` 返回同一门课。
 
 **请求参数**
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `course_name` | string | ✅ | 课程名 |
-| `subject_type` | int | ✅ | 学科类型 |
+| `requestId` | string | ✅ | 创建请求的 UUID |
+| `courseName` | string | ✅ | 课程名，最多 100 字符 |
+| `subjectType` | int | ✅ | 1 理工、2 文史、3 经管、4 艺术、5 教育、6 其他 |
 | `college` | string | 否 | 学院 |
 | `credit` | decimal | 否 | 学分 |
-| `intro` | text | 否 | 课程简介 |
+| `intro` | text | 否 | 课程简介，最多 2000 字符 |
+| `sourceCatalogId` | string | 否 | 可关联的课程主档 ID |
+
+**响应 data** 返回已保存课程及字符串 ID。`GET /api/v1/teacher/custom-courses` 返回当前教师最近创建的 20 门自建课。
+
+#### 4.3.1 课程发布、推荐和选择
+
+| 接口 | 用途 |
+| --- | --- |
+| `PUT /api/v1/teacher/custom-courses/{courseId}/publication` | 教师发布或下架自己的课程，请求体为 `{"published": true}` 或 `{"published": false}` |
+| `GET /api/v1/student/custom-courses/recommendations` | 返回最多 6 门已发布的推荐课程，可传 `subjectType` 筛选 |
+| `GET /api/v1/student/custom-courses/{courseId}` | 查看已发布的课程及当前学生的互动状态 |
+| `GET /api/v1/student/custom-courses/selected` | 查看当前学生已经选择且仍在发布的课程 |
+| `PUT /api/v1/student/custom-courses/{courseId}/reactions/{type}` | `type` 为 `LIKE`、`FAVORITE` 或 `SELECT`，请求体为 `{"active": true}` 或 `{"active": false}` |
+| `POST /api/v1/track/batch` | 学生端批量上报推荐曝光、点击、分享和停留，`targetType` 为 `custom_course`，同时提交客户端时间戳和 `sessionId`。点赞、收藏、选课由后端记录状态变更 |
+| `GET /api/v1/track/feature/mine` | 查看当前用户的实时行为计数和停留时长 |
+
+MySQL 保留行为流水，Spring 每 2 秒检查新事件，按事件时间将近 5 分钟曝光与点击、近 1 小时学科兴趣和近 24 小时课程热度投影到 Redis。空闲时约 15 秒重算窗口。在线接口批量读取特征，合并热门、学科和新课候选，再按热度、短期兴趣和近期点击表现排序。重排打散重复学科并为低曝光的新课保留展示机会。Redis 查询超过 120 毫秒或特征不可用时，按已选人数和发布时间提供推荐。
+
+近 24 小时内，每位学生对同一课程的点击计 1 分，分享计 4 分，仍有效的点赞计 3 分，收藏计 5 分，选课计 6 分，停留每 30 秒计 1 分、最多 2 分。选择记录属于学生本人，课程下架时会暂时从其已选列表隐藏，再发布时恢复显示。
 
 ### 4.4 章节树（学习路径骨架）  🔒 📌
 
@@ -1559,7 +1579,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 | 5 | 用户 | 更新个人信息（含改密） | PATCH | /api/v1/users/me | ✅ |
 | 6 | 课程 | 课程列表 | GET | /api/v1/courses | 🟡 |
 | 7 | 课程 | 课程详情 | GET | /api/v1/courses/{course_id} | 🟡 |
-| 8 | 课程 | 自定义课程导入 | POST | /api/v1/courses | 🟡 |
+| 8 | 课程 | 创建自建课 | POST | /api/v1/courses | ✅ |
 | 9 | 课程 | 章节树 | GET | /api/v1/courses/{course_id}/chapters | 🟡 |
 | 10 | 知识点 | 知识点列表 | GET | /api/v1/chapters/{chapter_id}/knowledge-points | 🟡 |
 | 11 | 知识点 | 课程知识点聚合 | GET | /api/v1/courses/{course_id}/knowledge-points/summary | 🟡 |

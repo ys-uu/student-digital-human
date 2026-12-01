@@ -35,6 +35,7 @@ public class TrackEvent {
 
     /** 客户端时间戳(ms)，用于校正上报延迟 */
     private Long clientTs;
+    private String sessionId;
 
     /** 服务端接收时间 */
     private LocalDateTime createTime;

@@ -7,6 +7,7 @@
       </div>
       <div class="actions">
         <span v-if="teacherName" class="who">{{ teacherName }}</span>
+        <RouterLink v-if="userStore.roleName === 'teacher'" class="btn" :to="{ name: 'teacher-custom-courses' }">自建课程</RouterLink>
         <RouterLink v-if="userStore.roleName === 'teacher'" class="btn" to="/teacher/join-requests">
           入班审批{{ pendingJoinCount ? `（${pendingJoinCount}）` : '' }}
         </RouterLink>

@@ -3,7 +3,7 @@
  *
  * 采集策略：
  *   1. 缓冲队列 + 批量上报：满 10 条或 5 秒 flush 一次，合并请求；
- *   2. 页面关闭兜底：fetch(keepalive:true) 带 token 发送，防止 beforeunload 丢数据；
+ *   2. 页面隐藏时提前上报，关闭页面时尽力发送最后一批；
  *   3. 自动采集：带 data-track 属性的元素点击（捕获阶段，防 stopPropagation）+ 路由切换算停留；
  *   4. 业务埋点：组件里调 track('like', { targetType, targetId })。
  *
@@ -16,13 +16,26 @@ import { useUserStore } from '@/stores/user'
 const BUFFER = []
 const FLUSH_SIZE = 10
 const FLUSH_INTERVAL = 5000
+const MAX_BATCH = 100
+let pendingFlush
 
-/** 当前是否已登录：access token 仅存 Pinia 内存，不落 localStorage */
-function hasToken() {
+function sessionId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
+
+// 每次完整加载应用生成会话 ID，业务事件和前端埋点共用它。
+export const trackingSessionId = sessionId()
+
+function getTrackingUser() {
   try {
-    return !!useUserStore().token
-  } catch (e) {
-    return false
+    const user = useUserStore()
+    return user.token ? user.userInfo?.id : null
+  } catch {
+    return null
   }
 }
 
@@ -32,47 +45,52 @@ function hasToken() {
  * @param {object} extra { targetType, targetId, stayMs }
  */
 export function track(eventType, extra = {}) {
-  BUFFER.push({
+  const userId = getTrackingUser()
+  if (userId == null) return
+  // 在行为触发时记录时间戳，批量发送时沿用原值。
+  BUFFER.push({ userId, retried: false, event: {
     eventType,
     targetType: extra.targetType || null,
     targetId: extra.targetId != null ? extra.targetId : null,
     pagePath: location.pathname,
     stayMs: extra.stayMs != null ? extra.stayMs : null,
-    clientTs: Date.now()
-  })
+    clientTs: Date.now(),
+    sessionId: trackingSessionId
+  } })
   if (BUFFER.length >= FLUSH_SIZE) {
-    flush()
+    flushTracking()
   }
 }
 
-/** 把缓冲队列批量上报到后端 */
-async function flush() {
-  if (!BUFFER.length) return
-  // 未登录时事件无法归属用户，直接丢弃，避免 401 与缓存无限堆积
-  if (!hasToken()) {
-    BUFFER.length = 0
-    return
+export function flushTracking() {
+  if (!pendingFlush) {
+    pendingFlush = drainTracking().finally(() => { pendingFlush = null })
   }
-  const batch = BUFFER.splice(0, BUFFER.length)
-  try {
-    await request.post('/api/v1/track/batch', { events: batch })
-  } catch (e) {
-    // 失败重试一次：打标记放回队首，避免无限重试
-    if (!batch._retried) {
-      batch._retried = true
-      BUFFER.unshift(...batch)
+  return pendingFlush
+}
+
+// 批次只发送当前登录用户的事件，每次最多 100 条。
+async function drainTracking() {
+  while (BUFFER.length) {
+    const userId = getTrackingUser()
+    const batch = BUFFER.splice(0, MAX_BATCH).filter((item) => item.userId === userId)
+    if (!batch.length) continue
+    try {
+      const result = await request.post('/api/v1/track/batch', { events: batch.map((item) => item.event) })
+      if (result.code !== 200) throw new Error(result.msg)
+    } catch {
+      if (getTrackingUser() !== userId) continue
+      const retry = batch.filter((item) => !item.retried).map((item) => ({ ...item, retried: true }))
+      BUFFER.unshift(...retry)
     }
   }
 }
 
-// 定时 flush
-const timer = setInterval(flush, FLUSH_INTERVAL)
-
-// 页面关闭/刷新兜底：access token 仅存内存，sendBeacon 无法携带，尽力发起一次普通上报
-window.addEventListener('beforeunload', () => {
-  clearInterval(timer)
-  flush()
+setInterval(flushTracking, FLUSH_INTERVAL)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) queueMicrotask(flushTracking)
 })
+window.addEventListener('pagehide', () => queueMicrotask(flushTracking))
 
 // ---- 自动采集 1：带 data-track 属性的元素点击 ----
 //   用法：<button data-track data-track-type="course" data-track-id="1">进入课程</button>
@@ -83,7 +101,7 @@ document.addEventListener(
     if (!el) return
     track('click', {
       targetType: el.dataset.trackType,
-      targetId: el.dataset.trackId ? Number(el.dataset.trackId) : undefined
+      targetId: el.dataset.trackId || undefined
     })
   },
   true // 捕获阶段：避免被元素自身的 stopPropagation 拦截

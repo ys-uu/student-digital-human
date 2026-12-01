@@ -1,6 +1,7 @@
 package com.edu.aitutor.module.track.controller;
 
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.security.PermissionService;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.track.dto.TrackBatchRequest;
 import com.edu.aitutor.module.track.service.FeatureService;
@@ -26,9 +27,11 @@ public class TrackController {
     private TrackService trackService;
     @Resource
     private FeatureService featureService;
+    @Resource
+    private PermissionService permissionService;
 
     /**
-     * 批量上报埋点事件。前端 SDK 满 10 条或 5 秒 flush 一次调本接口。
+     * 前端批量上报入口。课程曝光、点击、分享和停留由此进入校验，学生身份取自登录态。
      */
     @PostMapping("/batch")
     public Result<Void> batch(@Valid @RequestBody TrackBatchRequest request) {
@@ -36,7 +39,7 @@ public class TrackController {
         if (userId == null) {
             return Result.error(401, "未登录");
         }
-        trackService.recordBatch(userId, request.getEvents());
+        trackService.recordClientBatch(userId, request.getEvents(), permissionService.hasRole("student"));
         return Result.success(null);
     }
 

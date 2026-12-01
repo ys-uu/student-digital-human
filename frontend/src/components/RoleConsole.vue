@@ -46,7 +46,10 @@
           <RouterLink v-if="role === 'teacher'" class="enrollment-shortcut" :to="{ name: 'teacher-enrollment' }">
             加入班级申请
           </RouterLink>
-          <button class="icon-btn" title="课程中心" @click="$router.push('/courses')"><Icon name="graduation" /></button>
+          <button class="icon-btn" :title="role === 'teacher' ? '自建课程' : '课程中心'"
+            @click="$router.push(role === 'teacher' ? '/teacher/custom-courses' : '/courses')">
+            <Icon name="graduation" />
+          </button>
           <!-- 私信入口：学生与教师可用，管理员不参与私信故不展示 -->
           <button v-if="role !== 'admin'" class="icon-btn" title="私信" @click="$router.push('/chat')">
             <Icon name="chat" />

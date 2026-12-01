@@ -77,6 +77,12 @@ const router = createRouter({
         : true
     },
     {
+      path: '/teacher/custom-courses',
+      name: 'teacher-custom-courses',
+      component: () => import('@/views/teacher/CustomCourses.vue'),
+      meta: { roles: ['teacher'] }
+    },
+    {
       path: '/teacher/join-requests',
       name: 'teacher-enrollment',
       component: () => import('@/views/teacher/ClassJoinRequests.vue'),
@@ -147,22 +153,18 @@ function homePath(roleName) {
 router.beforeEach(async (to) => {
   const userStore = useUserStore()
 
-  // 内存中没有 access token 时，先尝试凭 HttpOnly refresh cookie 静默换新。
-  // 原因：access token 只存 Pinia 内存、不落 localStorage（见 stores/user.js），
-  // 刷新页面后内存被清空，若不先恢复登录态就会误判为"未登录"而跳转登录页。
-  // 静默刷新失败（cookie 不存在/已过期）才视为真正未登录。
+  if (whiteList.includes(to.path)) {
+    return userStore.token ? homePath(userStore.roleName) : true
+  }
+  if (!to.matched.length) return '/login'
+
+  // 直接打开或刷新受保护页面时，凭 HttpOnly cookie 恢复内存中的 access token。
   if (!userStore.token) {
     try {
       await userStore.trySilentRefresh()
-    } catch (e) {
-      // 换新失败：白名单页面放行，其余跳登录
-      return whiteList.includes(to.path) ? true : '/login'
+    } catch {
+      return '/login'
     }
-  }
-
-  // 已登录访问登录/注册页：直接进入对应主页
-  if (whiteList.includes(to.path)) {
-    return homePath(userStore.roleName)
   }
 
   // 刷新或旧会话导致权限为空时，先拉取 /auth/me 补全，失败则回登录页

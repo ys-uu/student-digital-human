@@ -22,12 +22,22 @@ public interface TrackEventMapper {
      * 批量插入事件流水。values 最多 500 条，由 Service 层分片控制。
      */
     @Insert("<script>" +
-            "insert into track_event (user_id, event_type, target_type, target_id, page_path, stay_ms, client_ts) values " +
+            "insert into track_event (user_id, event_type, target_type, target_id, page_path, stay_ms, client_ts, session_id) values " +
             "<foreach collection='list' item='e' separator=','>" +
-            "(#{e.userId}, #{e.eventType}, #{e.targetType}, #{e.targetId}, #{e.pagePath}, #{e.stayMs}, #{e.clientTs})" +
+            "(#{e.userId}, #{e.eventType}, #{e.targetType}, #{e.targetId}, #{e.pagePath}, #{e.stayMs}, #{e.clientTs}, #{e.sessionId})" +
             "</foreach>" +
             "</script>")
     int insertBatch(@Param("list") List<TrackEvent> list);
+
+    @Select("""
+            <script>
+            select c.id from teacher_custom_course c
+            join sys_user teacher on teacher.id = c.teacher_id and teacher.status = 1 and teacher.is_deleted = 0
+            where c.published_at is not null and c.id in
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<Long> publishedCustomCourseIds(@Param("ids") List<Long> ids);
 
     /**
      * 统计指定用户在 [start, end) 区间内的事件数（画像 Job 用，命中 idx_user_time）。

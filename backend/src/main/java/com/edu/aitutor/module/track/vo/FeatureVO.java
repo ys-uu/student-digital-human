@@ -18,6 +18,11 @@ public class FeatureVO {
     /** 近 24 小时点赞数 */
     private long likeCount24h;
 
+    private long favoriteCount24h;
+    private long shareCount24h;
+    private long stayCount24h;
+    private long totalStayMs24h;
+
     /** 近 24 小时点赞率 = like / click（click 为 0 时为 0） */
     private double likeRate24h;
 

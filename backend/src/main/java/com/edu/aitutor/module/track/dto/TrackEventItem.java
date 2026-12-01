@@ -1,6 +1,7 @@
 package com.edu.aitutor.module.track.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -32,4 +33,9 @@ public class TrackEventItem {
 
     /** 客户端时间戳(ms) */
     private Long clientTs;
+
+    public static final String SESSION_UUID = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
+
+    @Pattern(regexp = SESSION_UUID)
+    private String sessionId;
 }

@@ -25,14 +25,14 @@
 
         <el-tabs v-model="activeTab" class="auth-tabs" @tab-change="handleTabChange">
           <el-tab-pane label="账号密码登录" name="password">
-            <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="0" @keyup.enter="handlePwdLogin">
+            <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="0" @submit.prevent="handlePwdLogin">
               <el-form-item prop="username">
                 <el-input v-model="pwdForm.username" placeholder="请输入账号（学号 / 工号）" clearable size="large" />
               </el-form-item>
               <el-form-item prop="password">
                 <el-input v-model="pwdForm.password" type="password" placeholder="请输入密码" show-password size="large" />
               </el-form-item>
-              <el-button type="primary" class="full-btn" :loading="loading" @click="handlePwdLogin">登 录</el-button>
+              <el-button type="primary" native-type="submit" class="full-btn" :loading="loading">登 录</el-button>
             </el-form>
             <div class="link-line">没有账号？<el-link type="primary" :underline="false" @click="router.push('/register')">立即注册</el-link></div>
           </el-tab-pane>
@@ -94,14 +94,22 @@ const pwdRules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 const handlePwdLogin = async () => {
-  await pwdFormRef.value.validate()
+  if (loading.value) return
   loading.value = true
   try {
+    const valid = await pwdFormRef.value.validate().catch(() => false)
+    if (!valid) return
     const res = await loginByPassword({ ...pwdForm.value, loginType: 1 })
     if (res.code === 200) {
       goHome(res.data)
     } else {
       ElMessage.error(res.msg)
+    }
+  } catch (error) {
+    const response = error.response
+    // 限流和临时封禁已由请求拦截器提示。
+    if (response?.status !== 429 && !(response?.status === 403 && response?.data?.code === 1013)) {
+      ElMessage.error(response?.data?.msg || '登录请求失败，请稍后再试')
     }
   } finally {
     loading.value = false

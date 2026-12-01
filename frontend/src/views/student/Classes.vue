@@ -1,5 +1,6 @@
 <template>
   <EnrollmentWorkspace title="课程与班级" back="/student">
+    <RecommendedCourses />
     <section class="enrollment-panel">
       <form class="enrollment-toolbar" @submit.prevent="search">
         <el-input v-model="query" aria-label="搜索课程或班级" placeholder="输入班级名称、编号或课程名"
@@ -51,6 +52,7 @@
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import EnrollmentWorkspace from '@/components/EnrollmentWorkspace.vue'
+import RecommendedCourses from './RecommendedCourses.vue'
 import { enrollmentError, listStudentClasses, requestJoin } from '@/api/v1/enrollment'
 
 const classes = ref([])

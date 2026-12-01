@@ -21,6 +21,10 @@ services:
       - ./docs/sql/demo/private-chat.sql:/docker-entrypoint-initdb.d/50-private-chat.sql:ro
       - ./docs/sql/v1.8_class_enrollment.sql:/docker-entrypoint-initdb.d/60-class-enrollment.sql:ro
       - ./docs/sql/v1.8_track_portrait.sql:/docker-entrypoint-initdb.d/70-track-portrait.sql:ro
+      - ./docs/sql/v1.10_custom_course.sql:/docker-entrypoint-initdb.d/80-custom-course.sql:ro
+      - ./docs/sql/v1.11_custom_course_discovery.sql:/docker-entrypoint-initdb.d/81-custom-course-discovery.sql:ro
+      - ./docs/sql/v1.12_course_recommendation_events.sql:/docker-entrypoint-initdb.d/82-course-events.sql:ro
+      - ./docs/sql/demo/custom-courses.sql:/docker-entrypoint-initdb.d/83-custom-course-examples.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" ai_tutor -e 'SELECT id FROM private_conversation LIMIT 1; SELECT id FROM user_portrait_tag LIMIT 1' >/dev/null"]
       interval: 3s

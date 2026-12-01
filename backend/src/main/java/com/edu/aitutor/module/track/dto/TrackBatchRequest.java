@@ -2,6 +2,7 @@ package com.edu.aitutor.module.track.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -16,5 +17,5 @@ public class TrackBatchRequest {
 
     @NotEmpty(message = "事件列表不能为空")
     @Size(max = 100, message = "单次最多上报 100 条事件")
-    private List<@Valid TrackEventItem> events;
+    private List<@NotNull @Valid TrackEventItem> events;
 }
