@@ -29,18 +29,18 @@ spring:
       timeout: 3000ms
       lettuce:
         shutdown-timeout: 100ms
-  # RabbitMQ：数据大屏业务事件通知；容器已由 docker-compose 提供
-  rabbitmq:
-    host: ${RABBITMQ_HOST:127.0.0.1}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:aitutor}
-    password: ${RABBITMQ_PASS:aitutor123}
-    virtual-host: /
-    connection-timeout: 3000ms
-    listener:
-      simple:
-        # 消费异常不无限重投，避免故障时刷屏
-        default-requeue-rejected: false
+  # Kafka：数据大屏业务事件通知；容器已由 docker-compose 提供
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: ${KAFKA_GROUP_ID:dashboard-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # 无已提交 offset 时从最早消息开始，保证首次启动即可收到刷新事件
+      auto-offset-reset: earliest
   mongodb:
     uri: "mongodb://你的MongoDB账号:你的MongoDB密码@127.0.0.1:27017/ai_tutor?authSource=admin"
 

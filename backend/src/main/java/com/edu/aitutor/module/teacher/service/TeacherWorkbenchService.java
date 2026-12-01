@@ -3,12 +3,12 @@ package com.edu.aitutor.module.teacher.service;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.framework.security.SecurityUtils;
-import com.edu.aitutor.module.dashboard.mq.DashboardMqConfig;
+import com.edu.aitutor.module.dashboard.mq.DashboardKafkaConfig;
 import com.edu.aitutor.module.teacher.mapper.TeacherMapper;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -22,7 +22,7 @@ import java.util.Map;
 
 /**
  * 教师工作台：极简版教学动作入口。
- * 每次动作都会落入业务表，并通过 RabbitMQ 通知大屏即时刷新。
+ * 每次动作都会落入业务表，并通过 Kafka 通知大屏即时刷新。
  */
 @Service
 public class TeacherWorkbenchService {
@@ -35,7 +35,7 @@ public class TeacherWorkbenchService {
     private TeacherMapper teacherMapper;
 
     @Resource
-    private RabbitTemplate rabbitTemplate;
+    private KafkaTemplate<String, String> kafkaTemplate;
 
     @Resource
     private ObjectMapper objectMapper;
@@ -89,7 +89,7 @@ public class TeacherWorkbenchService {
             payload.put("event", "homework.published");
             payload.put("title", title);
             payload.put("courseName", courseName);
-            rabbitTemplate.convertAndSend(DashboardMqConfig.EXCHANGE, DashboardMqConfig.ROUTING_KEY,
+            kafkaTemplate.send(DashboardKafkaConfig.TOPIC,
                     objectMapper.writeValueAsString(payload));
             log.info("已发送大屏刷新事件：{}", title);
         } catch (Exception e) {

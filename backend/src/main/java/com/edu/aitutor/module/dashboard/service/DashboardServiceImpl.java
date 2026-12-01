@@ -21,7 +21,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * 数据大屏聚合实现：统一指标口径，供 HTTP 快照与 WebSocket 增量共用。
  * <p>
  * 图表类聚合结果写入 Redis 缓存（默认 60 秒 + 随机抖动），
- * 今日指标与实时动态保持直查，业务事件由 RabbitMQ 触发缓存失效。
+ * 今日指标与实时动态保持直查，业务事件由 Kafka 触发缓存失效。
  */
 @Service
 public class DashboardServiceImpl implements DashboardService {

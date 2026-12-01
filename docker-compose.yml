@@ -1,6 +1,6 @@
 # ============================================================
 # 本项目本地开发容器编排（v1.4）
-# 中间件：MySQL + MongoDB + Redis + MinIO + Qdrant + Embedding(Infinity) + RabbitMQ + Nginx
+# 中间件：MySQL + MongoDB + Redis + MinIO + Qdrant + Embedding(Infinity) + Kafka + Nginx
 # 启动：在本文件所在目录执行 docker compose up -d
 # 停止：docker compose down（需同时清空数据卷才加 -v，请勿随意使用）
 # 说明：应用服务（Java backend、Python ai-service）容器化后再纳入本文件，
@@ -181,25 +181,21 @@ services:
       - aitutor-net
 
   # -------- 消息队列 --------
-  # RabbitMQ（AMQP 0-9-1），management 镜像自带 Web 管理界面（答辩演示用）。
-  # 华为云 ddn-k8s 代理对该镜像的 config blob 存在缺陷，改用 DaoCloud 公共代理拉取。
-  rabbitmq:
-    image: docker.m.daocloud.io/library/rabbitmq:3.13-management
-    container_name: aitutor-rabbitmq
+  # Kafka（KRaft 单节点，无需 ZooKeeper）；apache/kafka 官方镜像零配置开箱即用，
+  # 默认 advertised.listeners=PLAINTEXT://localhost:9092，供本机运行的后端经 127.0.0.1 连接。
+  # 镜像经 DaoCloud 公共代理拉取 Docker Hub 官方镜像。
+  kafka:
+    image: docker.m.daocloud.io/apache/kafka:3.8.1
+    container_name: aitutor-kafka
     restart: unless-stopped
     ports:
-      - "5672:5672"    # AMQP 通信端口
-      - "15672:15672"  # 管理界面：http://localhost:15672
+      - "9092:9092"   # Kafka 客户端通信端口
     environment:
-      # 自定义账号（默认 guest 仅允许容器内 localhost 访问，故显式设置）。
-      # 生产环境必须替换为强密码并通过 env 文件注入。
-      RABBITMQ_DEFAULT_USER: "aitutor"
-      RABBITMQ_DEFAULT_PASS: "aitutor123"
       TZ: Asia/Shanghai
     volumes:
-      - rabbitmq-data:/var/lib/rabbitmq
+      - kafka-data:/tmp/kafka-logs
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -228,7 +224,7 @@ volumes:
   minio-data:
   qdrant-data:
   hf-cache:
-  rabbitmq-data:
+  kafka-data:
 
 # -------- 内部网络（服务间容器名互访） --------
 networks:
