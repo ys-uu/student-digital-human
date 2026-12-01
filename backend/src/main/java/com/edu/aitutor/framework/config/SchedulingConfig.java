@@ -50,12 +50,13 @@ public class SchedulingConfig {
      *   <li>{@code await-termination-seconds}：停机时等待在跑任务结束，避免任务被硬切。</li>
      * </ul>
      */
-    @Bean(destroyMethod = "shutdown")
+    @Bean
     public ThreadPoolTaskScheduler taskScheduler(SchedulingProperties properties) {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(Math.max(1, properties.getPoolSize()));
         scheduler.setThreadNamePrefix(properties.getThreadNamePrefix());
         scheduler.setDaemon(false);
+        scheduler.setRemoveOnCancelPolicy(true);
         scheduler.setWaitForTasksToCompleteOnShutdown(true);
         scheduler.setAwaitTerminationSeconds(Math.max(0, properties.getAwaitTerminationSeconds()));
         // 异常兜底：任务自身已 try-catch，这里再兜一层并记录 error 日志。
@@ -63,7 +64,6 @@ public class SchedulingConfig {
         // 否则任务里漏掉的异常会彻底消失，事后无法排查。
         scheduler.setErrorHandler(throwable ->
                 log.error("调度任务执行出现未捕获异常：{}", throwable.getMessage(), throwable));
-        scheduler.initialize();
         return scheduler;
     }
 }

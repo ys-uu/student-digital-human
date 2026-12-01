@@ -20,8 +20,9 @@ services:
       - ./docs/sql/v1.4_dashboard_demo.sql:/docker-entrypoint-initdb.d/40-dashboard.sql:ro
       - ./docs/sql/demo/private-chat.sql:/docker-entrypoint-initdb.d/50-private-chat.sql:ro
       - ./docs/sql/v1.8_class_enrollment.sql:/docker-entrypoint-initdb.d/60-class-enrollment.sql:ro
+      - ./docs/sql/v1.8_track_portrait.sql:/docker-entrypoint-initdb.d/70-track-portrait.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" ai_tutor -e 'SELECT id FROM private_conversation LIMIT 1' >/dev/null"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" ai_tutor -e 'SELECT id FROM private_conversation LIMIT 1; SELECT id FROM user_portrait_tag LIMIT 1' >/dev/null"]
       interval: 3s
       timeout: 5s
       retries: 25
