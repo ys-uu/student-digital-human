@@ -4,7 +4,7 @@
 > **适用产品**：大学生辅助学习 AI 数字人系统  
 > **对接对象**：Web 前端（H5 / PC）、移动端 H5、第三方校园系统  
 > **文档内容**：已实现接口说明、待完成接口规划及通用对接规范
-> **代码核对基线**：2026-11-28，当前工作区提交 `ae090c4`
+> **代码核对基线**：2026-11-28，提交 `ae090c4`。2026-11-30 补充课程班级分配与入班审批。
 > **重要说明**：✅ 仅表示当前源码中已有对应路由及业务代码，不代表已经完成运行期联调或验收；后续代码变更后应同步更新本文档。
 
 ---
@@ -30,6 +30,7 @@
 17. [架构扩展接口（服务拆分与 RAG）](#17-架构扩展接口服务拆分与-rag)
 18. [当前私信模块实现状态（MongoDB 版本）](#18-当前私信模块实现状态mongodb-版本)
 19. [私信模块后续工作规划](#19-私信模块后续工作规划)
+20. [课程班级分配与入班审批](#20-课程班级分配与入班审批)
 
 ---
 
@@ -62,7 +63,7 @@
 
 ### 1.4 当前代码实现范围
 
-本次按 `backend/src/main/java` 中的 Controller 映射逐项核对，共识别 **40 个 HTTP 路由方法**，其中包含 1 个为兼容旧代码而保留的登录接口。WebSocket 端点不计入该数量。
+本节列出代码基线和后续增补中已核对的业务范围。
 
 | 业务域 | 当前代码情况 | 对应章节 |
 | --- | --- | --- |
@@ -73,7 +74,8 @@
 | 教师快捷作业 | 仅有 `POST /api/v1/teacher/homework/quick`，不代表完整作业模块已实现 | 16.7 补充清单 |
 | 教务数据大屏 | 已有概览接口及 WebSocket 推送代码 | 16.7 补充清单 |
 | 健康检查与旧登录 | 已有 `/api/v1/health`；旧 `/api/v1/user/login` 仅为兼容保留 | 16 |
-| 课程、知识库、数字人、AI 会话、作业错题、学习计划、统计报告、课堂备考、通知、教师学情、AI 能力 | 当前未找到对应业务 Controller，统一按待开发接口管理 | 4～15、17.2、17.4～17.6 |
+| 课程班级分配与入班审批 | 已有教务建课建班和分配、学生申请、教师审批及弹窗提醒 | 20 |
+| 知识库、数字人、AI 会话、学习计划、统计报告、课堂备考、通用通知、教师学情、AI 能力 | 当前未找到对应业务 Controller，统一按待开发接口管理 | 4～15、17.2、17.4～17.6 |
 
 > 文档中的数据库表、字段和返回结构仍需在开发时与增量 SQL、DTO/VO 同步复核。历史规划内容保留用于开发，不再以“✅”表示尚未编码的接口。
 
@@ -403,6 +405,8 @@
 ---
 
 ## 4. 课程与知识库
+
+> 教务创建与分配课程班级、学生申请入班使用第 [20 章](#20-课程班级分配与入班审批) 的接口。
 
 > **对接表**：`course`、`chapter`、`knowledge_point`、`knowledge_document`  
 > **覆盖需求**：FR-02 课程知识智能导学（学习路径、知识点拆解）、FR-09 自定义课程导入  
@@ -2074,7 +2078,7 @@ docs/mongo/init-private-chat.js
 | 未读汇总 | `GET /api/v1/private/unread-summary` | 返回总未读数和各会话未读数 |
 | 媒体地址刷新 | `POST /api/v1/private/media/refresh-url` | 根据 `objectKey` 重新签发 MinIO GET 地址 |
 | 报文字段补齐 | 改造 WebSocket 下行映射 | 确保 `mediaSize`、`mediaDuration`、`mediaName` 等字段完整下发 |
-| 基础数据管理 | 班级、课程、成员相关接口 | 为联系人关系提供稳定数据来源 |
+| 基础数据管理 | 班级、课程、成员相关接口见第 [20 章](#20-课程班级分配与入班审批) | 教务分配和教师审批写入私信联系人查询使用的班级数据 |
 
 建议在消息文档中增加 `objectKey` 字段，避免后续只能从完整 URL 中解析对象键。
 
@@ -2120,6 +2124,63 @@ docs/mongo/init-private-chat.js
 3. HTTP 接口作为 WebSocket 不可用时的兜底，两类通道的校验和返回语义应保持一致。
 4. 每个阶段按小 PR 提交，先补文档和测试，再改实现。
 5. 涉及索引调整时必须评估现有数据量和重复数据，避免唯一索引创建失败。
+
+---
+
+## 20. 课程班级分配与入班审批
+
+### 20.1 操作流程
+
+1. **管理员统一分配。** 在「课程与班级 → 班级管理」创建班级，可选班主任。在「课程目录」新建课程，在「开课管理」选择课程、班级、任课老师，可填写学期。回到班级名单选择一名或多名学生直接分配。学生当即成为班级成员并关联该班课程。已有待审批申请会由本次分配标记为同意。
+2. **学生申请、老师审批。** 学生在「课程与班级」按班级编号、班级名称或课程名搜索，提交入班申请。班主任和该班正常开课课程的任课老师收到提示，可在「入班审批」中同意或拒绝。任一有权限老师处理后，申请从待审批列表移除。学生可查看结果，拒绝后可重新申请。
+3. **管理员删除班级或开课记录。** 在「班级管理」或「开课管理」点击目标行的「删除」并确认。清理有关联开课记录的测试班时，先删除开课记录或调整开课班级，再删除班级。
+
+### 20.2 数据关系和状态
+
+- `course_catalog` 保存独立的课程主档和唯一课程编号，主档可以对应零条或多条开课记录。`course` 保存开课记录，每条通过 `catalog_id` 关联主档，并记录班级、任课教师及可选的学期。课程名称和编号从主档读取。作业、章节、学习统计及私信权限沿用现有的开课 ID 和班级关联。
+- 开放申请需要班级正常、有至少一门正常开课课程，以及至少一名启用的班主任或任课老师。管理员可提前给尚未开课的班级分配学生。历史申请仍显示在学生的正常班级列表中。
+- 申请保存在 `class_join_request`，状态为 `PENDING`、`APPROVED`、`REJECTED`。同班重复提交待审批申请返回 `PENDING`。已入班再次提交返回 `APPROVED`。拒绝后再次提交会生成新记录。
+- 审批通过和写入 `class_member` 的学生成员记录在同一事务完成。管理员直接分配与教师审批使用相同的班级行锁和成员唯一键。已处理申请重复提交同一审批结论可安全重试，提交相反结论返回业务错误。
+- 已有作业记录的课程保留原开课班级和任课老师。调整课程的开课班级时，原班如有待审批申请，须保留至少一名审批老师。
+- 班级和开课记录使用逻辑删除。删除开课记录后，对应课程主档仍可用于安排新的开课。
+- 班级仍有关联课程（包含停开课程）或未删除的作业时，不能删除。成功删除班级时，待审批申请会在同一个事务中关闭，状态记为 `REJECTED`，处理人记为执行删除的管理员。
+- 已有作业记录的课程不能删除。课程删除后如有待审批申请，班级需保留至少一名可审批的老师。
+
+### 20.3 HTTP 接口
+
+所有接口使用 `Authorization: Bearer <accessToken>` 和统一的 `{ code, msg, data }` 响应。下表字段使用 camelCase，响应中的业务 ID 使用字符串。列表接口的 `page` 默认 1，`page_size` 默认 20、最大 100。学生、老师和审批人身份从登录会话取得。
+
+| 角色 | 方法与路径 | 参数与响应 `data` |
+| --- | --- | --- |
+| 管理员 | `GET /api/v1/admin/classes` | 班级数组，含 `id, classCode, className, ownerTeacherName, status` |
+| 管理员 | `POST /api/v1/admin/classes` | 请求 `classCode, className, ownerTeacherId?`，返回班级 ID |
+| 管理员 | `DELETE /api/v1/admin/classes/{classId}` | 无请求体，成功时 `data` 为 `null` |
+| 管理员 | `GET /api/v1/admin/course-catalog` | 主档数组，含 `id, courseCode, courseName, college, credit, courseCategory, subjectType, coverUrl, intro, status` |
+| 管理员 | `POST /api/v1/admin/course-catalog` | 必填 `courseCode, courseName`，可填 `college, credit, courseCategory, subjectType, coverUrl, intro`，返回主档 ID |
+| 管理员 | `GET /api/v1/admin/courses` | 开课记录数组，含 `id, catalogId, courseCode, courseName, academicTerm, classId, className, teacherId, teacherName, status` |
+| 管理员 | `POST /api/v1/admin/courses` | 必填 `catalogId, classId, teacherId`，可填 `academicTerm`，返回开课记录 ID |
+| 管理员 | `DELETE /api/v1/admin/courses/{courseId}` | 无请求体，成功时 `data` 为 `null` |
+| 管理员 | `PUT /api/v1/admin/courses/{courseId}/assignment` | 请求 `classId, teacherId` |
+| 管理员 | `GET /api/v1/admin/enrollment/accounts` | Query `teachers=true` 查询教师，`teachers=false` 查询学生，`keyword` 可按姓名或学工号搜索。返回最多 30 条 `{ id, userNo, realName }` |
+| 管理员 | `GET /api/v1/admin/classes/{classId}/students` | 已加入班级的学生，字段 `id, userNo, realName` |
+| 管理员 | `POST /api/v1/admin/classes/{classId}/students` | 请求 `{ "studentIds": ["101", "102"] }`，每次最多分配 100 名学生 |
+| 学生 | `GET /api/v1/student/classes` | Query `keyword, page, page_size`。返回 `{ total, list }`，每项含 `id, classCode, className, joined, requestStatus, openForApplications, courses`。课程项含 `classId, courseName, teacherName` |
+| 学生 | `POST /api/v1/student/classes/{classId}/join-requests` | 无请求体，返回 `PENDING` 或 `APPROVED` |
+| 教师 | `GET /api/v1/teacher/class-join-requests/summary` | 待审批汇总 `{ count, latestId }` |
+| 教师 | `GET /api/v1/teacher/class-join-requests` | Query `page, page_size`。返回 `{ total, list }`，每项含 `id, className, studentNo, studentName, requestedAt` |
+| 教师 | `PUT /api/v1/teacher/class-join-requests/{requestId}` | 请求 `{ "decision": "APPROVED" }` 或 `{ "decision": "REJECTED" }` |
+
+常见错误沿用统一业务码。参数、重复编号和审批状态冲突返回 `1001`，权限不足返回 `1004`，记录不存在或班级已停用返回 `1005`。
+
+### 20.4 提醒、数据库升级与验收
+
+- 申请提交事务成功后，经现有 `/ws/private` 向负责老师投递 `notify`，其中 `data` 为 `{ "kind": "class_join_requested", "requestId": "123" }`。老师的工作台会弹出提示，并提供审批入口。离线、重连或推送失败时，待审批汇总和列表可重新拉取。
+- 已有开发库依次完成基础表、RBAC 初始化后，执行 [v1.8 增量 SQL](../sql/v1.8_class_enrollment.sql)。脚本可重复执行。新建团队演示库会自动执行该脚本。
+- 已有库升级课程目录时，先停止旧版后端并执行 [主档创建与回填](../sql/v1.9_course_catalog_expand.sql)，验证新版读写后执行 [旧字段清理](../sql/v1.9_course_catalog_cleanup.sql)。已有开课记录保留 ID，历史学期留空。
+- 管理员先新建主档，确认课程出现在目录中。使用同一主档为两个班级分别开课，再为学生 A 直接分配一个班级。用学生 A 登录，确认课程班级页显示「已加入」和对应课程。
+- 用学生 B 提交申请，同时保持负责老师在线。验证弹窗、待审批列表和同意后的班级归属。换无关老师登录，确认看不到该记录，直接调用审批接口返回权限不足。
+- 发起第二条申请后拒绝，确认学生看到「已拒绝」并可重新申请。验证重复提交只保留一条待审批记录，管理员直接分配后该申请退出待审批列表。
+- 尝试先删除仍有关联课程的测试班，确认提示处理课程。再删除未发布过作业的测试课程和班级，确认其从管理端和学生端列表移除。另验证有作业记录的课程拒绝删除，普通教师或学生无法调用删除接口。
 
 ---
 

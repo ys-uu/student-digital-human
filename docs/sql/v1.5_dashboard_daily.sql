@@ -20,8 +20,13 @@ SELECT u.`id`, c.`id`, CURDATE(),
        (u.`id` + DAY(CURDATE())) % 3,
        40 + ((u.`id` + DAY(CURDATE()) * 2) % 70)
 FROM `sys_user` u
-CROSS JOIN `course` c
-WHERE u.`user_no` LIKE 'S2024%' AND c.`course_code` IN ('CS101', 'EN201', 'MA301');
+CROSS JOIN (
+  SELECT MIN(c.`id`) AS `id`
+  FROM `course` c JOIN `course_catalog` cc ON cc.`id` = c.`catalog_id`
+  WHERE cc.`course_code` IN ('CS101', 'EN201', 'MA301') AND c.`is_deleted` = 0
+  GROUP BY cc.`id`
+) c
+WHERE u.`user_no` LIKE 'S2024%';
 
 -- 2. 当天 AI 调用日志（当天已有记录的用户跳过）
 INSERT INTO `ai_usage_log`
@@ -49,7 +54,12 @@ INSERT INTO `chat_session`
 SELECT CONCAT('DEMO-T-', u.`id`, '-', DATE_FORMAT(CURDATE(), '%Y%m%d')),
        u.`id`, c.`id`, 1 + (u.`id` % 5), '关于知识点的答疑', 0, 0, NOW(), NOW()
 FROM `sys_user` u
-JOIN `course` c ON c.`course_code` = 'CS101'
+CROSS JOIN (
+  SELECT MIN(c.`id`) AS `id`
+  FROM `course` c JOIN `course_catalog` cc ON cc.`id` = c.`catalog_id`
+  WHERE cc.`course_code` = 'CS101' AND c.`is_deleted` = 0
+  GROUP BY cc.`id`
+) c
 WHERE u.`user_no` LIKE 'S2024%'
   AND NOT EXISTS (
     SELECT 1 FROM `chat_session` s

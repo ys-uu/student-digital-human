@@ -35,6 +35,12 @@ const router = createRouter({
       meta: { roles: ['admin'] }
     },
     {
+      path: '/admin/enrollment',
+      name: 'admin-enrollment',
+      component: () => import('@/views/admin/TeachingSetup.vue'),
+      meta: { roles: ['admin'] }
+    },
+    {
       path: '/admin/reminder',
       name: 'admin-reminder',
       component: () => import('@/views/admin/reminder/index.vue'),
@@ -62,6 +68,21 @@ const router = createRouter({
       meta: { roles: ['student'] }
     },
     {
+      path: '/courses',
+      name: 'student-enrollment',
+      component: () => import('@/views/student/Classes.vue'),
+      meta: { roles: ['student', 'admin'] },
+      beforeEnter: () => useUserStore().hasRole('admin')
+        ? { name: 'admin-enrollment', query: { tab: 'courses' } }
+        : true
+    },
+    {
+      path: '/teacher/join-requests',
+      name: 'teacher-enrollment',
+      component: () => import('@/views/teacher/ClassJoinRequests.vue'),
+      meta: { roles: ['teacher'] }
+    },
+    {
       path: '/student/notifications',
       name: 'student-notifications',
       component: () => import('@/views/student/notifications/index.vue'),
@@ -74,6 +95,42 @@ const router = createRouter({
       component: () => import('@/views/chat/index.vue'),
       // 私信：学生与教师可用；管理员不参与私信（接口层返回 1017），故不开放
       meta: { roles: ['student', 'teacher'] }
+    },
+    {
+      path: '/homework',
+      name: 'student-homework',
+      component: () => import('@/views/homework/index.vue'),
+      meta: { roles: ['student'], permissions: ['homework:list'] }
+    },
+    {
+      path: '/homework/:homeworkId',
+      name: 'student-homework-detail',
+      component: () => import('@/views/homework/StudentHomeworkDetail.vue'),
+      meta: { roles: ['student'], permissions: ['homework:view'] }
+    },
+    {
+      path: '/wrongbook',
+      name: 'student-wrong-book',
+      component: () => import('@/views/homework/WrongBook.vue'),
+      meta: { roles: ['student'], permissions: ['homework:view'] }
+    },
+    {
+      path: '/teacher/homework',
+      name: 'teacher-homework',
+      component: () => import('@/views/teacher/homework/index.vue'),
+      meta: { roles: ['teacher'], permissions: ['homework:list'] }
+    },
+    {
+      path: '/teacher/homework/:homeworkId/submissions',
+      name: 'teacher-homework-submissions',
+      component: () => import('@/views/teacher/homework/Submissions.vue'),
+      meta: { roles: ['teacher'], permissions: ['homework:view'] }
+    },
+    {
+      path: '/teacher/questions',
+      name: 'teacher-question-bank',
+      component: () => import('@/views/teacher/homework/QuestionBank.vue'),
+      meta: { roles: ['teacher'], permissions: ['question:list'] }
     },
     { path: '/', redirect: '/login' }
   ]

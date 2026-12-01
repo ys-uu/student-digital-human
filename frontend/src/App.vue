@@ -6,9 +6,11 @@
 import { watch } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { usePrivateSocket } from '@/composables/usePrivateSocket'
+import { useEnrollmentNotifications } from '@/composables/useEnrollmentNotifications'
 
 const userStore = useUserStore()
 const { connect, disconnect } = usePrivateSocket()
+useEnrollmentNotifications()
 
 watch(
   () => userStore.token,

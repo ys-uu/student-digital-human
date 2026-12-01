@@ -32,6 +32,7 @@ const student = {
       key: 'guide', title: '课程智能导学', icon: 'route', tag: 'FR-02',
       desc: '按专业、课程、章节自动生成学习路径，拆解重点难点考点。',
       features: [
+        { name: '课程与班级', desc: '查找开课班级、申请加入并查看审批状态。', icon: 'book', tint: tint.blue, path: '/courses', enrollment: true },
         { name: '学习路径', desc: '依据课程与章节生成个性化学习路径与进度。', icon: 'route', prio: 'P0', tint: tint.cyan },
         { name: '知识点拆解', desc: '重点、难点、考点、易错点逐层拆解。', icon: 'target', prio: 'P0', tint: tint.mint },
         { name: '数字人讲解', desc: '数字人逐段讲解，支持暂停、重讲与举例。', icon: 'mic', prio: 'P0', tint: tint.violet }
@@ -104,6 +105,14 @@ const student = {
   ]
 }
 
+const homeworkListEntry = student.groups
+  .find((group) => group.key === 'homework')?.features.find((feature) => feature.name === '作业列表')
+if (homeworkListEntry) homeworkListEntry.path = '/homework'
+
+const wrongBookEntry = student.groups
+  .find((group) => group.key === 'homework')?.features.find((feature) => feature.name === '错题本')
+if (wrongBookEntry) wrongBookEntry.path = '/wrongbook'
+
 const teacher = {
   meta: {
     label: '教师',
@@ -151,6 +160,7 @@ const teacher = {
       key: 'class', title: '班级学情', icon: 'chart', tag: 'FR-10',
       desc: '班级学情监控、异常预警与个体画像。',
       features: [
+        { name: '入班审批', desc: '查看并处理学生提交的入班申请。', icon: 'users', tint: tint.mint, path: '/teacher/join-requests', enrollment: true },
         { name: '班级看板', desc: '班级整体学习进度与掌握度概览。', icon: 'chart', prio: 'P2', tint: tint.blue },
         { name: '异常预警', desc: '学习停滞、作业缺交等风险自动预警。', icon: 'bell', prio: 'P2', tint: tint.coral },
         { name: '学生画像', desc: '个体学习行为、薄弱知识点画像。', icon: 'users', prio: 'P2', tint: tint.violet }
@@ -158,6 +168,13 @@ const teacher = {
     }
   ]
 }
+
+for (const item of teacher.groups.find((group) => group.key === 'hw')?.features ?? []) {
+  item.path = '/teacher/homework'
+}
+const questionBankEntry = teacher.groups
+  .find((group) => group.key === 'kb')?.features.find((feature) => feature.name === '题库维护')
+if (questionBankEntry) questionBankEntry.path = '/teacher/questions'
 
 const admin = {
   meta: {
@@ -174,7 +191,7 @@ const admin = {
       key: 'course', title: '课程与班级', icon: 'book', tag: 'FR-10',
       desc: '课程、班级与人员配置，支撑教学组织管理。',
       features: [
-        { name: '课程管理', desc: '课程创建、开课计划与知识库绑定。', icon: 'book', prio: 'P2', tint: tint.amber },
+        { name: '课程管理', desc: '新建课程主档，安排开课班级和任课老师。', icon: 'book', prio: 'P2', tint: tint.amber },
         { name: '班级管理', desc: '班级划分、成员导入与班主任设置。', icon: 'users', prio: 'P2', tint: tint.coral },
         { name: '人员配置', desc: '教师、助教与学生账号分配。', icon: 'users', prio: 'P2', tint: tint.cyan }
       ]
@@ -221,6 +238,17 @@ const admin = {
       ]
     }
   ]
+}
+
+const enrollmentPaths = {
+  课程管理: '/admin/enrollment?tab=courses',
+  班级管理: '/admin/enrollment'
+}
+for (const feature of admin.groups.find((group) => group.key === 'course').features) {
+  if (enrollmentPaths[feature.name]) {
+    feature.path = enrollmentPaths[feature.name]
+    feature.enrollment = true
+  }
 }
 
 export default { student, teacher, admin }

@@ -40,6 +40,12 @@
           <p>{{ current.desc }}</p>
         </div>
         <div class="top-right">
+          <RouterLink v-if="role === 'student'" class="enrollment-shortcut" :to="{ name: 'student-enrollment' }">
+            申请加入班级
+          </RouterLink>
+          <RouterLink v-if="role === 'teacher'" class="enrollment-shortcut" :to="{ name: 'teacher-enrollment' }">
+            加入班级申请
+          </RouterLink>
           <button class="icon-btn" title="课程中心" @click="$router.push('/courses')"><Icon name="graduation" /></button>
           <!-- 私信入口：学生与教师可用，管理员不参与私信故不展示 -->
           <button v-if="role !== 'admin'" class="icon-btn" title="私信" @click="$router.push('/chat')">
@@ -47,6 +53,11 @@
             <em v-if="unreadCount > 0" class="chat-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</em>
           </button>
           <span class="role-pill">{{ meta.label }}</span>
+          <button v-if="role === 'teacher'" class="icon-btn" title="入班审批"
+            :aria-label="`入班审批，${pendingJoinCount} 条待处理`" @click="$router.push('/teacher/join-requests')">
+            <Icon name="users" />
+            <em v-if="pendingJoinCount" class="chat-badge">{{ pendingJoinCount > 99 ? '99+' : pendingJoinCount }}</em>
+          </button>
           <button class="icon-btn" @click="openNotice" title="通知提醒">
             <Icon name="bell" />
             <em v-if="noticeUnread > 0" class="notice-badge">{{ noticeUnread > 99 ? '99+' : noticeUnread }}</em>
@@ -68,7 +79,9 @@
         <article v-for="f in current.features" :key="f.name" class="card" @click="open(f)">
           <div class="card-head">
             <div class="badge"><Icon :name="f.icon" /></div>
+            <template v-if="f.prio">
             <span class="prio" :class="f.prio === 'P0' ? 'p0' : 'p1'">{{ f.prio }}</span>
+            </template>
           </div>
           <h3>
             {{ f.name }}
@@ -79,7 +92,7 @@
           <p>{{ f.desc }}</p>
           <div class="card-foot">
             <button class="enter" @click.stop="open(f)">进入<span>→</span></button>
-            <small>{{ f.path ? '查看' : '界面预览' }}</small>
+            <small v-if="!f.enrollment">{{ f.path ? '查看' : '界面预览' }}</small>
           </div>
         </article>
       </section>
@@ -96,6 +109,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { usePrivateSocket } from '../composables/usePrivateSocket'
+import { pendingJoinCount } from '../composables/useEnrollmentNotifications'
 import { ElMessage } from 'element-plus'
 import Icon from './Icon.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
@@ -220,6 +234,14 @@ const handleLogout = async () => { await userStore.logout(); router.push('/login
 .title-wrap h1 { margin: 0 0 5px; font-size: 23px; color: var(--text); font-family: var(--font-head); letter-spacing: .01em; }
 .title-wrap p { margin: 0; font-size: 12.8px; color: var(--muted); }
 .top-right { display: flex; align-items: center; gap: 9px; }
+.enrollment-shortcut {
+  display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 9px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12.8px; font-weight: 650; text-decoration: none; white-space: nowrap;
+}
+.enrollment-shortcut:hover { border-color: var(--accent); }
+.enrollment-shortcut:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .role-pill { font-size: 12px; padding: 6px 12px; border-radius: 999px; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border); }
 .icon-btn {
   position: relative; width: 34px; height: 34px; display: grid; place-items: center;
@@ -296,5 +318,9 @@ const handleLogout = async () => { await userStore.logout(); router.push('/login
   .nav { grid-auto-flow: column; }
   .side-user { margin: 0; }
   .main { padding: 18px; }
+}
+@media (max-width: 720px) {
+  .topbar:has(.enrollment-shortcut) { flex-direction: column; gap: 12px; }
+  .top-right:has(.enrollment-shortcut) { flex-wrap: wrap; }
 }
 </style>

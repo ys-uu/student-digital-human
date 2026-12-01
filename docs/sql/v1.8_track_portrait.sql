@@ -8,6 +8,7 @@
 --   3) notification.uk_biz 幂等唯一键（不存在时添加）
 -- 备注：review_reminder / notification / knowledge_point / study_plan 已存在，无需重建
 -- ============================================================
+USE `ai_tutor`;
 
 CREATE TABLE IF NOT EXISTS `track_event` (
   `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -54,7 +55,7 @@ CREATE TABLE IF NOT EXISTS `user_portrait_tag` (
 -- notification 幂等唯一键：仅当不存在且无重复数据时添加
 SET @idx_exists := (SELECT COUNT(*) FROM information_schema.statistics
                     WHERE table_schema = DATABASE() AND table_name = 'notification' AND index_name = 'uk_biz');
-SET @dup_count := (SELECT COUNT(*) FROM (SELECT biz_type, biz_id FROM notification GROUP BY biz_type, biz_id HAVING COUNT(*) > 1) t);
+SET @dup_count := (SELECT COUNT(*) FROM (SELECT biz_type, biz_id FROM notification WHERE biz_id IS NOT NULL GROUP BY biz_type, biz_id HAVING COUNT(*) > 1) t);
 SET @ddl := IF(@idx_exists = 0 AND @dup_count = 0,
                'ALTER TABLE `notification` ADD UNIQUE KEY `uk_biz` (`biz_type`,`biz_id`)',
                'SELECT 1');

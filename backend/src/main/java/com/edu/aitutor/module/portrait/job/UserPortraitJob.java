@@ -19,7 +19,7 @@ public class UserPortraitJob {
     @Resource
     private UserPortraitService userPortraitService;
 
-    @Scheduled(cron = "${job.portrait.cron}")
+    @Scheduled(cron = "${job.portrait.cron:0 0 2 * * ?}")
     public void run() {
         long start = System.currentTimeMillis();
         try {

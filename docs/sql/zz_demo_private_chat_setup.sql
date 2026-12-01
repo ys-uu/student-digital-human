@@ -44,13 +44,21 @@ WHERE c.class_code = 'C2024CS01'
   AND u.user_no = 'S002'
   AND NOT EXISTS (SELECT 1 FROM class_member cm WHERE cm.class_id = c.id AND cm.user_id = u.id);
 
--- 4. 课程：李老师教这个班（course.class_id = 班级，course.teacher_id = 李老师）
-INSERT INTO `course` (`course_code`, `course_name`, `college`, `credit`, `course_category`, `class_id`, `teacher_id`, `status`)
-SELECT 'C001', '大学英语（一）', '计算机学院', 3.0, 1,
-       (SELECT id FROM class_info WHERE class_code = 'C2024CS01' LIMIT 1),
-       (SELECT id FROM sys_user WHERE user_no = 'T20002' LIMIT 1),
-       1
-WHERE NOT EXISTS (SELECT 1 FROM course WHERE course_code = 'C001');
+-- 4. 课程主档和李老师在演示班级的开课记录。
+INSERT INTO `course_catalog` (`course_code`, `course_name`, `college`, `credit`, `course_category`)
+SELECT 'C001', '大学英语（一）', '计算机学院', 3.0, 1
+WHERE NOT EXISTS (SELECT 1 FROM course_catalog WHERE course_code = 'C001');
+
+INSERT INTO `course` (`catalog_id`, `class_id`, `teacher_id`)
+SELECT cc.id, ci.id, t.id
+FROM course_catalog cc
+JOIN class_info ci ON ci.class_code = 'C2024CS01' AND ci.is_deleted = 0
+JOIN sys_user t ON t.user_no = 'T20002' AND t.role = 2 AND t.is_deleted = 0
+WHERE cc.course_code = 'C001' AND cc.status = 1 AND cc.is_deleted = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM course c WHERE c.catalog_id = cc.id AND c.class_id = ci.id
+        AND c.teacher_id = t.id AND c.is_deleted = 0
+  );
 
 -- 5. 学生端资料（部分业务可能要求）
 INSERT INTO `student_profile` (`user_id`, `student_no`, `college`, `major`, `grade`, `class_name`)
@@ -78,5 +86,8 @@ FROM class_member cm JOIN sys_user u ON u.id = cm.user_id
 WHERE cm.class_id = (SELECT id FROM class_info WHERE class_code='C2024CS01');
 
 SELECT '=== 课程 ===' AS section;
-SELECT c.id, c.course_code, c.course_name, c.class_id, c.teacher_id
-FROM course c WHERE c.course_code='C001';
+SELECT c.id, cc.course_code, cc.course_name, c.class_id, c.teacher_id
+FROM course c
+JOIN course_catalog cc ON cc.id = c.catalog_id
+JOIN class_info ci ON ci.id = c.class_id
+WHERE cc.course_code = 'C001' AND ci.class_code = 'C2024CS01' AND c.is_deleted = 0;

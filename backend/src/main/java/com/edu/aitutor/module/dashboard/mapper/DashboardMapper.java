@@ -79,10 +79,11 @@ public interface DashboardMapper {
             "</script>")
     List<DashboardOverviewVO.NameValue> selectMasteryDistribution(@Param("courseId") Long courseId);
 
-    @Select("select c.course_name as name, coalesce(sum(s.effective_minutes), 0) as value " +
+    @Select("select cc.course_name as name, coalesce(sum(s.effective_minutes), 0) as value " +
             "from study_stat_daily s join course c on c.id = s.course_id " +
+            "join course_catalog cc on cc.id = c.catalog_id " +
             "where s.is_deleted = 0 and c.is_deleted = 0 and s.stat_date >= #{start} " +
-            "group by c.id, c.course_name order by value desc limit 8")
+            "group by c.id, cc.course_name order by value desc limit 8")
     List<DashboardOverviewVO.NameValue> selectCourseRanking(@Param("start") LocalDate start);
 
     @Select("<script>" +
@@ -113,6 +114,7 @@ public interface DashboardMapper {
             "  join class_member cm on cm.user_id = u.id and cm.member_type = 1 " +
             "  join class_info ci on ci.id = cm.class_id " +
             "  where u.is_deleted = 0 and u.role = 1 " +
+            "    and ci.is_deleted = 0 " +
             "    and not exists (select 1 from study_stat_daily s where s.user_id = u.id " +
             "                    and s.is_deleted = 0 and s.stat_date >= date_sub(curdate(), interval 3 day)) " +
             "  union all " +
@@ -123,6 +125,7 @@ public interface DashboardMapper {
             "  join (select user_id, avg(mastery_score) as avg_score from knowledge_mastery " +
             "        where is_deleted = 0 group by user_id) m on m.user_id = u.id " +
             "  where u.is_deleted = 0 and u.role = 1 and m.avg_score < 65 " +
+            "    and ci.is_deleted = 0 " +
             "  union all " +
             "  select u.real_name, ci.class_name, '近 7 天正确率低于 70%' " +
             "  from sys_user u " +
@@ -132,6 +135,7 @@ public interface DashboardMapper {
             "        from study_stat_daily where is_deleted = 0 " +
             "          and stat_date >= date_sub(curdate(), interval 7 day) group by user_id) r on r.user_id = u.id " +
             "  where u.is_deleted = 0 and u.role = 1 and r.rate < 70 " +
+            "    and ci.is_deleted = 0 " +
             ") t limit 12")
     List<DashboardOverviewVO.WarningItem> selectWarnings();
 
@@ -171,9 +175,10 @@ public interface DashboardMapper {
             "(user_id, course_id, stat_date, effective_minutes, qa_count, homework_count, " +
             " exercise_count, correct_count, focus_score, review_finished, avg_answer_seconds) " +
             "select u.id, c.id, curdate(), 30, 0, 0, 15, 10, 70, 0, 60 " +
-            "from sys_user u cross join course c " +
-            "where u.user_no like 'S2024%' and u.is_deleted = 0 " +
-            "  and c.course_code in ('CS101', 'EN201', 'MA301')")
+            "from sys_user u cross join (" +
+            "  select min(c.id) as id from course c join course_catalog cc on cc.id = c.catalog_id " +
+            "  where c.is_deleted = 0 and cc.course_code in ('CS101', 'EN201', 'MA301') group by cc.id" +
+            ") c where u.user_no like 'S2024%' and u.is_deleted = 0")
     int ensureTodayStudyStat();
 
     /** 随机挑一名学生写一条 AI 调用日志 */
@@ -193,7 +198,8 @@ public interface DashboardMapper {
             "(session_no, user_id, course_id, scene_type, title, status, message_count, " +
             " last_message_at, create_time) " +
             "select concat('DEMO-SIM-', unix_timestamp(), '-', u.id), u.id, " +
-            "       (select id from course where course_code = 'CS101' and is_deleted = 0 limit 1), " +
+            "       (select min(c.id) from course c join course_catalog cc on cc.id = c.catalog_id " +
+            "        where cc.course_code = 'CS101' and c.is_deleted = 0), " +
             "       1 + floor(rand() * 5), '实时模拟答疑', 0, 0, now(), now() " +
             "from sys_user u " +
             "where u.user_no like 'S2024%' and u.is_deleted = 0 " +
