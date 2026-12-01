@@ -1,0 +1,144 @@
+package com.edu.aitutor.module.course;
+
+import com.edu.aitutor.module.course.CourseFeatureMapper.WindowSignal;
+import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.HashOperations;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+@Slf4j
+@Service
+public class CourseFeatureStore {
+    private static final String KEY = "course:{recommendation}:snapshot";
+    private static final String ITEMS = "items";
+    private static final long MINUTE = 60_000L;
+    private static final long IDLE_REFRESH_MS = 15_000;
+    private static final DefaultRedisScript<Long> PUBLISH = new DefaultRedisScript<>("""
+            redis.call('DEL', KEYS[2])
+            for i = 2, #ARGV, 2 do
+                redis.call('HSET', KEYS[2], ARGV[i], ARGV[i+1])
+            end
+            redis.call('EXPIRE', KEYS[2], ARGV[1])
+            redis.call('RENAME', KEYS[2], KEYS[1])
+            return 1
+            """, Long.class);
+
+    public record Item(int subjectType, double heat, long impressions5m, long clicks5m) {
+        static final Item EMPTY = new Item(0, 0, 0, 0);
+
+        Item add(WindowSignal signal) {
+            return new Item(signal.subjectType(), heat + signal.heat(), impressions5m + signal.impressions5m(),
+                    clicks5m + signal.clicks5m());
+        }
+    }
+
+    public record User(Map<Integer, Double> subjects) {}
+
+    public record Features(Map<String, Item> items, Map<Integer, Double> subjects) {
+        static final Features EMPTY = new Features(Map.of(), Map.of());
+    }
+
+    private final CourseFeatureMapper mapper;
+    private final StringRedisTemplate redis;
+    private final HashOperations<String, String, String> hashes;
+    private final ObjectMapper json;
+    private final ThreadPoolExecutor onlineReads = new ThreadPoolExecutor(0, 4, 15, TimeUnit.SECONDS,
+            new SynchronousQueue<>(), task -> new Thread(task, "course-feature-read"));
+    private long lastEventId = -1;
+    private long lastRefresh;
+    private long nextWarning;
+
+    public CourseFeatureStore(CourseFeatureMapper mapper, StringRedisTemplate redis, ObjectMapper json) {
+        this.mapper = mapper;
+        this.redis = redis;
+        this.hashes = redis.opsForHash();
+        this.json = json;
+    }
+
+    @Scheduled(fixedDelayString = "${job.course-feature.fixed-delay-ms:2000}")
+    public void refresh() {
+        long now = System.currentTimeMillis();
+        try {
+            long eventId = mapper.latestEventId();
+            if (eventId == lastEventId && now - lastRefresh < IDLE_REFRESH_MS) return;
+            Map<String, Item> items = new HashMap<>();
+            Map<Long, Map<Integer, Double>> interests = new HashMap<>();
+            for (WindowSignal row : mapper.currentWindow(now, now - 1440 * MINUTE, now - 60 * MINUTE, now - 5 * MINUTE)) {
+                items.compute(row.courseId(), (id, current) -> (current == null ? Item.EMPTY : current).add(row));
+                if (row.interest() > 0) {
+                    interests.computeIfAbsent(row.studentId(), ignored -> new HashMap<>())
+                            .merge(row.subjectType(), row.interest(), Double::sum);
+                }
+            }
+            Map<String, String> snapshot = new HashMap<>();
+            snapshot.put(ITEMS, json.writeValueAsString(items));
+            interests.forEach((student, subjects) -> snapshot.put(userField(student), json.writeValueAsString(new User(subjects))));
+            replaceSnapshot(snapshot);
+            lastEventId = eventId;
+            lastRefresh = now;
+        } catch (RuntimeException error) {
+            warn("刷新课程实时特征失败", error);
+        }
+    }
+
+    public Features read(long studentId) {
+        try {
+            return onlineReads.submit(() -> readSnapshot(studentId)).get(120, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+        } catch (TimeoutException | RejectedExecutionException | ExecutionException error) {
+            warn("读取课程实时特征失败", error);
+        }
+        return Features.EMPTY;
+    }
+
+    @PreDestroy
+    void stopOnlineReads() {
+        onlineReads.shutdownNow();
+    }
+
+    private Features readSnapshot(long studentId) {
+        List<String> values = hashes.multiGet(KEY, List.of(ITEMS, userField(studentId)));
+        if (values == null || values.isEmpty() || values.get(0) == null) return Features.EMPTY;
+        var mapType = json.getTypeFactory().constructMapType(HashMap.class, String.class, Item.class);
+        Map<String, Item> items = json.readValue(values.get(0), mapType);
+        User user = values.get(1) == null ? new User(Map.of()) : json.readValue(values.get(1), User.class);
+        return new Features(items, user.subjects());
+    }
+
+    private void replaceSnapshot(Map<String, String> snapshot) {
+        List<String> args = new ArrayList<>(1 + snapshot.size() * 2);
+        args.add("45");
+        snapshot.forEach((field, value) -> {
+            args.add(field);
+            args.add(value);
+        });
+        redis.execute(PUBLISH, List.of(KEY, KEY + ":staging"), args.toArray());
+    }
+
+    private static String userField(long studentId) {
+        return "user:" + studentId;
+    }
+
+    private synchronized void warn(String message, Exception error) {
+        long now = System.currentTimeMillis();
+        if (now < nextWarning) return;
+        nextWarning = now + MINUTE;
+        log.warn("{} ({})", message, error.getClass().getSimpleName());
+    }
+}

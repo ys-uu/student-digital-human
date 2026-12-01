@@ -1,0 +1,119 @@
+package com.edu.aitutor.module.course;
+
+import com.edu.aitutor.module.course.CourseData.CustomCourse;
+import com.edu.aitutor.module.course.CourseData.NewCourse;
+import com.edu.aitutor.module.course.CourseData.PublishedCourse;
+import com.edu.aitutor.module.course.CourseData.ReactionType;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
+
+@Mapper
+public interface CourseMapper {
+    String CUSTOM_COLUMNS = "id, course_name, subject_type, college, credit, intro, source_catalog_id, create_time, published_at";
+    String PUBLIC_COLUMNS = "c.id, c.course_name, c.subject_type, c.college, c.credit, c.intro, teacher.real_name as teacher_name";
+    String PUBLIC_FROM = """
+            from teacher_custom_course c
+            join sys_user teacher on teacher.id = c.teacher_id and teacher.status = 1 and teacher.is_deleted = 0
+            """;
+    String STUDENT_STATES = """
+            , exists (select 1 from student_custom_course_action r
+                where r.student_id = #{studentId} and r.course_id = c.id and r.reaction_type = 'LIKE' and r.active = 1) as liked
+            , exists (select 1 from student_custom_course_action r
+                where r.student_id = #{studentId} and r.course_id = c.id and r.reaction_type = 'FAVORITE' and r.active = 1) as favorite
+            , exists (select 1 from student_custom_course_action r
+                where r.student_id = #{studentId} and r.course_id = c.id and r.reaction_type = 'SELECT' and r.active = 1) as selected
+            """;
+    String SELECTED_COUNT = """
+            (select count(*) from student_custom_course_action r
+             join sys_user u on u.id = r.student_id and u.status = 1 and u.is_deleted = 0 and u.role = 1
+             where r.course_id = c.id and r.reaction_type = 'SELECT' and r.active = 1) as selected_count
+            """;
+
+    @Select("""
+            <script>
+            select
+            """ + PUBLIC_COLUMNS + ", 0 as heat, " + SELECTED_COUNT + STUDENT_STATES + PUBLIC_FROM + """
+            where c.published_at is not null
+              and (#{subjectType} is null or c.subject_type = #{subjectType})
+            <if test="courseIds != null">
+                and c.id in
+                <foreach collection="courseIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </if>
+            <if test="preferredSubjects != null">
+                and c.subject_type in
+                <foreach collection="preferredSubjects" item="subject" open="(" separator="," close=")">#{subject}</foreach>
+            </if>
+            order by
+            <if test="popularFirst">selected_count desc,</if>
+            c.published_at desc, c.id desc
+            limit #{limit}
+            </script>
+            """)
+    List<PublishedCourse> recall(@Param("studentId") long studentId, @Param("subjectType") Integer subjectType,
+                                 @Param("courseIds") List<String> courseIds, @Param("preferredSubjects") List<Integer> preferredSubjects,
+                                 @Param("popularFirst") boolean popularFirst, @Param("limit") int limit);
+
+    @Select("select " + PUBLIC_COLUMNS + ", 0 as heat, " + SELECTED_COUNT + STUDENT_STATES + PUBLIC_FROM
+            + "where c.id = #{courseId} and c.published_at is not null")
+    PublishedCourse publishedCourse(@Param("studentId") long studentId, @Param("courseId") long courseId);
+
+    @Select("select " + PUBLIC_COLUMNS + ", 0 as heat, " + SELECTED_COUNT + STUDENT_STATES + PUBLIC_FROM + """
+            join student_custom_course_action selection on selection.course_id = c.id
+              and selection.student_id = #{studentId} and selection.reaction_type = 'SELECT' and selection.active = 1
+            where c.published_at is not null
+            order by selection.update_time desc, c.id desc
+            """)
+    List<PublishedCourse> selectedCourses(long studentId);
+
+    @Select("select c.id " + PUBLIC_FROM + "where c.id = #{courseId} and c.published_at is not null for share")
+    Long lockPublishedCourse(@Param("courseId") long courseId);
+
+    @Insert("""
+            insert into student_custom_course_action (student_id, course_id, reaction_type)
+            values (#{studentId}, #{courseId}, #{type}) on duplicate key update active = active
+            """)
+    void ensureReaction(@Param("studentId") long studentId, @Param("courseId") long courseId,
+                        @Param("type") ReactionType type);
+
+    @Update("""
+            update student_custom_course_action set active = #{active}, update_time = current_timestamp
+            where student_id = #{studentId} and course_id = #{courseId} and reaction_type = #{type}
+              and active <> #{active}
+            """)
+    int setReaction(@Param("studentId") long studentId, @Param("courseId") long courseId,
+                    @Param("type") ReactionType type, @Param("active") boolean active);
+
+    @Insert("""
+            insert into teacher_custom_course (teacher_id, request_id, source_catalog_id, course_name,
+                subject_type, college, credit, intro)
+            values (#{teacherId}, #{form.requestId}, #{form.sourceCatalogId}, trim(#{form.courseName}),
+                #{form.subjectType}, nullif(trim(#{form.college}), ''), #{form.credit}, nullif(trim(#{form.intro}), ''))
+            on duplicate key update id = id
+            """)
+    void insertCustomCourse(@Param("teacherId") long teacherId, @Param("form") NewCourse form);
+
+    @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where teacher_id = #{teacherId} and request_id = #{requestId}")
+    CustomCourse customCourse(@Param("teacherId") long teacherId, @Param("requestId") String requestId);
+
+    @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where teacher_id = #{teacherId} and request_id = #{requestId} for update")
+    CustomCourse lockCustomCourse(@Param("teacherId") long teacherId, @Param("requestId") String requestId);
+
+    @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where teacher_id = #{teacherId} order by id desc limit 20")
+    List<CustomCourse> recentCustomCourses(long teacherId);
+
+    @Update("""
+            update teacher_custom_course
+            set published_at = case when #{published} then coalesce(published_at, current_timestamp) else null end
+            where id = #{courseId} and teacher_id = #{teacherId}
+            """)
+    void setPublication(@Param("teacherId") long teacherId, @Param("courseId") long courseId,
+                        @Param("published") boolean published);
+
+    @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where id = #{courseId} and teacher_id = #{teacherId} for update")
+    CustomCourse ownedCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId);
+}

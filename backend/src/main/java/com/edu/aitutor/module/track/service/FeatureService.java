@@ -125,6 +125,10 @@ public class FeatureService {
         vo.setClickCount1h(click1h);
         vo.setClickCount24h(click24h);
         vo.setLikeCount24h(like24h);
+        vo.setFavoriteCount24h(favorite24h);
+        vo.setShareCount24h(share24h);
+        vo.setStayCount24h(stayCnt24h);
+        vo.setTotalStayMs24h(staySum24h);
         vo.setLikeRate24h(click24h > 0 ? (double) like24h / click24h : 0);
         vo.setAvgStayMs24h(stayCnt24h > 0 ? (double) staySum24h / stayCnt24h : 0);
 

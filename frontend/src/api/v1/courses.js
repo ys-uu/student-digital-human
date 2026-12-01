@@ -1,0 +1,28 @@
+import request from '@/utils/request'
+
+async function courseRequest(config) {
+  const result = await request(config)
+  if (result.code !== 200) throw new Error(result.msg || '请求失败')
+  return result.data
+}
+
+const studentCoursesUrl = '/api/v1/student/custom-courses'
+const teacherCoursesUrl = '/api/v1/teacher/custom-courses'
+export const courseSubjects = ['理工', '文史', '经管', '艺术', '教育', '其他']
+
+export const getCourseRecommendations = (subjectType) =>
+  courseRequest({ url: studentCoursesUrl + '/recommendations', params: { subjectType } })
+
+export const getPublishedCourse = (id) => courseRequest({ url: studentCoursesUrl + '/' + id })
+
+export const listSelectedCourses = () => courseRequest({ url: studentCoursesUrl + '/selected' })
+
+export const setCourseReaction = (id, type, active, sessionId) =>
+  courseRequest({ url: studentCoursesUrl + '/' + id + '/reactions/' + type, method: 'put', data: { active, sessionId } })
+
+export const listCustomCourses = () => courseRequest({ url: teacherCoursesUrl })
+
+export const createCustomCourse = (data) => courseRequest({ url: '/api/v1/courses', method: 'post', data })
+
+export const setCoursePublication = (id, published) =>
+  courseRequest({ url: teacherCoursesUrl + '/' + id + '/publication', method: 'put', data: { published } })

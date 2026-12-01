@@ -32,7 +32,7 @@ const student = {
       key: 'guide', title: '课程智能导学', icon: 'route', tag: 'FR-02',
       desc: '按专业、课程、章节自动生成学习路径，拆解重点难点考点。',
       features: [
-        { name: '课程与班级', desc: '查找开课班级、申请加入并查看审批状态。', icon: 'book', tint: tint.blue, path: '/courses', enrollment: true },
+        { name: '课程与班级', desc: '查看热门课程、选择自建课或申请加入班级。', icon: 'book', tint: tint.blue, path: '/courses', enrollment: true },
         { name: '学习路径', desc: '依据课程与章节生成个性化学习路径与进度。', icon: 'route', prio: 'P0', tint: tint.cyan },
         { name: '知识点拆解', desc: '重点、难点、考点、易错点逐层拆解。', icon: 'target', prio: 'P0', tint: tint.mint },
         { name: '数字人讲解', desc: '数字人逐段讲解，支持暂停、重讲与举例。', icon: 'mic', prio: 'P0', tint: tint.violet }
@@ -126,8 +126,9 @@ const teacher = {
   groups: [
     {
       key: 'kb', title: '知识库维护', icon: 'book', tag: 'FR-10',
-      desc: '课件与题库维护、版本管理，支撑 RAG 学科知识库。',
+      desc: '创建自建课，维护课程课件与题库。',
       features: [
+        { name: '自建课程', desc: '创建课程并发布给学生选择。', icon: 'book', tint: tint.blue, path: '/teacher/custom-courses' },
         { name: '课件管理', desc: '上传、解析与更新课程课件资料。', icon: 'doc', prio: 'P2', tint: tint.violet },
         { name: '题库维护', desc: '题目录入、标签标注与难度分级。', icon: 'book', prio: 'P2', tint: tint.blue },
         { name: '版本管理', desc: '知识库版本对比、回滚与发布。', icon: 'clock', prio: 'P2', tint: tint.cyan }
