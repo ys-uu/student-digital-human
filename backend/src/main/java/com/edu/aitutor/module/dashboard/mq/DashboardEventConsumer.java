@@ -4,7 +4,7 @@ import com.edu.aitutor.module.dashboard.repository.DashboardCacheRedisRepository
 import com.edu.aitutor.module.dashboard.websocket.DashboardWebSocketHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,7 +25,7 @@ public class DashboardEventConsumer {
         this.webSocketHandler = webSocketHandler;
     }
 
-    @RabbitListener(queues = DashboardMqConfig.QUEUE)
+    @KafkaListener(topics = DashboardKafkaConfig.TOPIC, groupId = DashboardKafkaConfig.GROUP_ID)
     public void onRefresh(String payload) {
         dashboardCacheRedisRepository.evictAllAnalyticsCache();
         webSocketHandler.pushNow();

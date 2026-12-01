@@ -26,7 +26,7 @@ public class DashboardWebSocketHandler extends TextWebSocketHandler {
 
     private static final Set<WebSocketSession> SESSIONS = ConcurrentHashMap.newKeySet();
 
-    /** 兜底推送节拍（秒）：主链路由 RabbitMQ 事件触发，定时仅作降级保障 */
+    /** 兜底推送节拍（秒）：主链路由 Kafka 事件触发，定时仅作降级保障 */
     private static final long PUSH_INTERVAL_SECONDS = 10L;
 
     private final DashboardService dashboardService;
@@ -78,7 +78,7 @@ public class DashboardWebSocketHandler extends TextWebSocketHandler {
 
     /**
      * 立即向所有大屏连接推送一次。
-     * 由 RabbitMQ 消费者在业务事件发生后调用，也可由定时任务触发。
+     * 由 Kafka 消费者在业务事件发生后调用，也可由定时任务触发。
      */
     public void pushNow() {
         if (SESSIONS.isEmpty()) {
