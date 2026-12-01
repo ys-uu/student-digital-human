@@ -6,6 +6,26 @@
 2. `application.yaml`、`application-dev.example.yaml` 作为公共模板，只保留通用配置，**不能写入任何密码、密钥、敏感凭证**，允许提交 Git。
 3. 环境约定：本地开发使用 `dev` 环境；测试、上线分别使用 `test` / `prod` 环境。
 
+已有开发库需执行 [课程班级与入班审批增量脚本](docs/sql/v1.8_class_enrollment.sql)。新建团队演示库会自动执行。操作入口和接口见 [课程班级分配与入班审批](<docs/api-docs/大学生辅助学习AI数字人系统API接口文档 (1).md#20-课程班级分配与入班审批>)。
+
+已有库升级到课程目录版本时，先备份数据库并停止旧版后端，再执行 [主档创建与回填脚本](docs/sql/v1.9_course_catalog_expand.sql)。启动新版后，在「课程目录」新建一门暂不开课的课程，再到「开课管理」安排开课，并抽查已有作业和大屏数据。确认读写都已切换后执行 [旧字段清理脚本](docs/sql/v1.9_course_catalog_cleanup.sql)。执行回填脚本后若需恢复旧版应用，需使用升级前的备份。新库的基础表脚本已包含最终结构。
+
+### 一键同步团队演示数据
+
+启动 Docker Desktop。如果后端正在使用演示库，先停止后端。在仓库根目录打开 PowerShell，运行下面的命令。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-demo-db.ps1
+```
+
+命令会重建 `aitutor-team-demo` 项目的 MySQL、MongoDB 和 Redis。个人库继续使用原来的配置和数据卷。**每次同步都会覆盖演示库中上次联调产生的数据**，适合拉取新代码后或答辩前恢复统一场景。
+
+在 IDEA 后端启动配置的 **Active profiles** 填 `dev,demo-db`，再启动后端。该配置将三个数据服务切换到 `127.0.0.1` 的 `13306`（MySQL）、`37017`（MongoDB）和 `16379`（Redis）。RabbitMQ、MinIO 等继续使用 `dev` 配置。切回个人库时，把 **Active profiles** 改回 `dev` 并重启后端。切换数据库或重新同步后，请退出当前账号并重新登录。
+
+演示账号密码均为 `12345678`。管理员 `DEMO_ADMIN` 可查看大屏，教师 `T20001` 和学生 `S2024001` 可查看预置的「数据结构」私信并继续发送消息。大屏近 30 天数据以同步当天为基准生成。
+
+维护演示数据时，在 `docker-compose.demo.yml` 中登记需要在空库执行的 MySQL 脚本顺序。新增跨库样例时，先在 MySQL 通过业务键创建关联，再用实际生成的主键写入 MongoDB。演示库数据使用虚构样例。
+
 ### 前端 Vue3（admin-vue3）
 
 1. 进入前端目录：`cd admin-vue3`，首次拉取代码执行 `npm install` 安装依赖；本地开发启动命令 `npm run dev`。

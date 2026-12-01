@@ -365,6 +365,7 @@ function handleDelivered(data) {
 }
 
 function handleNotify(data) {
+  if (data?.kind === 'class_join_requested') return
   ElMessage.info(data?.title || '收到新通知')
 }
 

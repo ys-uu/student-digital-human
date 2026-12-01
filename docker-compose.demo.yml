@@ -1,0 +1,59 @@
+services:
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "127.0.0.1:13306:3306"
+    environment:
+      MYSQL_DATABASE: ai_tutor
+      MYSQL_USER: aitutor_demo
+      MYSQL_PASSWORD: aitutor-demo-local
+      MYSQL_ROOT_PASSWORD: aitutor-demo-root-local
+      MYSQL_ROOT_HOST: localhost
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_general_ci"]
+    volumes:
+      - /var/lib/mysql
+      - ./docs/sql/ai_tutor.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+      - ./docs/sql/rbac.sql:/docker-entrypoint-initdb.d/10-rbac.sql:ro
+      - ./docs/sql/v1.3_rag_increment.sql:/docker-entrypoint-initdb.d/20-rag.sql:ro
+      - ./docs/sql/demo/accounts.sql:/docker-entrypoint-initdb.d/30-demo-accounts.sql:ro
+      - ./docs/sql/v1.4_dashboard_demo.sql:/docker-entrypoint-initdb.d/40-dashboard.sql:ro
+      - ./docs/sql/demo/private-chat.sql:/docker-entrypoint-initdb.d/50-private-chat.sql:ro
+      - ./docs/sql/v1.8_class_enrollment.sql:/docker-entrypoint-initdb.d/60-class-enrollment.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" ai_tutor -e 'SELECT id FROM private_conversation LIMIT 1' >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+      start_period: 15s
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "127.0.0.1:37017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: aitutor_demo
+      MONGO_INITDB_ROOT_PASSWORD: aitutor-demo-local
+    volumes:
+      - /data/db
+      - /data/configdb
+      - ./docs/mongo/init-private-chat.js:/docker-entrypoint-initdb.d/00-private-chat.js:ro
+      - ./docs/mongo/seed-demo-private-message.js:/demo/seed-private-message.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host mongo -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)'"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:16379:6379"
+    volumes:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 10

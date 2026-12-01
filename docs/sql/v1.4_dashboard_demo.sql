@@ -19,7 +19,8 @@ DELIMITER $$
 
 CREATE PROCEDURE `seed_dashboard_demo`()
 BEGIN
-  DECLARE v_pwd VARCHAR(72) DEFAULT '$2a$10$SZZlrKtk9VyLU5vDB5/Xt.MyfDlL.6kn.db6kpoi/LBLnNYft7qEC';
+  -- 演示账号统一密码：12345678（BCrypt $2a$10，与项目 BCryptPasswordEncoder 兼容）
+  DECLARE v_pwd VARCHAR(72) DEFAULT '$2a$10$74OJ41Bimth0csaIfX6wYO3fjBSj9/Z4jdC2mpglWrvHPB4AH5sjm';
   DECLARE v_t1 BIGINT DEFAULT 0;
   DECLARE v_t2 BIGINT DEFAULT 0;
   DECLARE v_t3 BIGINT DEFAULT 0;
@@ -38,11 +39,13 @@ BEGIN
     SELECT '演示数据已存在，跳过' AS message;
   ELSE
     -- ---------- 教师 ----------
-    INSERT INTO `sys_user` (`user_no`, `password_hash`, `real_name`, `role`, `status`)
+    INSERT IGNORE INTO `sys_user` (`user_no`, `password_hash`, `real_name`, `role`, `status`)
     VALUES ('T20002', v_pwd, '李老师', 2, 1), ('T20003', v_pwd, '赵老师', 2, 1);
-    SET v_t1 = (SELECT `id` FROM `sys_user` WHERE `user_no` = 'T20001');
     SET v_t2 = (SELECT `id` FROM `sys_user` WHERE `user_no` = 'T20002');
     SET v_t3 = (SELECT `id` FROM `sys_user` WHERE `user_no` = 'T20003');
+    -- T20001 是历史演示账号，全新库上并不存在；缺失时回退到 T20002，
+    -- 否则 course.teacher_id（NOT NULL）会因取到 NULL 而中断整个种子过程
+    SET v_t1 = COALESCE((SELECT `id` FROM `sys_user` WHERE `user_no` = 'T20001'), v_t2);
     INSERT IGNORE INTO `sys_user_role` (`user_id`, `role_id`) VALUES (v_t2, 2), (v_t3, 2);
     INSERT INTO `teacher_profile` (`user_id`, `teacher_no`, `college`, `department`, `title`)
     VALUES (v_t2, 'T20002', '计算机学院', '英语教研室', '讲师'),
@@ -58,13 +61,19 @@ BEGIN
     SET v_cls3 = (SELECT `id` FROM `class_info` WHERE `class_code` = 'CS2401');
 
     -- ---------- 课程 ----------
-    INSERT INTO `course` (`course_code`, `course_name`, `college`, `credit`, `course_category`, `subject_type`, `class_id`, `teacher_id`, `intro`, `status`)
-    VALUES ('CS101', '数据结构', '计算机学院', 4.0, 2, 1, v_cls1, v_t1, '线性表、树、图与常用算法', 1),
-           ('EN201', '大学英语', '外国语学院', 3.0, 1, 2, v_cls2, v_t2, '综合英语能力训练', 1),
-           ('MA301', '高等数学', '数学学院', 5.0, 1, 1, v_cls3, v_t3, '极限、导数、积分与级数', 1);
-    SET v_c1 = (SELECT `id` FROM `course` WHERE `course_code` = 'CS101');
-    SET v_c2 = (SELECT `id` FROM `course` WHERE `course_code` = 'EN201');
-    SET v_c3 = (SELECT `id` FROM `course` WHERE `course_code` = 'MA301');
+    INSERT INTO `course_catalog` (`course_code`, `course_name`, `college`, `credit`, `course_category`, `subject_type`, `intro`)
+    VALUES ('CS101', '数据结构', '计算机学院', 4.0, 2, 1, '线性表、树、图与常用算法'),
+           ('EN201', '大学英语', '外国语学院', 3.0, 1, 2, '综合英语能力训练'),
+           ('MA301', '高等数学', '数学学院', 5.0, 1, 1, '极限、导数、积分与级数');
+    INSERT INTO `course` (`catalog_id`, `class_id`, `teacher_id`)
+    VALUES ((SELECT `id` FROM `course_catalog` WHERE `course_code` = 'CS101'), v_cls1, v_t1);
+    SET v_c1 = LAST_INSERT_ID();
+    INSERT INTO `course` (`catalog_id`, `class_id`, `teacher_id`)
+    VALUES ((SELECT `id` FROM `course_catalog` WHERE `course_code` = 'EN201'), v_cls2, v_t2);
+    SET v_c2 = LAST_INSERT_ID();
+    INSERT INTO `course` (`catalog_id`, `class_id`, `teacher_id`)
+    VALUES ((SELECT `id` FROM `course_catalog` WHERE `course_code` = 'MA301'), v_cls3, v_t3);
+    SET v_c3 = LAST_INSERT_ID();
 
     -- ---------- 学生 ----------
     INSERT INTO `sys_user` (`user_no`, `password_hash`, `real_name`, `role`, `status`) VALUES
@@ -185,7 +194,7 @@ BEGIN
              40 + ((u.`id` + DAY(v_date) * 2) % 70)
       FROM `sys_user` u
       CROSS JOIN `course` c
-      WHERE u.`user_no` LIKE 'S2024%' AND c.`course_code` IN ('CS101', 'EN201', 'MA301');
+      WHERE u.`user_no` LIKE 'S2024%' AND c.`id` IN (v_c1, v_c2, v_c3);
 
       -- 作答明细：每名学生每天约 6 条
       INSERT INTO `answer_record`

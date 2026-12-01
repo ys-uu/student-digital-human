@@ -7,6 +7,10 @@
       </div>
       <div class="actions">
         <span v-if="teacherName" class="who">{{ teacherName }}</span>
+        <RouterLink v-if="userStore.roleName === 'teacher'" class="btn" to="/teacher/join-requests">
+          入班审批{{ pendingJoinCount ? `（${pendingJoinCount}）` : '' }}
+        </RouterLink>
+        <RouterLink v-if="userStore.roleName === 'teacher' && userStore.hasPermission('homework:list')" class="btn" to="/teacher/homework">作业管理</RouterLink>
         <button class="btn" @click="router.push('/admin')">返回后台</button>
       </div>
     </header>
@@ -46,6 +50,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { publishQuickHomework } from '@/api/v1/teacher'
+import { pendingJoinCount } from '@/composables/useEnrollmentNotifications'
 
 const router = useRouter()
 const userStore = useUserStore()

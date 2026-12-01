@@ -41,19 +41,20 @@ USE `ai_tutor`;
 --    避免因种子数据缺失导致外键报错。
 -- ------------------------------------------------------------
 
--- 1.1 李老师(id=1) 加入 软件工程2402(class_id=2) —— 对应 EN201 大学英语
+-- 1.1 李老师（工号 T20002）加入 软件工程2402（班级编码 SE2402）—— 对应 EN201 大学英语
+--     按工号 + 班级编码定位，避免换库后硬编码 id 对不上导致静默不插入
 INSERT IGNORE INTO `class_member` (`class_id`, `user_id`, `member_type`, `joined_at`)
-SELECT 2, 1, 2, NOW()
-FROM DUAL
-WHERE EXISTS (SELECT 1 FROM `sys_user` WHERE `id` = 1 AND `is_deleted` = 0 AND `role` = 2)
-  AND EXISTS (SELECT 1 FROM `class_info` WHERE `id` = 2 AND `is_deleted` = 0);
+SELECT ci.`id`, u.`id`, 2, NOW()
+FROM `sys_user` u
+JOIN `class_info` ci ON ci.`class_code` = 'SE2402' AND ci.`is_deleted` = 0
+WHERE u.`user_no` = 'T20002' AND u.`is_deleted` = 0 AND u.`role` = 2;
 
--- 1.2 赵老师(id=2) 加入 计算机科学2401(class_id=3) —— 对应 MA301 高等数学
+-- 1.2 赵老师（工号 T20003）加入 计算机科学2401（班级编码 CS2401）—— 对应 MA301 高等数学
 INSERT IGNORE INTO `class_member` (`class_id`, `user_id`, `member_type`, `joined_at`)
-SELECT 3, 2, 2, NOW()
-FROM DUAL
-WHERE EXISTS (SELECT 1 FROM `sys_user` WHERE `id` = 2 AND `is_deleted` = 0 AND `role` = 2)
-  AND EXISTS (SELECT 1 FROM `class_info` WHERE `id` = 3 AND `is_deleted` = 0);
+SELECT ci.`id`, u.`id`, 2, NOW()
+FROM `sys_user` u
+JOIN `class_info` ci ON ci.`class_code` = 'CS2401' AND ci.`is_deleted` = 0
+WHERE u.`user_no` = 'T20003' AND u.`is_deleted` = 0 AND u.`role` = 2;
 
 -- ============================================================
 -- 验证语句（执行后手工核对）
@@ -78,11 +79,12 @@ ORDER BY ci.`id`;
 --           且该教师也在同一班级（member_type in 2,3）。
 SELECT
     c.`id` AS 课程ID,
-    c.`course_code` AS 课程编码,
-    c.`course_name` AS 课程名称,
+    cc.`course_code` AS 课程编码,
+    cc.`course_name` AS 课程名称,
     t.`real_name` AS 教师,
     s.`real_name` AS 学生
 FROM `course` c
+JOIN `course_catalog` cc ON cc.`id` = c.`catalog_id`
 JOIN `sys_user` t ON t.`id` = c.`teacher_id` AND t.`is_deleted` = 0
 JOIN `class_member` cmt ON cmt.`class_id` = c.`class_id`
                        AND cmt.`user_id` = c.`teacher_id`

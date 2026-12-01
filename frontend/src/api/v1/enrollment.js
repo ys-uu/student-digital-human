@@ -1,0 +1,39 @@
+import request from '@/utils/request'
+
+async function enrollmentRequest(config) {
+  const result = await request(config)
+  if (result.code !== 200) throw new Error(result.msg || '请求失败')
+  return result.data
+}
+
+export const listAdminClasses = () => enrollmentRequest({ url: '/api/v1/admin/classes' })
+export const listCourseCatalog = () => enrollmentRequest({ url: '/api/v1/admin/course-catalog' })
+export const listAdminCourses = () => enrollmentRequest({ url: '/api/v1/admin/courses' })
+export const createClass = (data) => enrollmentRequest({ url: '/api/v1/admin/classes', method: 'post', data })
+export const createCourseCatalog = (data) => enrollmentRequest({ url: '/api/v1/admin/course-catalog', method: 'post', data })
+export const createCourseOffering = (data) => enrollmentRequest({ url: '/api/v1/admin/courses', method: 'post', data })
+export const deleteClass = (id) => enrollmentRequest({ url: `/api/v1/admin/classes/${id}`, method: 'delete' })
+export const deleteCourse = (id) => enrollmentRequest({ url: `/api/v1/admin/courses/${id}`, method: 'delete' })
+export const assignCourse = (id, data) => enrollmentRequest({
+  url: `/api/v1/admin/courses/${id}/assignment`, method: 'put', data
+})
+export const findAccounts = (teachers, keyword) => enrollmentRequest({
+  url: '/api/v1/admin/enrollment/accounts', params: { teachers, keyword }
+})
+export const listClassStudents = (id) => enrollmentRequest({ url: `/api/v1/admin/classes/${id}/students` })
+export const assignStudents = (id, studentIds) => enrollmentRequest({
+  url: `/api/v1/admin/classes/${id}/students`, method: 'post', data: { studentIds }
+})
+export const listStudentClasses = (params) => enrollmentRequest({ url: '/api/v1/student/classes', params })
+export const requestJoin = (id) => enrollmentRequest({
+  url: `/api/v1/student/classes/${id}/join-requests`, method: 'post'
+})
+export const getPendingSummary = () => enrollmentRequest({ url: '/api/v1/teacher/class-join-requests/summary' })
+export const listPendingApplications = (params) => enrollmentRequest({ url: '/api/v1/teacher/class-join-requests', params })
+export const reviewApplication = (id, decision) => enrollmentRequest({
+  url: `/api/v1/teacher/class-join-requests/${id}`, method: 'put', data: { decision }
+})
+
+export function enrollmentError(error) {
+  return error.response?.data?.msg || (error.response ? '请求失败' : error.message)
+}

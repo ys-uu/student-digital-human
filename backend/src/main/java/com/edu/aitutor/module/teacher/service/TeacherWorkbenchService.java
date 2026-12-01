@@ -53,6 +53,9 @@ public class TeacherWorkbenchService {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "当前账号未绑定课程，无法布置作业");
         }
         Long courseId = ((Number) course.get("courseId")).longValue();
+        if (teacherMapper.lockTeachingCourse(courseId, teacherId) == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "课程分配已更新，请重试");
+        }
         String courseName = String.valueOf(course.get("courseName"));
         String title = "随堂练习 " + LocalDateTime.now().format(TITLE_FORMAT);
 
