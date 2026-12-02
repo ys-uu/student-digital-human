@@ -44,9 +44,14 @@ public class CourseSearchService {
     private final Object initializationLock = new Object();
     private volatile boolean initialized;
 
-    public CourseSearchService(CourseMapper courses, RestClient.Builder restClientBuilder, ObjectMapper json,
+    public CourseSearchService(CourseMapper courses, ObjectMapper json,
                                @Value("${aitutor.course-search.endpoint:http://localhost:9200}") String endpoint,
                                @Value("${aitutor.course-search.index:teacher-custom-course-v1}") String index) {
+        this(courses, RestClient.builder(), json, endpoint, index);
+    }
+
+    CourseSearchService(CourseMapper courses, RestClient.Builder restClientBuilder, ObjectMapper json,
+                        String endpoint, String index) {
         this.courses = courses;
         this.elasticsearch = restClientBuilder.baseUrl(endpoint).build();
         this.json = json;
