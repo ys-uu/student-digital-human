@@ -33,6 +33,7 @@ import java.util.Map;
 public class CourseSearchService {
     private static final Logger log = LoggerFactory.getLogger(CourseSearchService.class);
     private static final int BULK_BATCH_SIZE = 500;
+    private static final int SUGGESTION_LIMIT = 8;
     private static final String HIGHLIGHT_START = "\uE000";
     private static final String HIGHLIGHT_END = "\uE001";
 
@@ -69,6 +70,32 @@ public class CourseSearchService {
             return new CourseSearchPage(results, page, size, response.total());
         } catch (RestClientException error) {
             log.error("课程 ES 搜索失败", error);
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "课程搜索服务暂不可用，请稍后重试");
+        }
+    }
+
+    public List<String> suggest(long studentId, String keyword, Integer subjectType) {
+        try {
+            ensureInitialized();
+            JsonNode response = elasticsearch.post().uri("/{index}/_search", index)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(suggestionBody(keyword.trim(), subjectType))
+                    .retrieve().body(JsonNode.class);
+            if (response == null) throw new IllegalStateException("Elasticsearch returned an empty suggestion response");
+
+            List<String> ids = new ArrayList<>();
+            for (JsonNode hit : response.path("hits").path("hits")) {
+                String id = hit.path("_id").asString("");
+                if (!id.isEmpty()) ids.add(id);
+            }
+            if (ids.isEmpty()) return List.of();
+
+            Map<String, PublishedCourse> published = new LinkedHashMap<>();
+            courses.searchResults(studentId, ids).forEach(course -> published.put(course.id(), course));
+            return ids.stream().map(published::get).filter(course -> course != null)
+                    .map(PublishedCourse::courseName).distinct().limit(SUGGESTION_LIMIT).toList();
+        } catch (RestClientException error) {
+            log.error("课程 ES 搜索联想失败", error);
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "课程搜索服务暂不可用，请稍后重试");
         }
     }
@@ -124,11 +151,24 @@ public class CourseSearchService {
     }
 
     private Map<String, Object> queryBody(String keyword, Integer subjectType, int page, int size) {
-        Map<String, Object> bool = new LinkedHashMap<>();
-        bool.put("must", List.of(Map.of("multi_match", Map.of(
+        Map<String, Object> exactMatch = Map.of("multi_match", Map.of(
                 "query", keyword,
                 "type", "best_fields",
-                "fields", List.of("courseName^4", "college^2", "teacherName^2", "intro")))));
+                "fields", List.of("courseName^4", "college^2", "teacherName^2", "intro"),
+                "boost", 2));
+        Map<String, Object> fuzzyMatch = Map.of("multi_match", Map.of(
+                "query", keyword,
+                "type", "best_fields",
+                "fields", List.of("courseName^4", "college^2", "teacherName^2", "intro"),
+                "fuzziness", "AUTO:1,3",
+                "prefix_length", 0,
+                "max_expansions", 25,
+                "fuzzy_transpositions", true,
+                "operator", "and"));
+        Map<String, Object> bool = new LinkedHashMap<>();
+        bool.put("must", List.of(Map.of("bool", Map.of(
+                "should", List.of(exactMatch, fuzzyMatch),
+                "minimum_should_match", 1))));
         if (subjectType != null) {
             bool.put("filter", List.of(Map.of("term", Map.of("subjectType", subjectType))));
         }
@@ -143,6 +183,32 @@ public class CourseSearchService {
                         "fields", Map.of(
                                 "courseName", Map.of("number_of_fragments", 0),
                                 "intro", Map.of("fragment_size", 140, "number_of_fragments", 2))));
+    }
+
+    private Map<String, Object> suggestionBody(String keyword, Integer subjectType) {
+        List<Map<String, Object>> should = List.of(
+                Map.of("match_phrase_prefix", Map.of("courseName", Map.of(
+                                "query", keyword, "max_expansions", 25, "boost", 3))),
+                Map.of("match", Map.of("courseName", Map.of(
+                                "query", keyword,
+                                "fuzziness", "AUTO:1,3",
+                                "prefix_length", 0,
+                                "max_expansions", 25,
+                                "fuzzy_transpositions", true,
+                                "operator", "and"))));
+        Map<String, Object> bool = new LinkedHashMap<>();
+        bool.put("should", should);
+        bool.put("minimum_should_match", 1);
+        if (subjectType != null) {
+            bool.put("filter", List.of(Map.of("term", Map.of("subjectType", subjectType))));
+        }
+        return Map.of(
+                "size", SUGGESTION_LIMIT,
+                "_source", List.of("courseName"),
+                "track_total_hits", false,
+                "query", Map.of("bool", bool),
+                "sort", List.of(Map.of("_score", Map.of("order", "desc")),
+                                Map.of("courseName.keyword", Map.of("order", "asc"))));
     }
 
     private List<CourseHighlight> parseHighlights(JsonNode fields) {

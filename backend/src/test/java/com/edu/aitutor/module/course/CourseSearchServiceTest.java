@@ -14,8 +14,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -47,6 +49,7 @@ class CourseSearchServiceTest {
                 .andRespond(withSuccess("{\"errors\":false,\"items\":[]}", MediaType.APPLICATION_JSON));
         server.expect(requestTo(baseUrl + "/" + index + "/_search"))
                 .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"fuzziness\":\"AUTO:1,3\"")))
                 .andRespond(withSuccess("{\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"hits\":["
                         + "{\"_id\":\"42\",\"_score\":3.25,\"highlight\":{\"courseName\":[\""
                         + (char) 0xE000 + "机器学习" + (char) 0xE001 + "\"]}}]}}", MediaType.APPLICATION_JSON));
@@ -59,6 +62,42 @@ class CourseSearchServiceTest {
         assertEquals("42", result.results().get(0).course().id());
         assertEquals(3.25, result.results().get(0).score());
         assertTrue(result.results().get(0).highlights().get(0).segments().get(0).matched());
+        server.verify();
+    }
+
+    @Test
+    void suggestionsUsePrefixAndFuzzyQueriesAndOnlyReturnPublishedMysqlCourses() {
+        String baseUrl = "http://localhost:9200";
+        String index = "teacher-custom-course-v1";
+        CourseMapper mapper = mock(CourseMapper.class);
+        when(mapper.publishedCoursesForIndex())
+                .thenReturn(List.of(new CourseIndexDocument("42", "机器学习导论", 1, "计算机学院", null, "王老师")));
+        when(mapper.searchResults(9L, List.of("42", "43"))).thenReturn(List.of(new PublishedCourse(
+                "42", "机器学习导论", 1, "计算机学院", new BigDecimal("3.0"), null, "王老师",
+                0, 0, false, false, false)));
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(baseUrl + "/" + index))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess());
+        server.expect(requestTo(baseUrl + "/" + index + "/_bulk"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"errors\":false,\"items\":[]}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(baseUrl + "/" + index + "/_search"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"match_phrase_prefix\"")))
+                .andExpect(content().string(containsString("\"fuzziness\":\"AUTO:1,3\"")))
+                .andRespond(withSuccess("""
+                        {"hits":{"hits":[
+                          {"_id":"42","_source":{"courseName":"机器学习导论"}},
+                          {"_id":"43","_source":{"courseName":"已下架课程"}}
+                        ]}}
+                        """, MediaType.APPLICATION_JSON));
+
+        CourseSearchService service = new CourseSearchService(mapper, builder, new ObjectMapper(), baseUrl, index);
+
+        assertEquals(List.of("机器学习导论"), service.suggest(9L, "机器学", 1));
         server.verify();
     }
 }

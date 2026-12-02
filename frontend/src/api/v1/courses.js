@@ -16,6 +16,9 @@ export const getCourseRecommendations = (subjectType) =>
 export const searchPublishedCourses = (keyword, subjectType, page = 0, size = 20) =>
   courseRequest({ url: studentCoursesUrl + '/search', params: { keyword, subjectType, page, size } })
 
+export const suggestPublishedCourses = (keyword, subjectType) =>
+  courseRequest({ url: studentCoursesUrl + '/suggestions', params: { keyword, subjectType } })
+
 export const getPublishedCourse = (id) => courseRequest({ url: studentCoursesUrl + '/' + id })
 
 export const listSelectedCourses = () => courseRequest({ url: studentCoursesUrl + '/selected' })
