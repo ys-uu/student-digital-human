@@ -58,6 +58,13 @@ public class CourseController {
         return Result.success(courses.searchPublishedCourses(SecurityUtils.currentUserId(), keyword, subjectType, page, size));
     }
 
+    @GetMapping("/student/custom-courses/suggestions")
+    @PreAuthorize(STUDENT)
+    public Result<List<String>> suggestPublishedCourses(@RequestParam @NotBlank @Size(max = 100) String keyword,
+                                                        @RequestParam(required = false) @Min(1) @Max(6) Integer subjectType) {
+        return Result.success(courses.suggestPublishedCourses(SecurityUtils.currentUserId(), keyword, subjectType));
+    }
+
     @GetMapping("/student/custom-courses/{courseId}")
     @PreAuthorize(STUDENT)
     public Result<PublishedCourse> publishedCourse(@PathVariable @Positive long courseId) {

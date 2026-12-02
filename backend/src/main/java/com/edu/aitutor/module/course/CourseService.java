@@ -46,6 +46,10 @@ public class CourseService {
         return search.search(studentId, keyword, subjectType, page, size);
     }
 
+    public List<String> suggestPublishedCourses(long studentId, String keyword, Integer subjectType) {
+        return search.suggest(studentId, keyword, subjectType);
+    }
+
     public PublishedCourse publishedCourse(long studentId, long courseId) {
         PublishedCourse course = courses.publishedCourse(studentId, courseId);
         if (course == null) throw new BusinessException(ErrorCode.NOT_FOUND, "课程不存在或尚未发布");

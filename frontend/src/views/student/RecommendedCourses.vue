@@ -3,8 +3,9 @@
     <div class="section-heading">
       <h2>搜索已发布课程</h2>
       <div class="course-actions">
-        <el-input v-model="searchKeyword" clearable maxlength="100" placeholder="输入课程、教师或简介关键词"
-          aria-label="课程搜索关键词" @keyup.enter="searchCourses" />
+        <el-autocomplete v-model="searchKeyword" clearable maxlength="100" :fetch-suggestions="loadSearchSuggestions"
+          :debounce="300" :trigger-on-focus="false" placeholder="输入课程、教师或简介关键词"
+          aria-label="课程搜索关键词" @keyup.enter="searchCourses" @select="selectSearchSuggestion" />
         <el-select v-model="searchSubjectType" clearable placeholder="全部学科" aria-label="搜索学科筛选">
           <el-option v-for="(subject, index) in courseSubjects" :key="subject" :label="subject" :value="index + 1" />
         </el-select>
@@ -110,7 +111,7 @@
 import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { courseSubjects, getCourseRecommendations, getPublishedCourse, listSelectedCourses, searchPublishedCourses, setCourseReaction } from '@/api/v1/courses'
+import { courseSubjects, getCourseRecommendations, getPublishedCourse, listSelectedCourses, searchPublishedCourses, setCourseReaction, suggestPublishedCourses } from '@/api/v1/courses'
 import { enrollmentError } from '@/api/v1/enrollment'
 import { flushTracking, track, trackingSessionId } from '@/utils/track'
 
@@ -142,6 +143,7 @@ let listVersion = 0
 let selectedVersion = 0
 let previewVersion = 0
 let searchVersion = 0
+let suggestionVersion = 0
 let stayCourseId = null
 let stayStartedAt = null
 let stayMs = 0
@@ -248,6 +250,31 @@ async function searchCourses(reset = true) {
   } finally {
     if (version === searchVersion) searchLoading.value = false
   }
+}
+
+async function loadSearchSuggestions(keyword, callback) {
+  const query = keyword.trim()
+  const version = ++suggestionVersion
+  if (!query) {
+    callback([])
+    return
+  }
+  try {
+    const suggestions = await suggestPublishedCourses(query, searchSubjectType.value || undefined)
+    if (version !== suggestionVersion) return
+    searchError.value = ''
+    callback(suggestions.map((value) => ({ value })))
+  } catch (error) {
+    if (version === suggestionVersion) {
+      searchError.value = enrollmentError(error)
+      callback([])
+    }
+  }
+}
+
+function selectSearchSuggestion(suggestion) {
+  searchKeyword.value = suggestion.value
+  searchCourses()
 }
 
 async function loadSelected() {
@@ -370,7 +397,7 @@ onUnmounted(() => {
 .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .course-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .course-actions .el-select { width: 126px; }
-.course-actions .el-input { width: min(360px, 70vw); margin-top: 0; }
+.course-actions .el-input, .course-actions .el-autocomplete { width: min(360px, 70vw); margin-top: 0; }
 .course-actions .el-button { margin-left: 0; }
 .course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 10px; margin-top: 12px; }
 .course-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--el-border-color); border-radius: 8px; color: inherit; background: var(--el-fill-color-light); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
