@@ -154,6 +154,34 @@ services:
     networks:
       - aitutor-net
 
+  # -------- 已发布教师自建课程全文检索 --------
+  # 本机开发实例关闭 ES 安全认证，仅绑定回环地址；生产部署必须启用认证与 TLS。
+  elasticsearch:
+    image: aitutor-elasticsearch:8.17.3-ik
+    build:
+      context: ./docker/elasticsearch
+      args:
+        ELASTIC_VERSION: 8.17.3
+    container_name: aitutor-elasticsearch
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      TZ: Asia/Shanghai
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 30s
+    networks:
+      - aitutor-net
+
   # -------- Embedding 向量化服务（本地自托管，零调用费） --------
   # Infinity 提供 OpenAI 兼容接口；模型 bge-small-zh-v1.5（512 维，CPU 友好）
   # 镜像经华为云 SWR 的 ddn-k8s 同步代理拉取（同一 Infinity，仅来源不同）
@@ -223,6 +251,7 @@ volumes:
   redis-data:
   minio-data:
   qdrant-data:
+  elasticsearch-data:
   hf-cache:
   kafka-data:
 
