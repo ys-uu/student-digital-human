@@ -4,6 +4,7 @@ import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.common.Result;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.course.CourseData.CustomCourse;
+import com.edu.aitutor.module.course.CourseData.CourseSearchPage;
 import com.edu.aitutor.module.course.CourseData.NewCourse;
 import com.edu.aitutor.module.course.CourseData.Publication;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
@@ -12,7 +13,9 @@ import com.edu.aitutor.module.course.CourseData.ReactionType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -44,6 +47,15 @@ public class CourseController {
     @PreAuthorize(STUDENT)
     public Result<List<PublishedCourse>> recommendations(@RequestParam(required = false) @Min(1) @Max(6) Integer subjectType) {
         return Result.success(courses.recommendations(SecurityUtils.currentUserId(), subjectType));
+    }
+
+    @GetMapping("/student/custom-courses/search")
+    @PreAuthorize(STUDENT)
+    public Result<CourseSearchPage> searchPublishedCourses(@RequestParam @NotBlank @Size(max = 100) String keyword,
+                                                           @RequestParam(required = false) @Min(1) @Max(6) Integer subjectType,
+                                                           @RequestParam(defaultValue = "0") @Min(0) @Max(100) int page,
+                                                           @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return Result.success(courses.searchPublishedCourses(SecurityUtils.currentUserId(), keyword, subjectType, page, size));
     }
 
     @GetMapping("/student/custom-courses/{courseId}")

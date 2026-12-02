@@ -13,6 +13,9 @@ export const courseSubjects = ['理工', '文史', '经管', '艺术', '教育',
 export const getCourseRecommendations = (subjectType) =>
   courseRequest({ url: studentCoursesUrl + '/recommendations', params: { subjectType } })
 
+export const searchPublishedCourses = (keyword, subjectType, page = 0, size = 20) =>
+  courseRequest({ url: studentCoursesUrl + '/search', params: { keyword, subjectType, page, size } })
+
 export const getPublishedCourse = (id) => courseRequest({ url: studentCoursesUrl + '/' + id })
 
 export const listSelectedCourses = () => courseRequest({ url: studentCoursesUrl + '/selected' })

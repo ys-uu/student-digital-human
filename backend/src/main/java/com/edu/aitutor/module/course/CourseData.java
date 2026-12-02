@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class CourseData {
     private CourseData() {}
@@ -36,6 +37,17 @@ public final class CourseData {
                     selectedCount, liked, favorite, selected);
         }
     }
+
+    public record CourseIndexDocument(String id, String courseName, int subjectType, String college, String intro,
+                                      String teacherName) {}
+
+    public record CourseSearchPage(List<CourseSearchResult> results, int page, int size, long total) {}
+
+    public record CourseSearchResult(PublishedCourse course, double score, List<CourseHighlight> highlights) {}
+
+    public record CourseHighlight(String field, List<CourseHighlightSegment> segments) {}
+
+    public record CourseHighlightSegment(String text, boolean matched) {}
 
     public enum ReactionType { LIKE, FAVORITE, SELECT }
 

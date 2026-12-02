@@ -1,6 +1,48 @@
 <template>
   <section class="enrollment-panel course-section">
     <div class="section-heading">
+      <h2>搜索已发布课程</h2>
+      <div class="course-actions">
+        <el-input v-model="searchKeyword" clearable maxlength="100" placeholder="输入课程、教师或简介关键词"
+          aria-label="课程搜索关键词" @keyup.enter="searchCourses" />
+        <el-select v-model="searchSubjectType" clearable placeholder="全部学科" aria-label="搜索学科筛选">
+          <el-option v-for="(subject, index) in courseSubjects" :key="subject" :label="subject" :value="index + 1" />
+        </el-select>
+        <el-button type="primary" :loading="searchLoading" :disabled="!searchKeyword.trim()" @click="searchCourses">
+          搜索
+        </el-button>
+      </div>
+    </div>
+    <p v-if="searchError" role="status">{{ searchError }}</p>
+    <p v-else-if="searched && !searchResults.length && !searchLoading">没有找到匹配课程</p>
+    <div v-loading="searchLoading" class="course-grid" :aria-busy="searchLoading">
+      <button v-for="result in searchResults" :key="result.course.id" type="button" class="course-card"
+        @click="openCourse(result.course.id)">
+        <strong>
+          <template v-if="fieldHighlights(result, 'courseName').length">
+            <template v-for="(segment, index) in fieldHighlights(result, 'courseName')" :key="index">
+              <mark v-if="segment.matched">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
+            </template>
+          </template>
+          <template v-else>{{ result.course.courseName }}</template>
+        </strong>
+        <span>{{ result.course.teacherName }} · {{ courseSubjects[result.course.subjectType - 1] }} ·
+          {{ result.course.selectedCount }} 人已选</span>
+        <span v-if="fieldHighlights(result, 'intro').length" class="course-match">
+          <template v-for="(segment, index) in fieldHighlights(result, 'intro')" :key="index">
+            <mark v-if="segment.matched">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
+          </template>
+        </span>
+      </button>
+    </div>
+    <div v-if="searchResults.length < searchTotal" class="course-actions search-more">
+      <span>共找到 {{ searchTotal }} 门课程</span>
+      <el-button :loading="searchLoading" @click="searchCourses(false)">加载更多</el-button>
+    </div>
+  </section>
+
+  <section class="enrollment-panel course-section">
+    <div class="section-heading">
       <h2>热门课程推荐</h2>
       <div class="course-actions">
         <el-select v-model="subjectType" clearable placeholder="全部学科" aria-label="按学科筛选">
@@ -68,7 +110,7 @@
 import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { courseSubjects, getCourseRecommendations, getPublishedCourse, listSelectedCourses, setCourseReaction } from '@/api/v1/courses'
+import { courseSubjects, getCourseRecommendations, getPublishedCourse, listSelectedCourses, searchPublishedCourses, setCourseReaction } from '@/api/v1/courses'
 import { enrollmentError } from '@/api/v1/enrollment'
 import { flushTracking, track, trackingSessionId } from '@/utils/track'
 
@@ -77,6 +119,14 @@ const router = useRouter()
 const subjectType = ref(null)
 const courses = ref([])
 const selectedCourses = ref([])
+const searchKeyword = ref('')
+const searchSubjectType = ref(null)
+const searchResults = ref([])
+const searchTotal = ref(0)
+const searchPage = ref(0)
+const searchLoading = ref(false)
+const searchError = ref('')
+const searched = ref(false)
 const courseList = ref(null)
 const preview = ref(null)
 const open = ref(false)
@@ -91,6 +141,7 @@ let observer
 let listVersion = 0
 let selectedVersion = 0
 let previewVersion = 0
+let searchVersion = 0
 let stayCourseId = null
 let stayStartedAt = null
 let stayMs = 0
@@ -167,6 +218,36 @@ async function loadRecommendations() {
 async function refreshRecommendations() {
   await flushTracking()
   await loadRecommendations()
+}
+
+function fieldHighlights(result, field) {
+  return result.highlights.find((highlight) => highlight.field === field)?.segments || []
+}
+
+async function searchCourses(reset = true) {
+  const keyword = searchKeyword.value.trim()
+  if (!keyword) return
+  const version = ++searchVersion
+  const page = reset ? 0 : searchPage.value + 1
+  searchLoading.value = true
+  searchError.value = ''
+  searched.value = true
+  try {
+    const result = await searchPublishedCourses(keyword, searchSubjectType.value || undefined, page)
+    if (version !== searchVersion) return
+    searchResults.value = reset ? result.results : [...searchResults.value, ...result.results]
+    searchTotal.value = result.total
+    searchPage.value = result.page
+  } catch (error) {
+    if (version !== searchVersion) return
+    searchError.value = enrollmentError(error)
+    if (reset) {
+      searchResults.value = []
+      searchTotal.value = 0
+    }
+  } finally {
+    if (version === searchVersion) searchLoading.value = false
+  }
 }
 
 async function loadSelected() {
@@ -289,11 +370,15 @@ onUnmounted(() => {
 .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .course-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .course-actions .el-select { width: 126px; }
+.course-actions .el-input { width: min(360px, 70vw); margin-top: 0; }
 .course-actions .el-button { margin-left: 0; }
 .course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 10px; margin-top: 12px; }
 .course-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--el-border-color); border-radius: 8px; color: inherit; background: var(--el-fill-color-light); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .course-card:hover, .course-card:focus-visible { border-color: var(--el-color-primary); }
 .course-card span, .course-meta { color: var(--el-text-color-secondary); }
+.course-match { font-size: 13px; }
+.course-match mark, .course-card strong mark { color: var(--el-color-primary); background: transparent; font-weight: 700; }
+.search-more { justify-content: center; margin-top: 12px; }
 .course-intro { white-space: pre-wrap; overflow-wrap: anywhere; }
 .el-input { margin-top: 8px; }
 </style>
