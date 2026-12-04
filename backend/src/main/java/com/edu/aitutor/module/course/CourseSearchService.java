@@ -10,6 +10,7 @@ import com.edu.aitutor.module.course.CourseData.CourseSearchResult;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -24,6 +25,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,21 +43,33 @@ public class CourseSearchService {
     private final RestClient elasticsearch;
     private final ObjectMapper json;
     private final String index;
+    private final boolean canalMode;
     private final Object initializationLock = new Object();
     private volatile boolean initialized;
 
+    @Autowired
     public CourseSearchService(CourseMapper courses, ObjectMapper json,
                                @Value("${aitutor.course-search.endpoint:http://localhost:9200}") String endpoint,
-                               @Value("${aitutor.course-search.index:teacher-custom-course-v1}") String index) {
-        this(courses, RestClient.builder(), json, endpoint, index);
+                               @Value("${aitutor.course-search.index:teacher-custom-course-v1}") String index,
+                               @Value("${aitutor.course-search.sync-mode:direct}") String syncMode) {
+        this(courses, RestClient.builder(), json, endpoint, index, syncMode);
     }
 
     CourseSearchService(CourseMapper courses, RestClient.Builder restClientBuilder, ObjectMapper json,
                         String endpoint, String index) {
+        this(courses, restClientBuilder, json, endpoint, index, "direct");
+    }
+
+    CourseSearchService(CourseMapper courses, RestClient.Builder restClientBuilder, ObjectMapper json,
+                        String endpoint, String index, String syncMode) {
         this.courses = courses;
         this.elasticsearch = restClientBuilder.baseUrl(endpoint).build();
         this.json = json;
         this.index = index;
+        if (!"direct".equals(syncMode) && !"canal".equals(syncMode)) {
+            throw new IllegalArgumentException("aitutor.course-search.sync-mode must be direct or canal");
+        }
+        this.canalMode = "canal".equals(syncMode);
     }
 
     public CourseSearchPage search(long studentId, String keyword, Integer subjectType, int page, int size) {
@@ -116,6 +130,7 @@ public class CourseSearchService {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void synchronizePublication(CoursePublicationChanged event) {
+        if (canalMode) return;
         try {
             ensureInitialized();
             CourseIndexDocument document = courses.publishedCourseForIndex(event.courseId());
@@ -135,6 +150,29 @@ public class CourseSearchService {
             initialized = false;
             log.error("课程发布状态已提交，但 ES 同步失败；后续搜索将重试回灌，courseId={}",
                     event.courseId(), error);
+        }
+    }
+
+    public void prepareCanalConsumer() {
+        if (!canalMode) throw new IllegalStateException("Canal synchronization is not enabled");
+        ensureInitialized();
+    }
+
+    public void synchronizeFromMysql(long courseId) {
+        if (!canalMode) throw new IllegalStateException("Canal synchronization is not enabled");
+        ensureInitialized();
+        CourseIndexDocument document = courses.publishedCourseForIndex(courseId);
+        if (document == null) {
+            elasticsearch.delete().uri("/{index}/_doc/{id}", index, courseId)
+                    .exchange((request, response) -> {
+                        int status = response.getStatusCode().value();
+                        if (!response.getStatusCode().is2xxSuccessful() && status != 404) {
+                            throw new IllegalStateException("Elasticsearch delete failed with status " + status);
+                        }
+                        return null;
+                    });
+        } else {
+            indexDocument(document);
         }
     }
 
@@ -309,11 +347,34 @@ public class CourseSearchService {
             payload.append(writeJson(document)).append('\n');
         }
         JsonNode response = elasticsearch.post().uri("/{index}/_bulk", index)
-                .contentType(MediaType.parseMediaType("application/x-ndjson"))
-                .body(payload.toString()).retrieve().body(JsonNode.class);
-        if (response == null || response.path("errors").asBoolean()) {
-            throw new IllegalStateException("Elasticsearch bulk indexing reported item errors");
+                .contentType(MediaType.parseMediaType("application/x-ndjson; charset=UTF-8"))
+                .body(payload.toString().getBytes(StandardCharsets.UTF_8)).retrieve().body(JsonNode.class);
+        if (response == null) {
+            throw new RestClientException("Elasticsearch returned an empty bulk indexing response");
         }
+        if (response.path("errors").asBoolean()) {
+            throw new RestClientException(bulkIndexErrorSummary(response));
+        }
+    }
+
+    private String bulkIndexErrorSummary(JsonNode response) {
+        List<String> failures = new ArrayList<>();
+        int failureCount = 0;
+        for (JsonNode item : response.path("items")) {
+            JsonNode result = item.path("index");
+            JsonNode error = result.path("error");
+            if (error.isMissingNode()) continue;
+            failureCount++;
+            if (failures.size() < 5) {
+                failures.add("id=" + result.path("_id").asString("unknown")
+                        + ", status=" + result.path("status").asInt()
+                        + ", error=" + error);
+            }
+        }
+        if (failures.isEmpty()) return "Elasticsearch bulk indexing reported item errors";
+        String omitted = failureCount > failures.size() ? "; ..." : "";
+        return "Elasticsearch bulk indexing failed for " + failureCount + " item(s): "
+                + String.join("; ", failures) + omitted;
     }
 
     private void indexDocument(CourseIndexDocument document) {

@@ -76,6 +76,9 @@ public interface CourseMapper {
             """)
     CourseIndexDocument publishedCourseForIndex(@Param("courseId") long courseId);
 
+    @Select("select id from teacher_custom_course where teacher_id = #{teacherId} order by id")
+    List<Long> courseIdsForTeacher(@Param("teacherId") long teacherId);
+
     @Select("""
             <script>
             select
