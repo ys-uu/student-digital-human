@@ -3,12 +3,14 @@ package com.edu.aitutor.module.course;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +41,12 @@ public class CourseEmbeddingClient {
         }
         this.client = endpoint == null || endpoint.isBlank()
                 ? null
-                : builder.baseUrl(endpoint).build();
+                : builder.baseUrl(endpoint)
+                .requestFactory(new JdkClientHttpRequestFactory(
+                        HttpClient.newBuilder()
+                                .version(HttpClient.Version.HTTP_1_1)
+                                .build()))
+                .build();
         this.model = model;
         this.dimensions = dimensions;
         this.json = json;

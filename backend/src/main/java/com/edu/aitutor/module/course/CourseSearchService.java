@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
@@ -25,8 +26,15 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -51,6 +59,7 @@ public class CourseSearchService {
     private final ObjectMapper json;
     private final String index;
     private final boolean canalMode;
+    private final byte[] cursorEncryptionKey = new byte[32];
     private final Object initializationLock = new Object();
     private volatile boolean initialized;
 
@@ -70,6 +79,7 @@ public class CourseSearchService {
         this.embeddings = embeddings;
         this.json = json;
         this.index = index;
+        new SecureRandom().nextBytes(cursorEncryptionKey);
         if (!"direct".equals(syncMode) && !"canal".equals(syncMode)) {
             throw new IllegalArgumentException("aitutor.course-search.sync-mode must be direct or canal");
         }
@@ -95,6 +105,195 @@ public class CourseSearchService {
             log.error("课程 ES 搜索失败", error);
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "课程搜索服务暂不可用，请稍后重试");
         }
+    }
+
+    public CourseData.CourseCursorPage searchAfter(long studentId, String keyword, Integer subjectType,
+                                                   int size, String cursor) {
+        if (size < 1 || size > 100) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "游标搜索 size 必须在 1 到 100 之间");
+        }
+        String normalizedKeyword = keyword.trim();
+        String fingerprint = cursorFingerprint(studentId, normalizedKeyword, subjectType, size);
+        CursorState state = cursor == null || cursor.isBlank()
+                ? null : decodeCursor(cursor, fingerprint);
+        boolean openedHere = state == null;
+        try {
+            ensureInitialized();
+            if (openedHere) state = new CursorState(openPit(), List.of(), 0, 0, fingerprint, studentId);
+
+            Map<String, Object> body = new LinkedHashMap<>(typoQueryBody(normalizedKeyword, subjectType, size));
+            body.put("sort", List.of(
+                    Map.of("_score", Map.of("order", "desc")),
+                    Map.of("id", Map.of("order", "asc"))));
+            body.put("pit", Map.of("id", state.pitId(), "keep_alive", "2m"));
+            if (!state.sortValues().isEmpty()) body.put("search_after", state.sortValues());
+
+            JsonNode response = elasticsearch.post().uri("/_search")
+                    .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
+            if (response == null) throw new RestClientException("Elasticsearch returned an empty cursor response");
+
+            JsonNode responseHits = response.path("hits").path("hits");
+            List<SearchHit> hits = new ArrayList<>();
+            List<Object> lastSortValues = state.sortValues();
+            for (JsonNode hit : responseHits) {
+                JsonNode sort = hit.path("sort");
+                if (!sort.isArray() || sort.size() < 2) {
+                    throw new RestClientException("Elasticsearch cursor hit is missing its stable sort values");
+                }
+                lastSortValues = cursorSortValues(sort);
+                String id = hit.path("_id").asString("");
+                if (!id.isEmpty()) {
+                    hits.add(new SearchHit(id, hit.path("_score").asDouble(), parseHighlights(hit.path("highlight"))));
+                }
+            }
+            long total = response.path("hits").path("total").path("value").asLong();
+            long consumed = state.consumed() + responseHits.size();
+            boolean hasMore = !responseHits.isEmpty() && consumed < total;
+            String responsePitId = response.path("pit_id").asString(state.pitId());
+            String nextCursor = null;
+            if (hasMore) {
+                nextCursor = encodeCursor(new CursorState(responsePitId, lastSortValues, total, consumed,
+                        fingerprint, studentId));
+            } else {
+                closePit(responsePitId);
+            }
+
+            List<String> ids = hits.stream().map(SearchHit::id).toList();
+            Map<String, PublishedCourse> current = new LinkedHashMap<>();
+            if (!ids.isEmpty()) {
+                courses.searchResults(studentId, ids).forEach(course -> current.put(course.id(), course));
+            }
+            List<CourseData.CourseSearchResult> results = hits.stream()
+                    .filter(hit -> current.containsKey(hit.id()))
+                    .map(hit -> new CourseData.CourseSearchResult(current.get(hit.id()), hit.score(), hit.highlights()))
+                    .toList();
+            return new CourseData.CourseCursorPage(results, nextCursor, total, hasMore);
+        } catch (RestClientResponseException error) {
+            if (isExpiredPit(error)) {
+                throw invalidCursor();
+            }
+            closePitAfterFailure(state, error);
+            log.error("课程 ES 游标搜索失败", error);
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "课程搜索服务暂不可用，请稍后重试");
+        } catch (RestClientException error) {
+            closePitAfterFailure(state, error);
+            log.error("课程 ES 游标搜索失败", error);
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "课程搜索服务暂不可用，请稍后重试");
+        }
+    }
+
+    public void closeCursor(long studentId, String cursor) {
+        CursorState state = decodeCursor(cursor, null);
+        if (state.studentId() != studentId) throw invalidCursor();
+        try {
+            closePit(state.pitId());
+        } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() != 404) {
+                log.error("关闭课程 ES 游标 PIT 失败", error);
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "关闭课程搜索游标失败");
+            }
+        } catch (RestClientException error) {
+            log.error("关闭课程 ES 游标 PIT 失败", error);
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "关闭课程搜索游标失败");
+        }
+    }
+
+    private String openPit() {
+        JsonNode response = elasticsearch.post().uri("/{index}/_pit?keep_alive=2m", index)
+                .retrieve().body(JsonNode.class);
+        String pitId = response == null ? "" : response.path("id").asString("");
+        if (pitId.isBlank()) throw new RestClientException("Elasticsearch did not return a PIT id");
+        return pitId;
+    }
+
+    private void closePit(String pitId) {
+        elasticsearch.method(HttpMethod.DELETE).uri("/_pit").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("id", pitId)).retrieve().toBodilessEntity();
+    }
+
+    private void closePitAfterFailure(CursorState state, RuntimeException original) {
+        if (state == null) return;
+        try {
+            closePit(state.pitId());
+        } catch (RuntimeException closeError) {
+            original.addSuppressed(closeError);
+        }
+    }
+
+    private String cursorFingerprint(long studentId, String keyword, Integer subjectType, int size) {
+        try {
+            String input = studentId + "\n" + keyword + "\n" + (subjectType == null ? "" : subjectType) + "\n" + size;
+            return Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException error) {
+            throw new IllegalStateException("Unable to fingerprint course search cursor", error);
+        }
+    }
+
+    private String encodeCursor(CursorState state) {
+        try {
+            byte[] nonce = new byte[12];
+            new SecureRandom().nextBytes(nonce);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(cursorEncryptionKey, "AES"),
+                    new GCMParameterSpec(128, nonce));
+            byte[] encrypted = cipher.doFinal(json.writeValueAsBytes(state));
+            Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+            return encoder.encodeToString(nonce) + "." + encoder.encodeToString(encrypted);
+        } catch (GeneralSecurityException | JacksonException error) {
+            throw new IllegalStateException("Unable to encode course search cursor", error);
+        }
+    }
+
+    private CursorState decodeCursor(String token, String expectedFingerprint) {
+        try {
+            if (token == null || token.length() > 8192) throw new IllegalArgumentException("Invalid cursor length");
+            String[] parts = token.split("\\.", -1);
+            if (parts.length != 2) throw new IllegalArgumentException("Invalid cursor format");
+            Base64.Decoder decoder = Base64.getUrlDecoder();
+            byte[] nonce = decoder.decode(parts[0]);
+            if (nonce.length != 12) throw new IllegalArgumentException("Invalid cursor nonce");
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(cursorEncryptionKey, "AES"),
+                    new GCMParameterSpec(128, nonce));
+            JsonNode payload = json.readTree(cipher.doFinal(decoder.decode(parts[1])));
+            String pitId = payload.path("pitId").asString("");
+            String fingerprint = payload.path("fingerprint").asString("");
+            JsonNode sortNode = payload.path("sortValues");
+            if (pitId.isBlank() || !sortNode.isArray()
+                    || expectedFingerprint != null && !expectedFingerprint.equals(fingerprint)) {
+                throw new IllegalArgumentException("Cursor does not match this search");
+            }
+            List<Object> sortValues = sortNode.isEmpty() ? List.of() : cursorSortValues(sortNode);
+            long studentId = payload.path("studentId").asLong();
+            if (studentId <= 0) throw new IllegalArgumentException("Invalid cursor owner");
+            return new CursorState(pitId, sortValues, payload.path("total").asLong(),
+                    payload.path("consumed").asLong(), fingerprint, studentId);
+        } catch (GeneralSecurityException | JacksonException | IllegalArgumentException error) {
+            throw invalidCursor();
+        }
+    }
+
+    private List<Object> cursorSortValues(JsonNode sort) {
+        List<Object> values = new ArrayList<>();
+        for (JsonNode value : sort) {
+            if (value.isIntegralNumber()) values.add(value.asLong());
+            else if (value.isNumber()) values.add(value.asDouble());
+            else if (value.isString()) values.add(value.asString());
+            else throw new IllegalArgumentException("Invalid cursor sort value");
+        }
+        if (values.size() < 2) throw new IllegalArgumentException("Invalid cursor sort values");
+        return List.copyOf(values);
+    }
+
+    private BusinessException invalidCursor() {
+        return new BusinessException(ErrorCode.PARAM_ERROR, "游标非法、已过期或与当前搜索条件不匹配，请重新开始搜索");
+    }
+
+    private boolean isExpiredPit(RestClientResponseException error) {
+        String body = error.getResponseBodyAsString();
+        return body.contains("search_context_missing_exception")
+                || body.contains("point_in_time_missing_exception");
     }
 
     public List<String> suggest(long studentId, String keyword, Integer subjectType) {
@@ -536,6 +735,9 @@ public class CourseSearchService {
     }
 
     record SearchHit(String id, double score, List<CourseHighlight> highlights) {}
+
+    private record CursorState(String pitId, List<Object> sortValues, long total, long consumed,
+                               String fingerprint, long studentId) {}
 
     private record SearchResponse(List<SearchHit> hits, long total) {}
 

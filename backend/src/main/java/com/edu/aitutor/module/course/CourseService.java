@@ -3,6 +3,7 @@ package com.edu.aitutor.module.course;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.module.course.CourseData.CustomCourse;
+import com.edu.aitutor.module.course.CourseData.CourseCursorPage;
 import com.edu.aitutor.module.course.CourseData.NewCourse;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import com.edu.aitutor.module.course.CourseData.Reaction;
@@ -44,6 +45,15 @@ public class CourseService {
     public CourseData.CourseSearchPage searchPublishedCourses(long studentId, String keyword, Integer subjectType,
                                                                int page, int size) {
         return search.search(studentId, keyword, subjectType, page, size);
+    }
+
+    public CourseCursorPage searchPublishedCoursesAfter(long studentId, String keyword, Integer subjectType,
+                                                        int size, String cursor) {
+        return search.searchAfter(studentId, keyword, subjectType, size, cursor);
+    }
+
+    public void closePublishedCourseSearchCursor(long studentId, String cursor) {
+        search.closeCursor(studentId, cursor);
     }
 
     public List<String> suggestPublishedCourses(long studentId, String keyword, Integer subjectType) {
