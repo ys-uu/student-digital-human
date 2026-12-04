@@ -22,7 +22,7 @@ spring:
     ansi:
       enabled: always
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/ai_tutor?useUnicode=true&characterEncoding=utf8
+    url: jdbc:mysql://127.0.0.1:3307/ai_tutor?useUnicode=true&characterEncoding=utf8
     username: 你的本地数据库账号
     password: 你的本地数据库密码
   data:
@@ -105,6 +105,12 @@ aitutor:
   course-search:
     # direct=应用事务提交后写 ES；canal=只由 Canal Kafka 消费者写 ES
     sync-mode: ${AITUTOR_COURSE_SEARCH_SYNC_MODE:direct}
+    endpoint: ${AITUTOR_COURSE_SEARCH_ENDPOINT:http://localhost:9200}
+    index: ${AITUTOR_COURSE_SEARCH_INDEX:teacher-custom-course-v2}
+    embedding:
+      endpoint: ${AITUTOR_COURSE_SEARCH_EMBEDDING_ENDPOINT:http://localhost:8081}
+      model: ${AITUTOR_COURSE_SEARCH_EMBEDDING_MODEL:BAAI/bge-small-zh-v1.5}
+      dimensions: ${AITUTOR_COURSE_SEARCH_EMBEDDING_DIMENSIONS:512}
     kafka:
       topic: ${AITUTOR_COURSE_SEARCH_KAFKA_TOPIC:course.search.changes}
       group-id: ${AITUTOR_COURSE_SEARCH_KAFKA_GROUP_ID:course-search-sync}

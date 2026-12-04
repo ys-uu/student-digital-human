@@ -27,20 +27,27 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class CourseSearchService {
     private static final Logger log = LoggerFactory.getLogger(CourseSearchService.class);
     private static final int BULK_BATCH_SIZE = 500;
+    private static final int EMBEDDING_BATCH_SIZE = 32;
     private static final int SUGGESTION_LIMIT = 8;
+    private static final int RRF_CONSTANT = 60;
     private static final String HIGHLIGHT_START = "\uE000";
     private static final String HIGHLIGHT_END = "\uE001";
 
     private final CourseMapper courses;
     private final RestClient elasticsearch;
+    private final CourseEmbeddingClient embeddings;
     private final ObjectMapper json;
     private final String index;
     private final boolean canalMode;
@@ -48,22 +55,19 @@ public class CourseSearchService {
     private volatile boolean initialized;
 
     @Autowired
-    public CourseSearchService(CourseMapper courses, ObjectMapper json,
+    public CourseSearchService(CourseMapper courses, CourseEmbeddingClient embeddings, ObjectMapper json,
                                @Value("${aitutor.course-search.endpoint:http://localhost:9200}") String endpoint,
-                               @Value("${aitutor.course-search.index:teacher-custom-course-v1}") String index,
+                               @Value("${aitutor.course-search.index:teacher-custom-course-v2}") String index,
                                @Value("${aitutor.course-search.sync-mode:direct}") String syncMode) {
-        this(courses, RestClient.builder(), json, endpoint, index, syncMode);
+        this(courses, embeddings, RestClient.builder(), json, endpoint, index, syncMode);
     }
 
-    CourseSearchService(CourseMapper courses, RestClient.Builder restClientBuilder, ObjectMapper json,
-                        String endpoint, String index) {
-        this(courses, restClientBuilder, json, endpoint, index, "direct");
-    }
-
-    CourseSearchService(CourseMapper courses, RestClient.Builder restClientBuilder, ObjectMapper json,
+    CourseSearchService(CourseMapper courses, CourseEmbeddingClient embeddings,
+                        RestClient.Builder restClientBuilder, ObjectMapper json,
                         String endpoint, String index, String syncMode) {
         this.courses = courses;
         this.elasticsearch = restClientBuilder.baseUrl(endpoint).build();
+        this.embeddings = embeddings;
         this.json = json;
         this.index = index;
         if (!"direct".equals(syncMode) && !"canal".equals(syncMode)) {
@@ -177,46 +181,124 @@ public class CourseSearchService {
     }
 
     private SearchResponse findHits(String keyword, Integer subjectType, int page, int size) {
-        Map<String, Object> body = queryBody(keyword, subjectType, page, size);
+        int candidateLimit = Math.multiplyExact(page + 1, size);
+        List<Double> queryVector = embeddings.embed(List.of(keyword)).get(0);
+        // 分别召回精确关键词、错字容错和语义候选，再统一融合排序。
+        JsonNode exact = searchEs(queryBody(keyword, subjectType, candidateLimit));
+        JsonNode typo = searchEs(typoQueryBody(keyword, subjectType, candidateLimit));
+        JsonNode semantic = searchEs(vectorQueryBody(queryVector, subjectType, candidateLimit));
+
+        List<SearchHit> exactHits = parseHits(exact, true);
+        List<SearchHit> typoHits = parseHits(typo, true);
+        List<SearchHit> semanticHits = parseHits(semantic, false);
+        List<SearchHit> fused = fuseHits(exactHits, typoHits, semanticHits);
+        int start = Math.min(page * size, fused.size());
+        int end = Math.min(start + size, fused.size());
+        JsonNode total = typo.path("hits").path("total");
+        long lexicalTotal = total.isNumber() ? total.asLong() : total.path("value").asLong();
+        return new SearchResponse(fused.subList(start, end), Math.max(lexicalTotal, fused.size()));
+    }
+
+    private JsonNode searchEs(Map<String, Object> body) {
         JsonNode response = elasticsearch.post().uri("/{index}/_search", index)
                 .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(JsonNode.class);
-        if (response == null) throw new IllegalStateException("Elasticsearch returned an empty search response");
-        List<SearchHit> results = new ArrayList<>();
+        if (response == null) throw new RestClientException("Elasticsearch returned an empty search response");
+        return response;
+    }
+
+    private List<SearchHit> parseHits(JsonNode response, boolean withHighlights) {
+        List<SearchHit> hits = new ArrayList<>();
         for (JsonNode hit : response.path("hits").path("hits")) {
             String id = hit.path("_id").asString("");
             if (!id.isEmpty()) {
-                results.add(new SearchHit(id, hit.path("_score").asDouble(), parseHighlights(hit.path("highlight"))));
+                hits.add(new SearchHit(id, hit.path("_score").asDouble(),
+                        withHighlights ? parseHighlights(hit.path("highlight")) : List.of()));
             }
         }
-        JsonNode total = response.path("hits").path("total");
-        long totalHits = total.isNumber() ? total.asLong() : total.path("value").asLong();
-        return new SearchResponse(results, totalHits);
+        return hits;
     }
 
-    private Map<String, Object> queryBody(String keyword, Integer subjectType, int page, int size) {
+    static List<SearchHit> fuseHits(List<SearchHit> exactHits, List<SearchHit> typoHits,
+                                    List<SearchHit> semanticHits) {
+        Map<String, RankedHit> ranked = new HashMap<>();
+        for (int i = 0; i < exactHits.size(); i++) {
+            SearchHit hit = exactHits.get(i);
+            RankedHit item = ranked.computeIfAbsent(hit.id(), ignored -> new RankedHit(hit.id()));
+            item.exactRank = i + 1;
+            item.highlights = hit.highlights();
+            item.score += 2.0 / (RRF_CONSTANT + i + 1);
+        }
+        for (int i = 0; i < typoHits.size(); i++) {
+            SearchHit hit = typoHits.get(i);
+            RankedHit item = ranked.computeIfAbsent(hit.id(), ignored -> new RankedHit(hit.id()));
+            item.typoRank = i + 1;
+            if (item.highlights.isEmpty()) item.highlights = hit.highlights();
+            item.score += 1.0 / (RRF_CONSTANT + i + 1);
+        }
+        for (int i = 0; i < semanticHits.size(); i++) {
+            SearchHit hit = semanticHits.get(i);
+            RankedHit item = ranked.computeIfAbsent(hit.id(), ignored -> new RankedHit(hit.id()));
+            item.semanticRank = i + 1;
+            item.score += 1.0 / (RRF_CONSTANT + i + 1);
+        }
+        // 精确 BM25 命中优先，其他候选再按融合分及各路排名稳定排序。
+        return ranked.values().stream()
+                .sorted(Comparator.comparingInt((RankedHit hit) -> hit.exactRank)
+                        .thenComparing(Comparator.comparingDouble((RankedHit hit) -> hit.score).reversed())
+                        .thenComparingInt(hit -> hit.typoRank)
+                        .thenComparingInt(hit -> hit.semanticRank)
+                        .thenComparing(hit -> hit.id))
+                .map(hit -> new SearchHit(hit.id, hit.score, hit.highlights))
+                .toList();
+    }
+
+    static Map<String, Object> queryBody(String keyword, Integer subjectType, int size) {
         Map<String, Object> exactMatch = Map.of("multi_match", Map.of(
                 "query", keyword,
                 "type", "best_fields",
                 "fields", List.of("courseName^4", "college^2", "teacherName^2", "intro"),
-                "boost", 2));
+                "operator", "and",
+                "boost", 4));
+        return lexicalBody(List.of(exactMatch), subjectType, size);
+    }
+
+    static Map<String, Object> typoQueryBody(String keyword, Integer subjectType, int size) {
+        Map<String, Object> exactMatch = Map.of("multi_match", Map.of(
+                "query", keyword,
+                "type", "best_fields",
+                "fields", List.of("courseName^4", "college^2", "teacherName^2", "intro"),
+                "operator", "and",
+                "boost", 4));
         Map<String, Object> fuzzyMatch = Map.of("multi_match", Map.of(
                 "query", keyword,
                 "type", "best_fields",
                 "fields", List.of("courseName^4", "college^2", "teacherName^2", "intro"),
+                "boost", 0.5,
                 "fuzziness", "AUTO:1,3",
                 "prefix_length", 0,
                 "max_expansions", 25,
                 "fuzzy_transpositions", true,
                 "operator", "and"));
+        List<Map<String, Object>> should = new ArrayList<>(List.of(exactMatch, fuzzyMatch));
+        // 较长中文查询才启用字符 n-gram，避免短词产生过多误召回。
+        if (keyword.codePointCount(0, keyword.length()) >= 4) {
+            should.add(Map.of("match", Map.of("courseName.chars", Map.of(
+                    "query", compactKeyword(keyword),
+                    "boost", 0.25,
+                    "minimum_should_match", "60%"))));
+        }
+        return lexicalBody(should, subjectType, size);
+    }
+
+    private static Map<String, Object> lexicalBody(List<Map<String, Object>> should, Integer subjectType, int size) {
         Map<String, Object> bool = new LinkedHashMap<>();
         bool.put("must", List.of(Map.of("bool", Map.of(
-                "should", List.of(exactMatch, fuzzyMatch),
+                "should", should,
                 "minimum_should_match", 1))));
         if (subjectType != null) {
             bool.put("filter", List.of(Map.of("term", Map.of("subjectType", subjectType))));
         }
         return Map.of(
-                "from", page * size,
                 "size", size,
                 "track_total_hits", true,
                 "query", Map.of("bool", bool),
@@ -228,8 +310,21 @@ public class CourseSearchService {
                                 "intro", Map.of("fragment_size", 140, "number_of_fragments", 2))));
     }
 
-    private Map<String, Object> suggestionBody(String keyword, Integer subjectType) {
-        List<Map<String, Object>> should = List.of(
+    static Map<String, Object> vectorQueryBody(List<Double> queryVector, Integer subjectType, int size) {
+        Map<String, Object> knn = new LinkedHashMap<>();
+        knn.put("field", "embedding");
+        knn.put("query_vector", queryVector);
+        knn.put("k", size);
+        // 随页码扩大候选集，保证融合后仍能取到当前页所需结果。
+        knn.put("num_candidates", Math.min(10_000, Math.max(size, size * 2)));
+        if (subjectType != null) {
+            knn.put("filter", Map.of("term", Map.of("subjectType", subjectType)));
+        }
+        return Map.of("size", size, "track_total_hits", false, "knn", knn);
+    }
+
+    static Map<String, Object> suggestionBody(String keyword, Integer subjectType) {
+        List<Map<String, Object>> should = new ArrayList<>(List.of(
                 Map.of("match_phrase_prefix", Map.of("courseName", Map.of(
                                 "query", keyword, "max_expansions", 25, "boost", 3))),
                 Map.of("match", Map.of("courseName", Map.of(
@@ -238,7 +333,13 @@ public class CourseSearchService {
                                 "prefix_length", 0,
                                 "max_expansions", 25,
                                 "fuzzy_transpositions", true,
-                                "operator", "and"))));
+                                "operator", "and")))));
+        if (keyword.codePointCount(0, keyword.length()) >= 4) {
+            should.add(Map.of("match", Map.of("courseName.chars", Map.of(
+                    "query", compactKeyword(keyword),
+                    "boost", 0.5,
+                    "minimum_should_match", "60%"))));
+        }
         Map<String, Object> bool = new LinkedHashMap<>();
         bool.put("should", should);
         bool.put("minimum_should_match", 1);
@@ -252,6 +353,10 @@ public class CourseSearchService {
                 "query", Map.of("bool", bool),
                 "sort", List.of(Map.of("_score", Map.of("order", "desc")),
                                 Map.of("courseName.keyword", Map.of("order", "asc"))));
+    }
+
+    private static String compactKeyword(String keyword) {
+        return keyword.replaceAll("\\s+", "");
     }
 
     private List<CourseHighlight> parseHighlights(JsonNode fields) {
@@ -328,32 +433,51 @@ public class CourseSearchService {
         return Map.of(
                 "settings", Map.of("analysis", Map.of("analyzer", Map.of(
                         "course_index", Map.of("type", "custom", "tokenizer", "ik_max_word"),
-                        "course_search", Map.of("type", "custom", "tokenizer", "ik_smart")))),
+                        "course_search", Map.of("type", "custom", "tokenizer", "ik_smart"),
+                        "course_chars", Map.of("type", "custom", "tokenizer", "course_char_grams")),
+                        "tokenizer", Map.of("course_char_grams", Map.of(
+                                "type", "ngram", "min_gram", 1, "max_gram", 3,
+                                "token_chars", List.of("letter", "digit")))),
+                        "index.max_ngram_diff", 2),
                 "mappings", Map.of("properties", Map.of(
                         "id", Map.of("type", "keyword"),
                         "courseName", Map.of("type", "text", "analyzer", "course_index",
-                                "search_analyzer", "course_search", "fields", Map.of("keyword", Map.of("type", "keyword"))),
+                                "search_analyzer", "course_search", "fields", Map.of(
+                                        "keyword", Map.of("type", "keyword"),
+                                        "chars", Map.of("type", "text", "analyzer", "course_chars",
+                                                "search_analyzer", "course_chars"))),
                         "subjectType", Map.of("type", "integer"),
                         "college", textField,
                         "intro", textField,
-                        "teacherName", textField)));
+                        "teacherName", textField,
+                        "embedding", Map.of("type", "dense_vector",
+                                "dims", embeddings.dimensions(),
+                                "index", true,
+                                "similarity", "cosine"))));
     }
 
     private void bulkIndex(List<CourseIndexDocument> documents) {
         if (documents.isEmpty()) return;
-        StringBuilder payload = new StringBuilder();
-        for (CourseIndexDocument document : documents) {
-            payload.append(writeJson(Map.of("index", Map.of("_id", document.id())))).append('\n');
-            payload.append(writeJson(document)).append('\n');
-        }
-        JsonNode response = elasticsearch.post().uri("/{index}/_bulk", index)
-                .contentType(MediaType.parseMediaType("application/x-ndjson; charset=UTF-8"))
-                .body(payload.toString().getBytes(StandardCharsets.UTF_8)).retrieve().body(JsonNode.class);
-        if (response == null) {
-            throw new RestClientException("Elasticsearch returned an empty bulk indexing response");
-        }
-        if (response.path("errors").asBoolean()) {
-            throw new RestClientException(bulkIndexErrorSummary(response));
+        // 分批生成向量，限制单次 Embedding 请求的输入规模。
+        for (int start = 0; start < documents.size(); start += EMBEDDING_BATCH_SIZE) {
+            List<CourseIndexDocument> batch = documents.subList(start,
+                    Math.min(start + EMBEDDING_BATCH_SIZE, documents.size()));
+            List<List<Double>> vectors = embeddings.embed(batch.stream().map(this::embeddingText).toList());
+            StringBuilder payload = new StringBuilder();
+            for (int i = 0; i < batch.size(); i++) {
+                CourseIndexDocument document = batch.get(i);
+                payload.append(writeJson(Map.of("index", Map.of("_id", document.id())))).append('\n');
+                payload.append(writeJson(indexSource(document, vectors.get(i)))).append('\n');
+            }
+            JsonNode response = elasticsearch.post().uri("/{index}/_bulk", index)
+                    .contentType(MediaType.parseMediaType("application/x-ndjson; charset=UTF-8"))
+                    .body(payload.toString().getBytes(StandardCharsets.UTF_8)).retrieve().body(JsonNode.class);
+            if (response == null) {
+                throw new RestClientException("Elasticsearch returned an empty bulk indexing response");
+            }
+            if (response.path("errors").asBoolean()) {
+                throw new RestClientException(bulkIndexErrorSummary(response));
+            }
         }
     }
 
@@ -378,8 +502,29 @@ public class CourseSearchService {
     }
 
     private void indexDocument(CourseIndexDocument document) {
+        List<Double> vector = embeddings.embed(List.of(embeddingText(document))).get(0);
         elasticsearch.put().uri("/{index}/_doc/{id}", index, document.id())
-                .contentType(MediaType.APPLICATION_JSON).body(document).retrieve().toBodilessEntity();
+                .contentType(MediaType.APPLICATION_JSON).body(indexSource(document, vector))
+                .retrieve().toBodilessEntity();
+    }
+
+    private String embeddingText(CourseIndexDocument document) {
+        // 用课程相关字段共同生成向量，跳过空值避免无意义分隔符。
+        return Stream.of(document.courseName(), document.college(), document.teacherName(), document.intro())
+                .filter(value -> value != null && !value.isBlank())
+                .collect(Collectors.joining("。"));
+    }
+
+    private Map<String, Object> indexSource(CourseIndexDocument document, List<Double> vector) {
+        Map<String, Object> source = new LinkedHashMap<>();
+        source.put("id", document.id());
+        source.put("courseName", document.courseName());
+        source.put("subjectType", document.subjectType());
+        source.put("college", document.college());
+        source.put("intro", document.intro());
+        source.put("teacherName", document.teacherName());
+        source.put("embedding", vector);
+        return source;
     }
 
     private String writeJson(Object value) {
@@ -390,7 +535,20 @@ public class CourseSearchService {
         }
     }
 
-    private record SearchHit(String id, double score, List<CourseHighlight> highlights) {}
+    record SearchHit(String id, double score, List<CourseHighlight> highlights) {}
 
     private record SearchResponse(List<SearchHit> hits, long total) {}
+
+    private static final class RankedHit {
+        private final String id;
+        private int exactRank = Integer.MAX_VALUE;
+        private int typoRank = Integer.MAX_VALUE;
+        private int semanticRank = Integer.MAX_VALUE;
+        private double score;
+        private List<CourseHighlight> highlights = List.of();
+
+        private RankedHit(String id) {
+            this.id = id;
+        }
+    }
 }

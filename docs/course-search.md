@@ -4,13 +4,13 @@
 
 - MySQL `teacher_custom_course` 是权威数据源；只索引 `published_at` 非空且教师账号有效的自建课程。
 - Elasticsearch 8.17.3 保存可重建副本，中文分词使用同版本 IK 插件：索引时 `ik_max_word`，查询时 `ik_smart`。
-- Qdrant 和 bge Embedding 仍只供现有 RAG 使用，本阶段不访问、不修改它们。
+- Qdrant 仍只供现有 RAG 使用。课程搜索直接调用 Compose 中的 Infinity Embedding 服务，不读写 Qdrant。
 - 后端启动时创建映射并回灌已发布课程；同步模式通过 `aitutor.course-search.sync-mode` 单选 `direct` 或 `canal`，禁止同一实例同时走两条 ES 写入链路。搜索命中仍由 MySQL 复核发布状态和学生互动信息。
 
 ## 本地运行
 
-1. 在仓库根目录执行 `docker compose up -d elasticsearch`。首次构建会下载 Elasticsearch 与 IK 插件，需要满足 Elasticsearch 对宿主机 `vm.max_map_count` 的要求。
-2. 后端默认连接 `http://localhost:9200`，首次成功连接后自动创建 `teacher-custom-course-v1` 索引并回灌数据。自定义地址可通过 Spring 属性 `aitutor.course-search.endpoint` 配置；容器内后端应指向 `http://elasticsearch:9200`。
+1. 在仓库根目录执行 `docker compose up -d elasticsearch embedding`。首次构建/启动会下载 Elasticsearch、IK 插件和 Embedding 模型，需要满足 Elasticsearch 对宿主机 `vm.max_map_count` 的要求。
+2. 后端默认连接 `http://localhost:9200`，首次成功连接后自动创建 `teacher-custom-course-v2` 索引并回灌数据。自定义 ES 地址可通过 Spring 属性 `aitutor.course-search.endpoint` 配置；容器内后端应指向 `http://elasticsearch:9200`。
 3. 学生登录后调用下方接口。开发 ES 关闭认证且只绑定本机回环地址，不应照搬到生产；生产必须启用 ES 认证、TLS 和网络隔离。
 
 ## 课程索引变更同步（阶段 3）
@@ -54,7 +54,7 @@
 
 - 学生角色；`keyword` 必填，最多 100 字；`subjectType` 可选，范围 1–6；`page` 为从 0 开始的页号（0–100），`size` 为 1–50。
 - 统一 `Result` 的 `data` 为 `{ results, page, size, total }`。每项含 MySQL 当前课程 `course`、ES 相关度 `score` 和结构化 `highlights`；高亮片段作为文本返回，前端不使用不安全的 HTML 注入。
-- ES 按课程名、学院、教师名和简介进行 BM25 相关度排序，课程名权重最高；`subjectType` 为 ES 过滤条件。
+- ES 对课程名、学院、教师名和简介做 BM25 召回，并与向量召回融合；课程名权重最高，`subjectType` 同时过滤两路候选。
 
 ## 搜索联想与拼写容错（阶段 2）
 
@@ -82,9 +82,45 @@
 3. 输入精确标题，精确匹配结果应排在容错候选前；指定 `subjectType` 后，联想与搜索都不得返回其他学科课程。
 4. 验收限制：`jiqixuexi`（拼音）或 `机其学夕`（多个错误且可能改变分词）不作为必须命中用例；不命中是当前设计的预期边界，不应宣传为中文通用纠错。
 
+## 语义召回与中文错字容错（本阶段）
+
+### Embedding 配置与向量索引
+
+- `docker-compose.yml` 中现有服务为 Infinity `v2`，配置模型 `BAAI/bge-small-zh-v1.5`，模型注释标明输出 512 维；调用协议为 OpenAI-compatible `POST /embeddings`，请求 `{ "model": "...", "input": ["..."] }`，响应读取 `data[].embedding`。之前课程搜索没有调用该服务，Qdrant 中的 RAG 向量也没有被当作课程向量使用。
+- 搜索配置在允许修改的 profile 配置文件中：`aitutor.course-search.embedding.endpoint`、`model`、`dimensions`；模板 `backend/src/main/resources/application-dev.example.yaml` 给出环境变量 `AITUTOR_COURSE_SEARCH_EMBEDDING_ENDPOINT`、`AITUTOR_COURSE_SEARCH_EMBEDDING_MODEL`、`AITUTOR_COURSE_SEARCH_EMBEDDING_DIMENSIONS` 及本地开发默认值。生产应从环境注入，不要把凭证放入仓库；本服务不需要凭证。不得修改 `application.yaml`。
+- 本机后端默认用 `http://localhost:8081`；后端也运行在 Compose 网络时改为 `http://embedding:7997`。未配置 endpoint 时采用本机默认值；确保先启动 `docker compose up -d embedding`。服务不可用时启动回灌/搜索会明确报错，不会降级为关键词搜索。
+- 默认新索引为 `teacher-custom-course-v2`：`embedding` 是 `dense_vector`，维度取上述配置，使用 `cosine`；课程向量由课程名、学院、教师名、简介拼接生成，每批最多 32 条。ES 8.17.3 已实测接受 `POST /<index>/_search` 顶层 `knn` 字段、`query_vector`、`k`、`num_candidates` 和学科 filter；不使用已弃用的 `/_knn_search` API。课程索引始终由 MySQL 全量回灌重建；旧 v1 保留不动，切换/回滚按“新索引回灌、验收、切换、再清理旧索引”操作。
+- 启动回灌、课程新增/更新与 Canal 消费均先生成向量，维度或响应条数不匹配、Embedding/ES 请求失败时不会写入无向量文档。`canal` 模式将错误抛回消费者、失败消息不提交 offset 并持续重试；`direct` 模式在事务已提交后记录同步失败并标记未初始化，下一次搜索/写入会从 MySQL 重新回灌重试，不是持久重试队列。Embedding 不可用时搜索明确返回服务错误，不会静默退回纯 BM25；需先恢复服务再重试。
+
+### BM25 / 向量融合
+
+- 每次搜索分别取得精确 BM25 候选、BM25 fuzzy/字符 n-gram 候选和 dense-vector kNN 候选，再按 Reciprocal Rank Fusion 合并：`1/(60+rank)`，精确 BM25 权重 2、容错 BM25 权重 1、语义权重 1；非 fuzzy 的 BM25 命中固定排在容错/纯语义候选之前。返回 `score` 是融合分，不再是单路 ES 原始 BM25 分。
+- `courseName` 的 IK 分析器、高亮字段及 subject filter 保留；高亮来自 BM25 响应，纯向量命中没有关键词高亮。联想仍只使用课程名，不调用向量；前缀、fuzzy 和字符 n-gram 候选经过 MySQL 发布状态复核，选中课程名后可直接作为搜索词。
+- 为按现有页号融合，kNN 的 `k` 随 `(page+1)*size` 增长；`num_candidates` 最大 10000。深页会增加开销。`total` 至少保留 BM25 总数/当前融合候选数，但向量只取 top-k，因此混合检索的总数不是全语料语义命中数。
+
+### 可验收中文错字样例
+
+- 除 IK fuzzy 外，课程名增加 1–3 字符 n-gram 子字段；容错词长至少 4 个 Unicode 字符，空白分词边界在 n-gram 查询前规整，`minimum_should_match=60%`。正确/精确 BM25 仍有更高优先级。短查询不启用 n-gram，降低误召回；高亮只保证 BM25 实际匹配到的词项。
+- 已在项目配置的 ES 8.17.3 + IK 上用临时索引和已发布课程标题 `机器学习导论` 验证；对照非目标课程 `机器视觉导论`、`机械工程导论`，以下每条搜索只召回目标 id `42`，未召回两个对照项；错写联想 `机器学系` 也返回 `42`，选中后精确标题查询返回 `42`：
+
+| 输入 | 样例类型 | 结果 |
+|---|---|---|
+| `机器学习导论` | 正确输入 | 仅 `42` |
+| `机器学夕导论` | 单字替换 | 仅 `42` |
+| `机学习导论` | 漏字 | 仅 `42` |
+| `机器学习基础导论` | 多字/插入 | 仅 `42` |
+| `机器学系导论` | 同音字（习/系） | 仅 `42` |
+| `机器 学习 导论` | 分词边界变化 | 仅 `42` |
+
+- 集成样例测试可在有 ES 8.17.3 + IK 的环境运行；它会创建并在 finally 中删除唯一命名的临时索引：
+  `mvn -f backend\\pom.xml "-Dtest=CourseSearchTypoIntegrationTest" "-Dcourse-search.es-endpoint=http://localhost:9200" test`
+- 单元/请求构造/融合测试：
+  `mvn -f backend\\pom.xml "-Dtest=CourseSearchServiceTest,CourseEmbeddingClientTest" test`
+- 容错仅代表上述短样例和指定对照标题的实测，不保证课程语料上的全召回/零误召回。拼音输入、多处错字、过短词、与其他课程共享大量字符的查询仍可能漏召回或误召回，必须用实际课程库评估。ES 集成样例验证了 n-gram 查询、提示和精确搜索；Embedding 容器未运行时不能将其误报为端到端语义质量验收。
+
 ## 当前限制
 
-- 目前只实现关键词搜索、前缀联想和有限编辑距离容错；没有语义召回、拼音/同音字纠错或基于用户行为的联想排序。
+- 课程语义召回使用现有本地 bge-small-zh-v1.5，不提供拼音输入或通用纠错；模型服务不可用会使搜索失败。
 - 当前页号上限是普通浅分页保护，不支持任意深偏移；PIT/search_after 和大规模验收属于独立阶段。
 - 首次回灌会将当前已发布课程读入应用内存后分批写 ES；极大课程目录需要单独增加流式/分页回灌。下架/删除由同步事件删除 ES 文档，搜索结果仍会由 MySQL 过滤。
 - `direct` 模式不是持久事件队列；如需故障期间可重试的同步，使用 `canal`。ES 不可用时搜索返回统一业务错误，不回退为 MySQL LIKE。

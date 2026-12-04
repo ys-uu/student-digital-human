@@ -18,6 +18,8 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: "123456"
       MYSQL_DATABASE: "ai_tutor"
+      MYSQL_USER: "ai_tutor"
+      MYSQL_PASSWORD: "ai-tutor-local"
       TZ: Asia/Shanghai
     # 字符集与后端表定义保持一致
     command:
@@ -196,8 +198,10 @@ services:
     ports:
       - "8081:7997"
     environment:
-      # 模型首次下载走国内 HuggingFace 镜像，避免直连失败
-      HF_ENDPOINT: "https://huggingface.co"
+      # 模型首次下载使用国内 Hugging Face 镜像，避免直连超时
+      HF_ENDPOINT: "https://hf-mirror.com"
+      # 下载完成后可设为 1，避免启动时检查不可达的 Hugging Face 主站
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-0}"
       TZ: Asia/Shanghai
     command: ["v2", "--model-id", "BAAI/bge-small-zh-v1.5", "--port", "7997"]
     volumes:
