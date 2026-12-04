@@ -43,6 +43,8 @@ public final class CourseData {
 
     public record CourseSearchPage(List<CourseSearchResult> results, int page, int size, long total) {}
 
+    public record CourseCursorPage(List<CourseSearchResult> results, String cursor, long total, boolean hasMore) {}
+
     public record CourseSearchResult(PublishedCourse course, double score, List<CourseHighlight> highlights) {}
 
     public record CourseHighlight(String field, List<CourseHighlightSegment> segments) {}

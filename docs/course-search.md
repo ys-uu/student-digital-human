@@ -121,7 +121,16 @@
 ## 当前限制
 
 - 课程语义召回使用现有本地 bge-small-zh-v1.5，不提供拼音输入或通用纠错；模型服务不可用会使搜索失败。
-- 当前页号上限是普通浅分页保护，不支持任意深偏移；PIT/search_after 和大规模验收属于独立阶段。
+- 原有页号接口仍限制为浅分页；任意深度的连续结果使用 PIT/search_after 游标接口，不执行深偏移。
 - 首次回灌会将当前已发布课程读入应用内存后分批写 ES；极大课程目录需要单独增加流式/分页回灌。下架/删除由同步事件删除 ES 文档，搜索结果仍会由 MySQL 过滤。
 - `direct` 模式不是持久事件队列；如需故障期间可重试的同步，使用 `canal`。ES 不可用时搜索返回统一业务错误，不回退为 MySQL LIKE。
 - 本次端到端验证使用 MySQL 固定 ID 隔离数据和单节点本地服务；生产级凭证/权限、保留策略、高可用及并发故障演练不在验收范围。
+
+## PIT 游标顺序检索（本阶段）
+
+- 原有 `search` 页号接口不变，仍只支持浅分页。新增 `GET /api/v1/student/custom-courses/search/cursor?keyword=机器学习&size=20&subjectType=1&cursor=...`；首次省略 `cursor`，之后原样传回响应中的 `cursor`。响应的 `total` 是 PIT 快照内 ES 关键词候选总数，`hasMore=false` 时 `cursor=null`。MySQL 仍复核当前发布状态，故响应 `results` 可能少于 ES 页大小。
+- 游标查询固定 PIT 快照，以 `_score desc, id asc` 排序；课程 ID 是唯一 tie-breaker。每个结果页的 ES `sort` 原值连同 PIT ID、已读计数及搜索条件封装进 AES-GCM 加密 token，并绑定学生、关键词、学科和 size。token 只能在当前后端进程有效，重启后必须重新开始。PIT keep-alive 为 2 分钟；非法、条件不符或 PIT 过期返回参数错误。主动释放使用 `DELETE /api/v1/student/custom-courses/search/cursor?cursor=...`；正常到达末页会自动关闭 PIT。
+- 从游标起点必须按页连续请求；search_after 不是任意页随机跳转，也不使用深偏移 `from/size`。更改筛选条件、size 或学生身份必须从无 cursor 的新搜索开始。客户端应在放弃搜索时主动关闭游标。
+- 十百万条独立数据验收脚本不会随应用启动运行，也不使用课程索引：`python scripts\course-search-cursor-acceptance.py --endpoint http://127.0.0.1:9200 --confirm-write-test-index --delete-index-after`。脚本要求显式确认写入，生成随机的 `course-cursor-acceptance-*` 索引（单分片、零副本），导入 10,000,000 个含全文字段的合成文档（默认 bulk 10,000 条）；然后以 `match` 查询 `fulltext search`，使用 PIT + `search_after`、每页最多 1,000 条，顺序遍历到第 4,100,010 条，并核对无重复/遗漏。最后一页自适应为 10 条，精确取回第 4,100,001–4,100,010 条。索引默认保留；验收完成后可加 `--delete-index-after` 清除本次随机测试索引。批量导入对可重试的网络错误和 ES 暂时过载做有限次重试；文档 ID 固定，重复 bulk 写入幂等。若 ES 启用 Basic Auth，可通过当前 shell 环境变量 `ES_USERNAME`、`ES_PASSWORD` 注入；不在命令参数或仓库记录凭证。脚本拒绝非 ES 8.17.3，并在结果中记录 ES 版本、批量大小、导入/遍历耗时、主机 RAM/CPU 和 ES 堆/磁盘条件。
+- 后端自动化逻辑测试：`mvn -f backend\pom.xml "-Dtest=CourseSearchServiceTest" test`，覆盖并列 `_score` 的 ID 稳定排序、连续游标、失效 PIT、显式关闭及不足一页终止。
+- 十百万条数据验收已在本机 Elasticsearch 8.17.3 单节点实际完成：Windows 11、24 CPU、ES heap 512 MiB；bulk 10,000 条导入耗时 249.138 秒，10,000,000 条全文检索命中，按 1,000 条页连续遍历 4,100,010 条耗时 109.827 秒，最终页返回 10 条。目标记录 ID/ordinal 为 `04100001`/4,100,001 至 `04100010`/4,100,010，排序稳定且无重复或遗漏；导入阶段一次暂时网络错误重试后成功。测试索引已由脚本删除，未改动课程索引或其他索引。

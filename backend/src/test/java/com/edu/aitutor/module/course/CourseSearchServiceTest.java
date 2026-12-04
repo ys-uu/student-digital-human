@@ -4,6 +4,8 @@ import com.edu.aitutor.module.course.CourseData.CourseHighlight;
 import com.edu.aitutor.module.course.CourseData.CourseHighlightSegment;
 import com.edu.aitutor.module.course.CourseData.CourseIndexDocument;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
+import com.edu.aitutor.common.BusinessException;
+import com.edu.aitutor.common.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -18,6 +20,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.containsString;
@@ -36,6 +40,173 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 class CourseSearchServiceTest {
     private static final String BASE_URL = "http://localhost:9200";
     private static final String INDEX = "teacher-custom-course-v2";
+
+    @Test
+    void cursorSearchUsesPitAndStableSearchAfterWithoutRepeatingTiedScores() {
+        CourseMapper mapper = mock(CourseMapper.class);
+        CourseEmbeddingClient embeddings = mockEmbeddings();
+        when(mapper.publishedCoursesForIndex()).thenReturn(List.of());
+        when(mapper.searchResults(9L, List.of("a", "b")))
+                .thenReturn(List.of(publishedCourse("a"), publishedCourse("b")));
+        when(mapper.searchResults(9L, List.of("c"))).thenReturn(List.of(publishedCourse("c")));
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        expectCursorInitialization(server);
+        server.expect(requestTo(BASE_URL + "/" + INDEX + "/_pit?keep_alive=2m"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"id\":\"pit-initial\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_search"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"id\":\"pit-initial\"")))
+                .andExpect(content().string(containsString("\"keep_alive\":\"2m\"")))
+                .andExpect(content().string(containsString("\"sort\":[{\"_score\":{\"order\":\"desc\"}},{\"id\":{\"order\":\"asc\"}}]")))
+                .andRespond(withSuccess("""
+                        {"pit_id":"pit-middle","hits":{"total":{"value":3,"relation":"eq"},"hits":[
+                          {"_id":"a","_score":1.0,"sort":[1.0,"a",0]},
+                          {"_id":"b","_score":1.0,"sort":[1.0,"b",1]}
+                        ]}}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_search"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"id\":\"pit-middle\"")))
+                .andExpect(content().string(containsString("\"search_after\":[1.0,\"b\",1]")))
+                .andRespond(withSuccess("""
+                        {"pit_id":"pit-final","hits":{"total":{"value":3,"relation":"eq"},"hits":[
+                          {"_id":"c","_score":1.0,"sort":[1.0,"c",2]}
+                        ]}}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_pit"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andExpect(content().string(containsString("\"id\":\"pit-final\"")))
+                .andRespond(withSuccess("{\"succeeded\":true}", MediaType.APPLICATION_JSON));
+
+        CourseSearchService service = new CourseSearchService(mapper, embeddings, builder, new ObjectMapper(),
+                BASE_URL, INDEX, "direct");
+        var first = service.searchAfter(9L, "课程", null, 2, null);
+        assertEquals(List.of("a", "b"), first.results().stream()
+                .map(result -> result.course().id()).toList());
+        assertEquals(3, first.total());
+        assertTrue(first.hasMore());
+        assertNotNull(first.cursor());
+        assertEquals(ErrorCode.PARAM_ERROR, assertThrows(BusinessException.class,
+                () -> service.searchAfter(10L, "课程", null, 2, first.cursor())).getCode());
+        assertEquals(ErrorCode.PARAM_ERROR, assertThrows(BusinessException.class,
+                () -> service.searchAfter(9L, "其他", null, 2, first.cursor())).getCode());
+
+        var last = service.searchAfter(9L, "课程", null, 2, first.cursor());
+        assertEquals(List.of("c"), last.results().stream()
+                .map(result -> result.course().id()).toList());
+        assertEquals(3, last.total());
+        assertFalse(last.hasMore());
+        assertNull(last.cursor());
+        server.verify();
+    }
+
+    @Test
+    void invalidCursorIsRejectedBeforeCallingElasticsearch() {
+        CourseSearchService service = new CourseSearchService(mock(CourseMapper.class), mockEmbeddings(),
+                RestClient.builder(), new ObjectMapper(), BASE_URL, INDEX, "direct");
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.searchAfter(9L, "课程", null, 10, "tampered.cursor"));
+
+        assertEquals(ErrorCode.PARAM_ERROR, error.getCode());
+    }
+
+    @Test
+    void expiredPitCursorReturnsParameterErrorAndClosesThePit() {
+        CourseMapper mapper = mock(CourseMapper.class);
+        CourseEmbeddingClient embeddings = mockEmbeddings();
+        when(mapper.publishedCoursesForIndex()).thenReturn(List.of());
+        when(mapper.searchResults(9L, List.of("a"))).thenReturn(List.of(publishedCourse("a")));
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        expectCursorInitialization(server);
+        server.expect(requestTo(BASE_URL + "/" + INDEX + "/_pit?keep_alive=2m"))
+                .andRespond(withSuccess("{\"id\":\"pit-start\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_search"))
+                .andRespond(withSuccess("""
+                        {"pit_id":"pit-expired","hits":{"total":{"value":2},"hits":[
+                          {"_id":"a","_score":1.0,"sort":[1.0,"a",0]}
+                        ]}}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_search"))
+                .andRespond(withStatus(NOT_FOUND).body("{\"error\":{\"type\":\"search_context_missing_exception\"}}"));
+        CourseSearchService service = new CourseSearchService(mapper, embeddings, builder, new ObjectMapper(),
+                BASE_URL, INDEX, "direct");
+        var first = service.searchAfter(9L, "课程", null, 1, null);
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.searchAfter(9L, "课程", null, 1, first.cursor()));
+
+        assertEquals(ErrorCode.PARAM_ERROR, error.getCode());
+        server.verify();
+    }
+
+    @Test
+    void explicitCursorCloseClosesItsPit() {
+        CourseMapper mapper = mock(CourseMapper.class);
+        CourseEmbeddingClient embeddings = mockEmbeddings();
+        when(mapper.publishedCoursesForIndex()).thenReturn(List.of());
+        when(mapper.searchResults(9L, List.of("a"))).thenReturn(List.of(publishedCourse("a")));
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        expectCursorInitialization(server);
+        server.expect(requestTo(BASE_URL + "/" + INDEX + "/_pit?keep_alive=2m"))
+                .andRespond(withSuccess("{\"id\":\"pit-close\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_search"))
+                .andRespond(withSuccess("""
+                        {"hits":{"total":{"value":2},"hits":[
+                          {"_id":"a","_score":1.0,"sort":[1.0,"a",0]}
+                        ]}}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_pit"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andExpect(content().string(containsString("\"id\":\"pit-close\"")))
+                .andRespond(withSuccess("{\"succeeded\":true}", MediaType.APPLICATION_JSON));
+
+        CourseSearchService service = new CourseSearchService(mapper, embeddings, builder, new ObjectMapper(),
+                BASE_URL, INDEX, "direct");
+        var first = service.searchAfter(9L, "课程", null, 1, null);
+        service.closeCursor(9L, first.cursor());
+
+        server.verify();
+    }
+
+    @Test
+    void shortCursorPageTerminatesAndClosesPit() {
+        CourseMapper mapper = mock(CourseMapper.class);
+        CourseEmbeddingClient embeddings = mockEmbeddings();
+        when(mapper.publishedCoursesForIndex()).thenReturn(List.of());
+        when(mapper.searchResults(9L, List.of("a"))).thenReturn(List.of(publishedCourse("a")));
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        expectCursorInitialization(server);
+        server.expect(requestTo(BASE_URL + "/" + INDEX + "/_pit?keep_alive=2m"))
+                .andRespond(withSuccess("{\"id\":\"pit-short\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_search"))
+                .andRespond(withSuccess("""
+                        {"hits":{"total":{"value":1},"hits":[
+                          {"_id":"a","_score":1.0,"sort":[1.0,"a",0]}
+                        ]}}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/_pit"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andRespond(withSuccess("{\"succeeded\":true}", MediaType.APPLICATION_JSON));
+
+        CourseSearchService service = new CourseSearchService(mapper, embeddings, builder, new ObjectMapper(),
+                BASE_URL, INDEX, "direct");
+        var result = service.searchAfter(9L, "课程", null, 10, null);
+
+        assertEquals(1, result.results().size());
+        assertEquals(1, result.total());
+        assertFalse(result.hasMore());
+        assertNull(result.cursor());
+        server.verify();
+    }
 
     @Test
     void canalModeDisablesTheApplicationDirectWriteListener() {
@@ -285,6 +456,17 @@ class CourseSearchServiceTest {
     private static PublishedCourse publishedCourse() {
         return new PublishedCourse("42", "机器学习导论", 1, "计算机学院", new BigDecimal("3.0"),
                 "机器学习入门", "王老师", 0, 7, false, false, false);
+    }
+
+    private static PublishedCourse publishedCourse(String id) {
+        return new PublishedCourse(id, "测试课程", 1, "计算机学院", new BigDecimal("3.0"),
+                "测试简介", "王老师", 0, 7, false, false, false);
+    }
+
+    private static void expectCursorInitialization(MockRestServiceServer server) {
+        server.expect(requestTo(BASE_URL + "/" + INDEX))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess());
     }
 
     private static void expectSearches(MockRestServiceServer server, String exact, String typo, String semantic) {
