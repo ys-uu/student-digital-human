@@ -39,6 +39,7 @@ spring:
       group-id: ${KAFKA_GROUP_ID:dashboard-group}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
       # 无已提交 offset 时从最早消息开始，保证首次启动即可收到刷新事件
       auto-offset-reset: earliest
   mongodb:
@@ -103,6 +104,12 @@ aitutor:
         initial-delay: 5000
         # 上一轮结束后的等待间隔（毫秒）
         fixed-delay: 15000
+  course-search:
+    # direct=应用事务提交后写 ES；canal=只由 Canal Kafka 消费者写 ES
+    sync-mode: ${AITUTOR_COURSE_SEARCH_SYNC_MODE:direct}
+    kafka:
+      topic: ${AITUTOR_COURSE_SEARCH_KAFKA_TOPIC:course.search.changes}
+      group-id: ${AITUTOR_COURSE_SEARCH_KAFKA_GROUP_ID:course-search-sync}
 
 # ========= 反爬虫 / 接口频控（可选，不配置时使用代码内置默认值） =========
 # 修改后重启后端生效；阈值需结合校园 NAT、实际并发量调整。

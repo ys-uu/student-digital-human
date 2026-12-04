@@ -24,6 +24,10 @@ services:
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_general_ci
       --default-authentication-plugin=mysql_native_password
+      --log-bin=mysql-bin
+      --binlog-format=ROW
+      --binlog-row-image=FULL
+      --server-id=1
     volumes:
       - mysql-data:/var/lib/mysql
       # 首次启动（空数据卷）自动建库导表：清空数据卷后启用下一行，脚本位于 docs/sql/
@@ -209,8 +213,7 @@ services:
       - aitutor-net
 
   # -------- 消息队列 --------
-  # Kafka（KRaft 单节点，无需 ZooKeeper）；apache/kafka 官方镜像零配置开箱即用，
-  # 默认 advertised.listeners=PLAINTEXT://localhost:9092，供本机运行的后端经 127.0.0.1 连接。
+  # Kafka（KRaft 单节点，无需 ZooKeeper）；分别为容器内 Canal 和宿主机后端提供 listener。
   # 镜像经 DaoCloud 公共代理拉取 Docker Hub 官方镜像。
   kafka:
     image: docker.m.daocloud.io/apache/kafka:3.8.1
@@ -220,13 +223,57 @@ services:
       - "9092:9092"   # Kafka 客户端通信端口
     environment:
       TZ: Asia/Shanghai
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     volumes:
-      - kafka-data:/tmp/kafka-logs
+      # Kafka 镜像以 uid 1000 运行；挂载父目录 /tmp，避免子目录命名卷初始化后不可写。
+      - kafka-data:/tmp
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 10s
       timeout: 5s
       retries: 10
+    networks:
+      - aitutor-net
+
+  # -------- MySQL binlog -> Kafka：仅在 Canal 同步模式启用 --------
+  # 凭证由调用环境注入 CANAL_DB_USERNAME / CANAL_DB_PASSWORD；不在 Compose 中保存。
+  canal:
+    image: canal/canal-server:v1.1.7
+    container_name: aitutor-canal
+    restart: unless-stopped
+    profiles: ["canal"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      canal.serverMode: kafka
+      canal.destinations: example
+      canal.mq.servers: kafka:29092
+      canal.mq.topic: course.search.changes
+      canal.mq.flatMessage: "true"
+      canal.instance.master.address: mysql:3306
+      canal.instance.dbUsername: ${CANAL_DB_USERNAME:-}
+      canal.instance.dbPassword: ${CANAL_DB_PASSWORD:-}
+      canal.instance.connectionCharset: UTF-8
+      canal.instance.filter.regex: ai_tutor[.]teacher_custom_course,ai_tutor[.]sys_user
+      canal.instance.mysql.slaveId: "1235"
+      canal.instance.gtidon: "false"
+    volumes:
+      - canal-data:/home/admin/canal-server/conf/example
     networks:
       - aitutor-net
 
@@ -254,6 +301,7 @@ volumes:
   elasticsearch-data:
   hf-cache:
   kafka-data:
+  canal-data:
 
 # -------- 内部网络（服务间容器名互访） --------
 networks:
