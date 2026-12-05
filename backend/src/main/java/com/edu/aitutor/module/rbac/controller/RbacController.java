@@ -9,6 +9,8 @@ import com.edu.aitutor.module.rbac.entity.SysRole;
 import com.edu.aitutor.module.user.entity.User;
 import com.edu.aitutor.module.rbac.service.RbacService;
 import com.edu.aitutor.module.rbac.vo.PermissionNodeVO;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -49,6 +51,7 @@ public class RbacController {
     }
 
     /** 新增角色 */
+    @OperationLog(title = "新增角色", businessType = BusinessType.INSERT)
     @PreAuthorize("@ss.hasPerm('system:role:save')")
     @PostMapping("/roles")
     public Result<Void> createRole(@Valid @RequestBody RoleSaveDTO dto) {
@@ -58,6 +61,7 @@ public class RbacController {
     }
 
     /** 编辑角色 */
+    @OperationLog(title = "编辑角色", businessType = BusinessType.UPDATE)
     @PreAuthorize("@ss.hasPerm('system:role:update')")
     @PutMapping("/roles/{id}")
     public Result<Void> updateRole(@PathVariable Long id, @Valid @RequestBody RoleSaveDTO dto) {
@@ -67,6 +71,7 @@ public class RbacController {
     }
 
     /** 删除角色 */
+    @OperationLog(title = "删除角色", businessType = BusinessType.DELETE)
     @PreAuthorize("@ss.hasPerm('system:role:delete')")
     @DeleteMapping("/roles/{id}")
     public Result<Void> deleteRole(@PathVariable Long id) {
