@@ -115,6 +115,7 @@ async function handleRoleChange(row) {
   if (res.code === 200) {
     ElMessage.success('角色已更新')
   } else {
+    ElMessage.error(res.msg || '角色更新失败')
     // 失败时重新拉取，回滚下拉显示
     fetchUsers()
   }
