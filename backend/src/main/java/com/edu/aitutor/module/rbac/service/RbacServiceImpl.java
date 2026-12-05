@@ -18,6 +18,7 @@ import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.rbac.vo.PermissionNodeVO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +63,7 @@ public class RbacServiceImpl implements RbacService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveRole(RoleSaveDTO dto) {
         SysRole role = new SysRole();
         role.setId(dto.getId());
@@ -71,26 +73,57 @@ public class RbacServiceImpl implements RbacService {
         role.setStatus(dto.getStatus());
         role.setRemark(dto.getRemark());
 
-        if (roleMapper.countByCode(role.getRoleCode(), role.getId()) > 0) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "角色编码已存在");
-        }
         if (role.getId() == null) {
-            roleMapper.insert(role);
-            log.info("角色创建成功 roleId={} roleCode={} roleName={} operator={}",
-                    role.getId(), role.getRoleCode(), role.getRoleName(), operator());
+            createRole(role);
             return;
         }
+        updateRole(role);
+    }
+
+    private void createRole(SysRole role) {
+        if (roleMapper.countByCode(role.getRoleCode(), null) > 0) {
+            throw duplicateCode(role.getRoleCode());
+        }
+        // 逻辑删除的角色仍占用 uk_role_code，先清掉已删除的占位记录，否则插入必然撞唯一键
+        int purged = roleMapper.purgeDeletedByCode(role.getRoleCode());
+        if (purged > 0) {
+            log.info("创建角色前清理已删除的同编码记录 roleCode={} count={} operator={}",
+                    role.getRoleCode(), purged, operator());
+        }
+        try {
+            roleMapper.insert(role);
+        } catch (DuplicateKeyException e) {
+            // 并发创建时预检查可能同时通过，最终以数据库唯一键为准
+            throw duplicateCode(role.getRoleCode());
+        }
+        log.info("角色创建成功 roleId={} roleCode={} roleName={} operator={}",
+                role.getId(), role.getRoleCode(), role.getRoleName(), operator());
+    }
+
+    private void updateRole(SysRole role) {
         SysRole existing = roleMapper.selectById(role.getId());
         if (existing == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "角色不存在");
+        }
+        if (roleMapper.countByCode(role.getRoleCode(), role.getId()) > 0) {
+            throw duplicateCode(role.getRoleCode());
         }
         // 内置角色不允许修改编码，避免破坏 ROLE_ 前缀与既有鉴权语义
         if (BUILTIN_ROLE_IDS.contains(role.getId()) && !existing.getRoleCode().equals(role.getRoleCode())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "内置角色编码不允许修改");
         }
-        roleMapper.update(role);
+        roleMapper.purgeDeletedByCode(role.getRoleCode());
+        try {
+            roleMapper.update(role);
+        } catch (DuplicateKeyException e) {
+            throw duplicateCode(role.getRoleCode());
+        }
         log.info("角色更新成功 roleId={} roleCode={} roleName={} operator={}",
                 role.getId(), role.getRoleCode(), role.getRoleName(), operator());
+    }
+
+    private BusinessException duplicateCode(String roleCode) {
+        return new BusinessException(ErrorCode.PARAM_ERROR, "角色编码「" + roleCode + "」已存在，请更换");
     }
 
     @Override

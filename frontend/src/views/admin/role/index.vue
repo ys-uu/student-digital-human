@@ -144,6 +144,8 @@ async function submitForm() {
     ElMessage.success('保存成功')
     formDialogVisible.value = false
     fetchRoles()
+  } else {
+    ElMessage.error(res.msg || '保存失败')
   }
 }
 
@@ -156,6 +158,8 @@ function handleDelete(row) {
       if (res.code === 200) {
         ElMessage.success('删除成功')
         fetchRoles()
+      } else {
+        ElMessage.error(res.msg || '删除失败')
       }
     })
     .catch(() => {})
@@ -212,6 +216,8 @@ async function submitPermissions() {
     if (res.code === 200) {
       ElMessage.success('授权成功')
       permDialogVisible.value = false
+    } else {
+      ElMessage.error(res.msg || '授权失败')
     }
   } finally {
     permSaving.value = false

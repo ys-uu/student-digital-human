@@ -39,6 +39,14 @@ public interface RoleMapper {
     long countByCode(@Param("roleCode") String roleCode, @Param("excludeId") Long excludeId);
 
     /**
+     * 清理已逻辑删除的同编码角色占位记录。
+     * sys_role.uk_role_code 不区分 is_deleted，已删除的编码会一直占着唯一键，
+     * 导致界面看不到该角色却无法再用同一编码新增。
+     */
+    @Delete("delete from sys_role where role_code = #{roleCode} and is_deleted = 1")
+    int purgeDeletedByCode(@Param("roleCode") String roleCode);
+
+    /**
      * 新增角色，回填主键
      */
     @Insert("insert into sys_role (role_code, role_name, data_scope, status, remark) " +
