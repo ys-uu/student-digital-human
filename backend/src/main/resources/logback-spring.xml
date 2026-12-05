@@ -9,10 +9,16 @@
   LogController 读取异常日志时使用同一配置项 logging.file.path。
 -->
 <configuration>
+    <!-- 引入 Boot 的日志默认定义，其中注册了 %clr 彩色转换器；不引入时自建配置里 %clr 会解析失败 -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
     <property name="LOG_PATH" value="${LOG_DIR:-./logs}"/>
     <property name="APP_NAME" value="aitutor"/>
     <property name="LOG_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"/>
+    <!-- 控制台专用：带颜色。文件仍用 LOG_PATTERN，避免把 ANSI 转义序列写进日志文件 -->
+    <property name="CONSOLE_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %clr([%thread]){faint} %clr([%X{traceId:-}]){magenta} %clr(%-5level){TRACE=blue,DEBUG=cyan,INFO=green,WARN=yellow,ERROR=boldRed} %clr(%logger{36}){cyan} - %msg%n"/>
 
     <!-- 统计业务日志条数，供写接口切面做“必须有业务日志”的校验；不影响日志本身输出 -->
     <turboFilter class="com.edu.aitutor.framework.log.BizLogCounterFilter"/>
@@ -21,7 +27,7 @@
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <charset>UTF-8</charset>
-            <pattern>${LOG_PATTERN}</pattern>
+            <pattern>${CONSOLE_PATTERN}</pattern>
         </encoder>
     </appender>
 
