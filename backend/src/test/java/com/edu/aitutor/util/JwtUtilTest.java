@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
-import org.springframework.core.env.StandardEnvironment;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Map;
@@ -92,7 +92,9 @@ class JwtUtilTest {
 
     @Test
     void placeholder_resolvesEnvVarWhenSet_otherwiseDefault() {
-        ConfigurableEnvironment env = new StandardEnvironment();
+        // 用 MockEnvironment 隔离系统环境变量：本机若设置了 JWT_SECRET，
+        // StandardEnvironment 会读到它，导致“未设置时回退默认值”的断言失败。
+        ConfigurableEnvironment env = new MockEnvironment();
 
         // 未设置 JWT_SECRET：回退到冒号后的默认值
         String withDefault = "default-secret-32bytes-long-zzzzzzzzzz";
