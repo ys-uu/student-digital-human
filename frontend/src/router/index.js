@@ -128,6 +128,18 @@ const router = createRouter({
       meta: { roles: ['student'], permissions: ['homework:view'] }
     },
     {
+      path: '/exam',
+      name: 'student-exam-papers',
+      component: () => import('@/views/homework/ExamPapers.vue'),
+      meta: { roles: ['student'], permissions: ['exam:list'] }
+    },
+    {
+      path: '/exam/:paperId',
+      name: 'student-exam-paper',
+      component: () => import('@/views/homework/ExamPaperDetail.vue'),
+      meta: { roles: ['student'], permissions: ['exam:view'] }
+    },
+    {
       path: '/teacher/homework',
       name: 'teacher-homework',
       component: () => import('@/views/teacher/homework/index.vue'),
