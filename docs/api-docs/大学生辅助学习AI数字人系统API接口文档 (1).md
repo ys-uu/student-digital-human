@@ -73,7 +73,7 @@
 | 私信 | 已有 8 个 HTTP 接口及 `/ws/private` WebSocket 通道 | 18 |
 | 教师快捷作业 | 仅有 `POST /api/v1/teacher/homework/quick`，不代表完整作业模块已实现 | 16.7 补充清单 |
 | 教务数据大屏 | 已有概览接口及 WebSocket 推送代码 | 16.7 补充清单 |
-| 健康检查与旧登录 | 已有 `/api/v1/health`；旧 `/api/v1/user/login` 仅为兼容保留 | 16 |
+| 健康检查 | 已有 `/api/v1/health`；旧 `/api/v1/user/login` 已废弃删除 | 16 |
 | 课程班级分配与入班审批 | 已有教务建课建班和分配、学生申请、教师审批及弹窗提醒 | 20 |
 | 知识库、数字人、AI 会话、学习计划、统计报告、课堂备考、通用通知、教师学情、AI 能力 | 当前未找到对应业务 Controller，统一按待开发接口管理 | 4～15、17.2、17.4～17.6 |
 
@@ -1647,7 +1647,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 | 93 | RBAC | 分配用户角色 | PUT | /api/v1/rbac/users/role | ✅ |
 | 94 | 教师 | 一键布置随堂练习 | POST | /api/v1/teacher/homework/quick | ✅ |
 | 95 | 数据大屏 | 大屏首屏概览 | GET | /api/v1/dashboard/overview | ✅ |
-| 96 | 兼容接口 | 旧账号密码登录 | POST | /api/v1/user/login | ✅（兼容保留） |
+| 96 | 兼容接口 | 旧账号密码登录 | POST | /api/v1/user/login | ❌ 已废弃删除（请改用 /api/v1/auth/login） |
 | 97 | 文件 | 申请预签名上传 URL | POST | /api/v1/files/presign | ✅ |
 | 98 | 文件 | 上传完成确认 | POST | /api/v1/files/{id}/confirm | ✅ |
 | 99 | 文件 | 申请预签名下载 URL | GET | /api/v1/files/{id}/download-url | ✅ |
