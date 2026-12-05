@@ -56,6 +56,13 @@ public interface UserMapper {
     List<User> selectMockUsers();
 
     /**
+     * 可接收学习任务的学生（角色学生、账号正常、未删除），供教师发布页下拉选择
+     */
+    @Select("select id, user_no, real_name, role, status from sys_user " +
+            "where role = 1 and status = 1 and is_deleted = 0 order by user_no")
+    List<User> selectActiveStudents();
+
+    /**
      * 更新个人资料 / 密码
      */
     @Update("update sys_user set real_name = #{realName}, avatar_url = #{avatarUrl}, phone = #{phone}, " +

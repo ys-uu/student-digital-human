@@ -15,8 +15,21 @@
         <el-card shadow="never">
           <template #header><b>任务信息</b></template>
           <el-form :model="form" label-width="110px">
-            <el-form-item label="学生ID">
-              <el-input v-model.number="form.userId" placeholder="如 6" />
+            <el-form-item label="学生">
+              <el-select
+                v-model="form.userId"
+                filterable
+                placeholder="请选择接收任务的学生"
+                style="width: 100%"
+                :loading="studentsLoading"
+              >
+                <el-option
+                  v-for="student in students"
+                  :key="student.id"
+                  :value="student.id"
+                  :label="`${student.realName}（${student.userNo}，ID ${student.id}）`"
+                />
+              </el-select>
             </el-form-item>
             <el-form-item label="计划标题">
               <el-input v-model="form.title" maxlength="100" placeholder="如 高数第三章复习" />
@@ -102,10 +115,10 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { publishStudyPlan } from '@/api/v1/studyPlan'
+import { listPublishableStudents, publishStudyPlan } from '@/api/v1/studyPlan'
 import { scanRemindersNow } from '@/api/v1/reminder'
 import { useUserStore } from '@/stores/user'
 
@@ -116,6 +129,8 @@ const isAdmin = computed(() => userStore.roleName === 'admin')
 const submitting = ref(false)
 const scanning = ref(false)
 const result = ref(null)
+const students = ref([])
+const studentsLoading = ref(false)
 
 // 与后端 STAGE_OFFSET_DAYS / STAGE_LABELS 保持一致
 const stages = [
@@ -128,7 +143,7 @@ const stages = [
 ]
 
 const form = reactive({
-  userId: 6,
+  userId: null,
   title: '',
   planType: 2,
   startDate: '',
@@ -151,7 +166,7 @@ function fmtDateTime(d) {
 function resetForm() {
   const now = new Date()
   const remind = new Date(now.getTime() + 60 * 1000)
-  form.userId = 6
+  form.userId = students.value[0]?.id ?? null
   form.title = ''
   form.planType = 2
   form.startDate = fmtDate(now)
@@ -160,6 +175,28 @@ function resetForm() {
   form.firstRemindAt = fmtDateTime(remind)
   form.remindContent = ''
   result.value = null
+}
+
+async function loadStudents() {
+  studentsLoading.value = true
+  try {
+    const res = await listPublishableStudents()
+    if (res.code === 200) {
+      students.value = res.data || []
+      if (!form.userId && students.value.length) {
+        form.userId = students.value[0].id
+      }
+      if (!students.value.length) {
+        ElMessage.warning('暂无可发布的学生账号，请先在系统中创建学生')
+      }
+    } else {
+      ElMessage.error(res.msg || '加载学生列表失败')
+    }
+  } catch (e) {
+    ElMessage.error('加载学生列表失败：' + (e.response?.data?.msg || e.message))
+  } finally {
+    studentsLoading.value = false
+  }
 }
 
 function parseKpIds(text) {
@@ -172,7 +209,7 @@ function parseKpIds(text) {
 
 async function handleSubmit() {
   if (!form.userId || !form.title.trim()) {
-    ElMessage.warning('请填写学生ID和计划标题')
+    ElMessage.warning('请选择学生并填写计划标题')
     return
   }
   if (!form.startDate) {
@@ -228,6 +265,7 @@ async function handleScan() {
 }
 
 resetForm()
+onMounted(loadStudents)
 </script>
 
 <style scoped>

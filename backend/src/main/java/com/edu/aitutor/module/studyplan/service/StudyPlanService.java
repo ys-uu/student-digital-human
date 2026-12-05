@@ -5,9 +5,12 @@ import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.module.reminder.entity.ReviewReminder;
 import com.edu.aitutor.module.reminder.mapper.ReviewReminderMapper;
 import com.edu.aitutor.module.studyplan.dto.KpTaskItem;
+import com.edu.aitutor.module.studyplan.dto.StudentOption;
 import com.edu.aitutor.module.studyplan.dto.StudyPlanCreateRequest;
 import com.edu.aitutor.module.studyplan.entity.StudyPlan;
 import com.edu.aitutor.module.studyplan.mapper.StudyPlanMapper;
+import com.edu.aitutor.module.user.entity.User;
+import com.edu.aitutor.module.user.mapper.UserMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -49,6 +53,17 @@ public class StudyPlanService {
     private StudyPlanMapper studyPlanMapper;
     @Resource
     private ReviewReminderMapper reviewReminderMapper;
+    @Resource
+    private UserMapper userMapper;
+
+    /**
+     * 可接收学习任务的学生列表（发布页下拉）。
+     */
+    public List<StudentOption> listStudents() {
+        return userMapper.selectActiveStudents().stream()
+                .map(user -> new StudentOption(user.getId(), user.getUserNo(), user.getRealName()))
+                .toList();
+    }
 
     /**
      * 发布学习任务：写计划 + 生成记忆曲线提醒。
@@ -59,6 +74,8 @@ public class StudyPlanService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> publish(Long userId, StudyPlanCreateRequest req) {
+        requireStudent(userId);
+
         if (req.getEndDate() != null && req.getEndDate().isBefore(req.getStartDate())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "结束日期不能早于开始日期");
         }
@@ -111,5 +128,25 @@ public class StudyPlanService {
         data.put("reminderCount", reminderCount);
         data.put("tip", "已发布计划并为 " + kpCount + " 个知识点生成 " + reminderCount + " 条记忆曲线提醒");
         return data;
+    }
+
+    /**
+     * 校验接收任务的对象：必须存在、是学生且账号正常。
+     * 提前拦截，避免直接落到 study_plan.user_id 外键上抛 500。
+     */
+    private void requireStudent(Long userId) {
+        User user = userId == null ? null : userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR,
+                    "接收任务的学生不存在（userId=" + userId + "），请重新选择学生");
+        }
+        if (!Integer.valueOf(1).equals(user.getRole())) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR,
+                    "账号 " + user.getUserNo() + " 不是学生，无法发布学习任务");
+        }
+        if (!Integer.valueOf(1).equals(user.getStatus())) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR,
+                    "学生账号 " + user.getUserNo() + " 已被禁用，无法发布学习任务");
+        }
     }
 }
