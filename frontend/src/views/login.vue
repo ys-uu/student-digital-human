@@ -23,7 +23,7 @@
         <h2>欢迎回来</h2>
         <p class="panel-sub">登录后进入你的专属工作台</p>
 
-        <el-tabs v-model="activeTab" class="auth-tabs" @tab-change="handleTabChange">
+        <el-tabs v-model="activeTab" class="auth-tabs">
           <el-tab-pane label="账号密码登录" name="password">
             <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="0" @submit.prevent="handlePwdLogin">
               <el-form-item prop="username">
@@ -67,18 +67,15 @@
 </template>
 
 ﻿<script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import ThemeSwitcher from '../components/ThemeSwitcher.vue'
 import { applyTheme, currentTheme } from '../config/themes.js'
 import {
-  loginByPassword, sendSmsCode, loginBySms, getMe
+  loginByPassword, sendSmsCode, loginBySms
 } from '@/api/v1/auth'
-import {
-  createQr, getQrStatus, qrScan, qrConfirm, qrCancel, getMockUsers
-} from '@/api/v1/qr'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -162,137 +159,6 @@ const handleSmsLogin = async () => {
   }
 }
 
-// ---------- 扫码 ----------
-const qrToken = ref('')
-const qrStatus = ref(0)
-const qrCountdown = ref(120)
-const phoneDialogVisible = ref(false)
-const mockUsers = ref([])
-const hasScanned = ref(false)
-const scannedAccount = ref('')
-let pollTimer = null
-let qrCountdownTimer = null
-
-const initQr = async () => {
-  stopPolling()
-  const res = await createQr()
-  if (res.code === 200) {
-    qrToken.value = res.data.qrToken
-    qrStatus.value = 0
-    qrCountdown.value = res.data.expireSeconds
-    clearInterval(qrCountdownTimer)
-    qrCountdownTimer = setInterval(() => {
-      qrCountdown.value--
-      if (qrCountdown.value <= 0) {
-        qrStatus.value = 3
-        clearInterval(qrCountdownTimer)
-      }
-    }, 1000)
-    if (activeTab.value === 'qr') {
-      startPolling()
-    }
-  } else {
-    ElMessage.error(res.msg)
-  }
-}
-
-const startPolling = () => {
-  stopPolling()
-  pollTimer = setInterval(pollQrStatus, 1500)
-}
-const stopPolling = () => {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-}
-
-const pollQrStatus = async () => {
-  if (!qrToken.value) return
-  const res = await getQrStatus(qrToken.value)
-  if (res.code !== 200) return
-  const d = res.data
-  qrStatus.value = d.status
-  if (d.status === 2) {
-    stopPolling()
-    clearInterval(qrCountdownTimer)
-    userStore.token = d.token
-    const meRes = await getMe()
-    if (meRes.code === 200) {
-      userStore.userInfo = meRes.data
-      ElMessage.success('扫码登录成功')
-      routeByRole(meRes.data.roleName)
-    }
-  } else if (d.status === 3) {
-    stopPolling()
-    clearInterval(qrCountdownTimer)
-  } else if (d.status === 4) {
-    stopPolling()
-    ElMessage.info('登录已取消')
-  } else if (d.status === 5) {
-    stopPolling()
-    ElMessage.error('账号不在白名单，登录被拒绝')
-  }
-}
-
-const openPhoneDialog = async () => {
-  if (qrStatus.value === 3) {
-    ElMessage.warning('二维码已过期，请先刷新')
-    return
-  }
-  const res = await getMockUsers()
-  if (res.code === 200) {
-    mockUsers.value = res.data
-    hasScanned.value = false
-    scannedAccount.value = ''
-    phoneDialogVisible.value = true
-  }
-}
-
-const handleMockScan = async (row) => {
-  const res = await qrScan({ qrToken: qrToken.value, account: row.account })
-  if (res.code === 200) {
-    scannedAccount.value = row.account
-    hasScanned.value = true
-    ElMessage.success('扫码成功，请在手机上确认')
-  } else {
-    ElMessage.error(res.msg)
-  }
-}
-
-const handleQrConfirm = async () => {
-  const res = await qrConfirm(qrToken.value)
-  if (res.code === 200) {
-    phoneDialogVisible.value = false
-    ElMessage.success('已确认登录')
-  } else {
-    ElMessage.error(res.msg)
-  }
-}
-
-const handleQrCancel = async () => {
-  await qrCancel(qrToken.value)
-  phoneDialogVisible.value = false
-  ElMessage.info('已取消登录')
-}
-
-const handleDialogClosed = () => {
-  hasScanned.value = false
-  scannedAccount.value = ''
-}
-
-const handleTabChange = (name) => {
-  if (name === 'qr') {
-    if (!qrToken.value) {
-      initQr()
-    } else {
-      startPolling()
-    }
-  } else {
-    stopPolling()
-  }
-}
-
 // ---------- 通用跳转 ----------
 const goHome = (data) => {
   userStore.setLogin(data)
@@ -303,17 +169,12 @@ const routeByRole = (roleName) => {
   router.push(roleName === 'teacher' || roleName === 'admin' ? '/admin' : '/student')
 }
 
-watch(activeTab, handleTabChange)
-
 onMounted(() => {
   applyTheme(currentTheme())
-  if (activeTab.value === 'qr') initQr()
 })
 
 onUnmounted(() => {
-  stopPolling()
   clearInterval(smsTimer)
-  clearInterval(qrCountdownTimer)
 })
 </script>
 

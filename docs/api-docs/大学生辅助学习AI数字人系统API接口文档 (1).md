@@ -67,7 +67,7 @@
 
 | 业务域 | 当前代码情况 | 对应章节 |
 | --- | --- | --- |
-| 认证、用户、短信与扫码 | 已有登录、注册、刷新、退出、当前用户、资料修改、短信和模拟扫码代码 | 3 |
+| 认证、用户与短信 | 已有登录、注册、刷新、退出、当前用户、资料修改和短信代码 | 3 |
 | RBAC | 已有角色、权限树、角色授权、用户列表和用户角色分配代码 | 16.7 补充清单 |
 | 通用文件 | 已有 MinIO 预签名上传、上传确认、下载地址和文件列表代码 | 17.3 |
 | 私信 | 已有 8 个 HTTP 接口及 `/ws/private` WebSocket 通道 | 18 |
@@ -168,7 +168,6 @@
 | 1002 / 1003 | Token 无效 / 过期 | 重新登录或刷新 |
 | 1004 / 1005 | 权限不足 / 资源不存在 | 提示用户 |
 | 1006 | 操作过于频繁 | 稍后重试 |
-| 1010 | 二维码已过期或不存在 | 刷新二维码重新扫码 |
 | 1011 | 短信验证码错误或已过期 | 重新获取验证码 |
 | 1012 | 账号已被禁用 | 提示用户联系管理员 |
 | 1013 | 触发反爬风控（可疑 UA、蜜罐路径、IP 封禁） | 停止自动化请求，稍后重试或联系管理员 |
@@ -202,7 +201,7 @@
 | --- | --- | --- | --- |
 | `username` | string | ✅ | 用户名 / 学号 / 工号 |
 | `password` | string | ✅ | 密码；当前版本经 HTTPS 传输、后端 BCrypt 校验，文档早期规划的前端 RSA 加密暂未实现 |
-| `loginType` | int | ✅ | 1=学号密码 2=工号密码 3=手机号验证码 4=扫码登录（演示环境为模拟扫码，见 3.6~3.9） |
+| `loginType` | int | ✅ | 1=学号密码 2=工号密码 3=手机号验证码 |
 | `deviceId` | string | 🟡 | 设备唯一标识 |
 
 **响应 data**
@@ -278,77 +277,7 @@
 | `oldPassword` | string | 否 | 原密码（改密时必传） |
 | `newPassword` | string | 否 | 新密码，8-20 位（改密时必传） |
 
-### 3.6 生成登录二维码（免鉴权）  📌
-
-> 模拟扫码登录的入口。二维码会话为一次性凭证 `qr_token`，**服务端存内存/Redis（TTL 120s），不落库**。白名单账号配置于服务端 `qr.login.whitelist`（逗号分隔），校验发生在 3.8 扫码这一步。
-> 生产上线时若接入真实 App/微信扫码，建议路径统一为 `/api/v1/auth/qr/*`，本组接口路径为当前后端实现的实际路径。
-
-- **接口**：`POST /qr/create`
-
-**请求参数**：无
-
-**响应 data**
-
-```json
-{
-  "qrToken": "9f8e7d6c5b4a3210fedcba9876543210",
-  "expireSeconds": 120
-}
-```
-
-### 3.7 轮询二维码状态（免鉴权）  📌
-
-> PC 端每 1.5s 调用一次。登录成功时响应结构与 3.1 登录接口一致（token / username / id / role），前端可直接复用登录逻辑。
-
-- **接口**：`GET /qr/status?qrToken={qrToken}`
-
-**响应 data（status 状态机）**
-
-| status | 含义 | 说明 |
-| --- | --- | --- |
-| 0 | 待扫码 | 二维码有效 |
-| 1 | 已扫码待确认 | 手机端已扫码，等待确认 |
-| 2 | 已登录 | 成功，data 中携带 `token / username / id / role` |
-| 3 | 已过期 | 超时（120s）或不存在，前端应刷新二维码（对应错误码 1010） |
-| 4 | 已取消 | 手机端主动取消 |
-| 5 | 已拒绝 | 扫码账号不在白名单（对应错误码 1004） |
-
-```json
-{ "status": 2, "statusDesc": "已登录", "token": "eyJhbGciOi...", "username": "2024100236", "id": 10001, "role": "student" }
-```
-
-### 3.8 模拟扫码（免鉴权，演示环境专用）  🟡
-
-> 本接口为演示环境模拟扫码接口，服务端执行白名单校验和用户存在性校验。白名单拒绝时状态机置 5，返回 `code=403`（对应错误码 1004）；用户不存在时同样拒绝。
-
-- **接口**：`POST /qr/scan`
-
-**请求参数**
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `qrToken` | string | ✅ | 3.6 返回的二维码凭证 |
-| `account` | string | ✅ | 扫码账号（学号/工号），须在白名单内 |
-
-**响应**
-
-| 场景 | code | msg |
-| --- | --- | --- |
-| 扫码成功 | 200 | 扫码成功，请在手机上确认登录 |
-| 非白名单 / 用户不存在 | 403（1004） | 该账号不在登录白名单，无法扫码登录 |
-| 二维码过期/状态错误 | 400（1010） | 二维码不存在或已过期，请刷新 |
-
-### 3.9 扫码确认 / 取消（免鉴权）  🟡
-
-> 手机端的两步收尾动作；确认成功后签发 JWT 并把状态置 2，PC 端在 3.7 轮询中取得 token 完成登录。
-
-- **确认**：`POST /qr/confirm`，参数 `qrToken`，成功响应 `{code:200, msg:"登录成功"}`
-- **取消**：`POST /qr/cancel`，参数 `qrToken`，状态置 4
-- **候选身份列表（仅 dev 环境）**：`GET /qr/mock-users`，返回模拟手机的候选账号及 `inWhitelist` 标记。**此接口仅存在于开发环境，生产包中必须移除。**
-
-**安全约束**：① `qr_token` 一次性、120s 过期；② 扫码与确认必须来自同一会话上下文；③ `mock-users`、`/qr/scan` 的模拟语义不得进入生产构建。
-
-### 3.10 账号注册（免鉴权）
+### 3.6 账号注册（免鉴权）
 
 - **接口**：`POST /api/v1/auth/register`
 - **说明**：注册成功即签发令牌，前端无需再调登录接口。
@@ -366,7 +295,7 @@
 
 **响应 data**：同 3.1 的令牌结构（`accessToken` / `refreshToken` / `expiresIn` / `tokenType` / `user`）。账号重复时返回 1004 或 1005 错误码并提示。
 
-### 3.11 发送短信验证码（免鉴权）
+### 3.7 发送短信验证码（免鉴权）
 
 - **接口**：`POST /api/v1/auth/sms/code`
 - **说明**：对接阿里云号码认证，验证码由云端生成与校验；同一手机号 60 秒内重复请求返回 1006。
@@ -387,7 +316,7 @@
 }
 ```
 
-### 3.12 手机验证码登录（免鉴权）
+### 3.8 手机验证码登录（免鉴权）
 
 - **接口**：`POST /api/v1/auth/sms/login`
 - **说明**：验证码错误或过期返回 1011；手机号不存在时自动创建学生账号（`userNo=M+手机号`，`phone_verified=1`，role=1）。
@@ -1649,29 +1578,23 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 | 75 | 认证 | 账号注册 | POST | /api/v1/auth/register | ✅ |
 | 76 | 认证 | 发送短信验证码 | POST | /api/v1/auth/sms/code | ✅ |
 | 77 | 认证 | 手机验证码登录 | POST | /api/v1/auth/sms/login | ✅ |
-| 78 | 扫码 | 生成登录二维码 | POST | /qr/create | ✅ |
-| 79 | 扫码 | 轮询二维码状态 | GET | /qr/status | ✅ |
-| 80 | 扫码 | 模拟扫码 | POST | /qr/scan | ✅ |
-| 81 | 扫码 | 确认登录 | POST | /qr/confirm | ✅ |
-| 82 | 扫码 | 取消登录 | POST | /qr/cancel | ✅ |
-| 83 | 扫码 | 模拟手机候选账号 | GET | /qr/mock-users | ✅ |
-| 84 | RBAC | 角色列表 | GET | /api/v1/rbac/roles | ✅ |
-| 85 | RBAC | 角色详情 | GET | /api/v1/rbac/roles/{id} | ✅ |
-| 86 | RBAC | 新增角色 | POST | /api/v1/rbac/roles | ✅ |
-| 87 | RBAC | 修改角色 | PUT | /api/v1/rbac/roles/{id} | ✅ |
-| 88 | RBAC | 删除角色 | DELETE | /api/v1/rbac/roles/{id} | ✅ |
-| 89 | RBAC | 权限树 | GET | /api/v1/rbac/permissions/tree | ✅ |
-| 90 | RBAC | 查询角色权限 | GET | /api/v1/rbac/roles/{id}/permissions | ✅ |
-| 91 | RBAC | 保存角色权限 | PUT | /api/v1/rbac/roles/{id}/permissions | ✅ |
-| 92 | RBAC | 用户列表 | GET | /api/v1/rbac/users | ✅ |
-| 93 | RBAC | 分配用户角色 | PUT | /api/v1/rbac/users/role | ✅ |
-| 94 | 教师 | 一键布置随堂练习 | POST | /api/v1/teacher/homework/quick | ✅ |
-| 95 | 数据大屏 | 大屏首屏概览 | GET | /api/v1/dashboard/overview | ✅ |
-| 96 | 兼容接口 | 旧账号密码登录 | POST | /api/v1/user/login | ❌ 已废弃删除（请改用 /api/v1/auth/login） |
-| 97 | 文件 | 申请预签名上传 URL | POST | /api/v1/files/presign | ✅ |
-| 98 | 文件 | 上传完成确认 | POST | /api/v1/files/{id}/confirm | ✅ |
-| 99 | 文件 | 申请预签名下载 URL | GET | /api/v1/files/{id}/download-url | ✅ |
-| 100 | 文件 | 文件列表 | GET | /api/v1/files | ✅ |
+| 78 | RBAC | 角色列表 | GET | /api/v1/rbac/roles | ✅ |
+| 79 | RBAC | 角色详情 | GET | /api/v1/rbac/roles/{id} | ✅ |
+| 80 | RBAC | 新增角色 | POST | /api/v1/rbac/roles | ✅ |
+| 81 | RBAC | 修改角色 | PUT | /api/v1/rbac/roles/{id} | ✅ |
+| 82 | RBAC | 删除角色 | DELETE | /api/v1/rbac/roles/{id} | ✅ |
+| 83 | RBAC | 权限树 | GET | /api/v1/rbac/permissions/tree | ✅ |
+| 84 | RBAC | 查询角色权限 | GET | /api/v1/rbac/roles/{id}/permissions | ✅ |
+| 85 | RBAC | 保存角色权限 | PUT | /api/v1/rbac/roles/{id}/permissions | ✅ |
+| 86 | RBAC | 用户列表 | GET | /api/v1/rbac/users | ✅ |
+| 87 | RBAC | 分配用户角色 | PUT | /api/v1/rbac/users/role | ✅ |
+| 88 | 教师 | 一键布置随堂练习 | POST | /api/v1/teacher/homework/quick | ✅ |
+| 89 | 数据大屏 | 大屏首屏概览 | GET | /api/v1/dashboard/overview | ✅ |
+| 90 | 兼容接口 | 旧账号密码登录 | POST | /api/v1/user/login | ❌ 已废弃删除（请改用 /api/v1/auth/login） |
+| 91 | 文件 | 申请预签名上传 URL | POST | /api/v1/files/presign | ✅ |
+| 92 | 文件 | 上传完成确认 | POST | /api/v1/files/{id}/confirm | ✅ |
+| 93 | 文件 | 申请预签名下载 URL | GET | /api/v1/files/{id}/download-url | ✅ |
+| 94 | 文件 | 文件列表 | GET | /api/v1/files | ✅ |
 
 > 补充说明：第 18 章另列出 8 个已经编码的私信 HTTP 接口；`/ws/private` 与数据大屏 WebSocket 均为实时通道，未混入上述 HTTP 清单。
 
@@ -1688,7 +1611,6 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 | --- | --- | --- |
 | `/api/v1/ai/**` | Python AI 服务（:8000） | 流式对话等，Python 本地验 JWT |
 | `/api/v1/**`（除 ai 外） | Java 主服务（:8080） | 业务、认证、知识库、文件 |
-| `/qr/**` | Java 主服务 | 扫码登录 |
 | `/internal/**` | 外部一律拒绝（404） | 仅 Docker 内部网络可达，见 17.6 |
 
 ### 17.2 知识库管理（Java 主服务）

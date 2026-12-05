@@ -25,7 +25,7 @@ public class AntiCrawlerProperties {
 
     /**
      * 路径限流规则，按声明顺序匹配，命中第一条即生效。
-     * 默认顺序：认证接口 &gt; AI 接口 &gt; 扫码轮询 &gt; 通用 API。
+     * 默认顺序：认证接口 &gt; AI 接口 &gt; 通用 API。
      */
     private List<Rule> rules = new ArrayList<>(List.of(
             new Rule("auth", List.of(
@@ -35,7 +35,6 @@ public class AntiCrawlerProperties {
                     "/api/v1/auth/sms/login",
                     "/api/v1/auth/refresh"), 10, 60),
             new Rule("ai", List.of("/api/v1/ai/**"), 30, 60),
-            new Rule("qr", List.of("/qr/**"), 120, 60),
             new Rule("api", List.of("/api/**", "/ws/**"), 300, 60)
     ));
 

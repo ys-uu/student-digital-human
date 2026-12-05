@@ -37,7 +37,7 @@ import java.time.LocalDateTime;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    /** 登录方式：1 学号密码，2 工号密码，3 手机号验证码，4 扫码 */
+    /** 登录方式：1 学号密码，2 工号密码，3 手机号验证码 */
     private static final int TYPE_STUDENT_PWD = 1;
     private static final int TYPE_TEACHER_PWD = 2;
     private static final int TYPE_SMS = 3;

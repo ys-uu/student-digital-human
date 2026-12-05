@@ -32,7 +32,7 @@ import java.util.List;
 public class SecurityConfig {
 
     /**
-     * 免鉴权白名单，与原 JwtInterceptor 保持一致：登录注册、短信、扫码、健康检查、错误页
+     * 免鉴权白名单，与原 JwtInterceptor 保持一致：登录注册、短信、健康检查、错误页
      */
     private static final String[] WHITE_LIST = {
             "/api/v1/auth/login",
@@ -40,12 +40,6 @@ public class SecurityConfig {
             "/api/v1/auth/sms/code",
             "/api/v1/auth/sms/login",
             "/api/v1/auth/refresh",
-            "/qr/create",
-            "/qr/status",
-            "/qr/scan",
-            "/qr/confirm",
-            "/qr/cancel",
-            "/qr/mock-users",
             "/api/v1/health",
             // WebSocket 握手走 HTTP GET，凭证在 query 参数中，由 WebSocketHandshakeInterceptor 校验
             "/ws/**",
