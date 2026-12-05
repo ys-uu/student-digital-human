@@ -14,8 +14,10 @@ import com.edu.aitutor.module.rbac.mapper.RoleMapper;
 import com.edu.aitutor.module.user.mapper.UserMapper;
 import com.edu.aitutor.framework.security.PermissionService;
 import com.edu.aitutor.framework.security.RbacUserDetailsService;
+import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.rbac.vo.PermissionNodeVO;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,7 @@ import java.util.stream.Collectors;
 /**
  * 角色授权管理服务实现：内置角色与通配保护、事务内先删后插、授权后按用户清除权限缓存。
  */
+@Slf4j
 @Service
 public class RbacServiceImpl implements RbacService {
 
@@ -73,6 +76,8 @@ public class RbacServiceImpl implements RbacService {
         }
         if (role.getId() == null) {
             roleMapper.insert(role);
+            log.info("角色创建成功 roleId={} roleCode={} roleName={} operator={}",
+                    role.getId(), role.getRoleCode(), role.getRoleName(), operator());
             return;
         }
         SysRole existing = roleMapper.selectById(role.getId());
@@ -84,6 +89,8 @@ public class RbacServiceImpl implements RbacService {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "内置角色编码不允许修改");
         }
         roleMapper.update(role);
+        log.info("角色更新成功 roleId={} roleCode={} roleName={} operator={}",
+                role.getId(), role.getRoleCode(), role.getRoleName(), operator());
     }
 
     @Override
@@ -102,6 +109,7 @@ public class RbacServiceImpl implements RbacService {
         // 无用户绑定：清理其权限关联后逻辑删除
         roleMapper.deletePermissionsByRoleId(id);
         roleMapper.logicDelete(id);
+        log.info("角色删除成功 roleId={} roleCode={} operator={}", id, role.getRoleCode(), operator());
     }
 
     @Override
@@ -155,9 +163,13 @@ public class RbacServiceImpl implements RbacService {
             roleMapper.batchInsertRolePermissions(roleId, newIds);
         }
         // 该角色下所有用户的权限缓存失效，下次请求重新查库并回写
+        int affectedUsers = 0;
         for (Long userId : roleMapper.selectUserIdsByRoleId(roleId)) {
             rbacUserDetailsService.clearPermCache(userId);
+            affectedUsers++;
         }
+        log.info("角色授权更新 roleId={} permissionCount={} affectedUsers={} operator={}",
+                roleId, newIds.size(), affectedUsers, operator());
     }
 
     @Override
@@ -186,6 +198,17 @@ public class RbacServiceImpl implements RbacService {
         roleMapper.insertUserRole(dto.getUserId(), dto.getRoleId());
         userMapper.updateRole(dto.getUserId(), dto.getRoleId());
         rbacUserDetailsService.clearPermCache(dto.getUserId());
+        log.info("用户角色变更 userId={} userNo={} roleId={} roleCode={} operator={}",
+                dto.getUserId(), user.getUserNo(), dto.getRoleId(), role.getRoleCode(), operator());
+    }
+
+    /** 当前操作人 id；匿名上下文（理论不会走到这里）返回 null，避免业务日志反过来影响主流程 */
+    private Long operator() {
+        try {
+            return SecurityUtils.currentUserId();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
