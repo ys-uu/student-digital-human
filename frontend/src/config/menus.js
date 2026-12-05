@@ -88,7 +88,7 @@ const student = {
       key: 'exam', title: '备考冲刺', icon: 'spark', tag: 'FR-07',
       desc: '真题解析、考点串讲、模拟卷与应试指导。',
       features: [
-        { name: '真题解析', desc: '历年真题分步讲解与答题技巧。', icon: 'doc', prio: 'P1', tint: tint.amber },
+        { name: '试卷与题解', desc: '浏览课程试卷，查看原题、参考答案和考点。', icon: 'doc', tint: tint.amber, path: '/exam' },
         { name: '考点串讲', desc: '高频考点串联，考前重点梳理。', icon: 'spark', prio: 'P1', tint: tint.coral },
         { name: '模拟卷', desc: '限时模拟与自动判分、错因分析。', icon: 'target', prio: 'P1', tint: tint.mint }
       ]

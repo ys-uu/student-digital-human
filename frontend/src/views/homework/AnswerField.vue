@@ -24,6 +24,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { questionChoices } from './shared'
 
 const props = defineProps({
   question: { type: Object, required: true },
@@ -32,21 +33,6 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
-const choices = computed(() => {
-  const options = props.question.options
-  if (Array.isArray(options)) {
-    return options.map((option, index) => {
-      const fallback = String.fromCharCode(65 + index)
-      if (typeof option === 'string') return { key: fallback, text: option }
-      const key = option?.key ?? option?.label ?? fallback
-      return { key, text: option?.text ?? option?.content ?? option?.value ?? '' }
-    })
-  }
-  if (options && typeof options === 'object') {
-    return Object.entries(options).sort(([first], [second]) => first.localeCompare(second))
-      .map(([key, text]) => ({ key, text }))
-  }
-  return []
-})
+const choices = computed(() => questionChoices(props.question.options))
 const selected = computed(() => (props.modelValue.toUpperCase().match(/[A-Z]/g) || []))
 </script>
