@@ -40,14 +40,16 @@ public class WriteEndpointLogAudit implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        Map<String, List<String>> byController = new TreeMap<>();
+        Map<String, List<String>> missing = new TreeMap<>();
+        Map<String, List<String>> exempt = new TreeMap<>();
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : handlerMapping.getHandlerMethods().entrySet()) {
             Set<RequestMethod> methods = entry.getKey().getMethodsCondition().getMethods();
             if (methods.stream().noneMatch(WRITE_METHODS::contains)) {
                 continue;
             }
             HandlerMethod handler = entry.getValue();
-            if (handler.getMethodAnnotation(OperationLog.class) != null) {
+            OperationLog annotation = handler.getMethodAnnotation(OperationLog.class);
+            if (annotation != null && annotation.requireBizLog()) {
                 continue;
             }
             String methodText = methods.stream()
@@ -56,18 +58,40 @@ public class WriteEndpointLogAudit implements ApplicationRunner {
                     .sorted()
                     .collect(Collectors.joining("/"));
             String pathText = String.join(",", entry.getKey().getPatternValues());
-            byController.computeIfAbsent(handler.getBeanType().getSimpleName(), key -> new ArrayList<>())
-                    .add(methodText + " " + pathText + " -> " + handler.getMethod().getName());
+            String item = methodText + " " + pathText + " -> " + handler.getMethod().getName();
+            Map<String, List<String>> target = annotation == null ? missing : exempt;
+            target.computeIfAbsent(handler.getBeanType().getSimpleName(), key -> new ArrayList<>()).add(item);
         }
-        if (byController.isEmpty()) {
-            log.info("写接口日志审计通过：全部写接口均已声明 @OperationLog");
+        if (missing.isEmpty() && exempt.isEmpty()) {
+            log.info("写接口日志审计通过：全部写接口均已声明 @OperationLog 且未豁免业务日志校验");
             return;
         }
-        int total = byController.values().stream().mapToInt(List::size).sum();
+        reportMissing(missing);
+        reportExempt(exempt);
+    }
+
+    private void reportMissing(Map<String, List<String>> missing) {
+        if (missing.isEmpty()) {
+            return;
+        }
+        int total = missing.values().stream().mapToInt(List::size).sum();
         log.error("写接口日志审计：{} 个写接口未声明 @OperationLog，操作日志与业务日志校验都不会生效，按 Controller 汇总：", total);
-        byController.forEach((controller, items) -> {
+        printByController(missing, "未埋点写接口");
+    }
+
+    private void reportExempt(Map<String, List<String>> exempt) {
+        if (exempt.isEmpty()) {
+            return;
+        }
+        int total = exempt.values().stream().mapToInt(List::size).sum();
+        log.warn("业务日志校验豁免清单：{} 个存量接口仍标着 requireBizLog=false，补完业务日志后请删除该属性，按 Controller 汇总：", total);
+        printByController(exempt, "豁免校验接口");
+    }
+
+    private void printByController(Map<String, List<String>> endpoints, String label) {
+        endpoints.forEach((controller, items) -> {
             items.sort(String::compareTo);
-            log.warn("未埋点写接口 {}（{}）：{}", controller, items.size(), String.join("；", items));
+            log.warn("{} {}（{}）：{}", label, controller, items.size(), String.join("；", items));
         });
     }
 }

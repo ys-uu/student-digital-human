@@ -6,6 +6,7 @@ import com.edu.aitutor.framework.log.annotation.BusinessType;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.module.system.service.OperationLogService;
 import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.Signature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -38,15 +39,16 @@ class OperationLogAspectTest {
 
     @Test
     void failsWhenNoBusinessLogEmitted() throws Throwable {
-        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
-        when(joinPoint.proceed()).thenReturn("ok");
+        ProceedingJoinPoint joinPoint = newJoinPoint("ok");
 
         assertThrows(BusinessException.class, () -> aspect.around(joinPoint, annotation));
     }
 
     @Test
     void passesWhenBusinessLogEmitted() throws Throwable {
+        Signature signature = signature();
         ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.getSignature()).thenReturn(signature);
         when(joinPoint.proceed()).thenAnswer(invocation -> {
             BizLogGuard.mark();
             return "ok";
@@ -58,8 +60,7 @@ class OperationLogAspectTest {
     @Test
     void skipsCheckWhenExempted() throws Throwable {
         when(annotation.requireBizLog()).thenReturn(false);
-        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
-        when(joinPoint.proceed()).thenReturn("ok");
+        ProceedingJoinPoint joinPoint = newJoinPoint("ok");
 
         assertEquals("ok", aspect.around(joinPoint, annotation));
     }
@@ -67,9 +68,22 @@ class OperationLogAspectTest {
     @Test
     void skipsCheckWhenSwitchOff() throws Throwable {
         ReflectionTestUtils.setField(aspect, "bizCheckEnabled", false);
-        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
-        when(joinPoint.proceed()).thenReturn("ok");
+        ProceedingJoinPoint joinPoint = newJoinPoint("ok");
 
         assertEquals("ok", aspect.around(joinPoint, annotation));
+    }
+
+    private ProceedingJoinPoint newJoinPoint(Object result) throws Throwable {
+        Signature signature = signature();
+        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.getSignature()).thenReturn(signature);
+        when(joinPoint.proceed()).thenReturn(result);
+        return joinPoint;
+    }
+
+    private Signature signature() {
+        Signature signature = mock(Signature.class);
+        when(signature.toShortString()).thenReturn("DemoController.create(..)");
+        return signature;
     }
 }

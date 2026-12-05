@@ -3,6 +3,7 @@ package com.edu.aitutor.framework.log;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -29,11 +30,16 @@ class WriteEndpointLogAuditTest {
                 DemoController.class.getDeclaredMethod("create"));
         HandlerMethod remove = new HandlerMethod(new DemoController(),
                 DemoController.class.getDeclaredMethod("remove"));
+        HandlerMethod legacy = new HandlerMethod(new ExemptController(),
+                ExemptController.class.getDeclaredMethod("legacy"));
         RequestMappingInfo createInfo = RequestMappingInfo.paths("/api/v1/demo")
                 .methods(RequestMethod.POST).build();
         RequestMappingInfo removeInfo = RequestMappingInfo.paths("/api/v1/demo/{id}")
                 .methods(RequestMethod.DELETE).build();
-        when(mapping.getHandlerMethods()).thenReturn(Map.of(createInfo, create, removeInfo, remove));
+        RequestMappingInfo legacyInfo = RequestMappingInfo.paths("/api/v1/legacy")
+                .methods(RequestMethod.PUT).build();
+        when(mapping.getHandlerMethods()).thenReturn(
+                Map.of(createInfo, create, removeInfo, remove, legacyInfo, legacy));
 
         Logger logger = (Logger) LoggerFactory.getLogger(WriteEndpointLogAudit.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -45,10 +51,13 @@ class WriteEndpointLogAuditTest {
             logger.detachAppender(appender);
         }
 
-        assertEquals(2, appender.list.size());
+        assertEquals(4, appender.list.size());
         assertEquals("ERROR", appender.list.get(0).getLevel().toString());
         assertTrue(appender.list.get(1).getFormattedMessage()
-                .contains("DemoController（2）：DELETE /api/v1/demo/{id} -> remove；POST /api/v1/demo -> create"));
+                .contains("未埋点写接口 DemoController（2）：DELETE /api/v1/demo/{id} -> remove；POST /api/v1/demo -> create"));
+        assertTrue(appender.list.get(2).getFormattedMessage().contains("豁免清单"));
+        assertTrue(appender.list.get(3).getFormattedMessage()
+                .contains("豁免校验接口 ExemptController（1）：PUT /api/v1/legacy -> legacy"));
     }
 
     static class DemoController {
@@ -56,6 +65,12 @@ class WriteEndpointLogAuditTest {
         }
 
         public void remove() {
+        }
+    }
+
+    static class ExemptController {
+        @OperationLog(title = "存量接口", requireBizLog = false)
+        public void legacy() {
         }
     }
 }

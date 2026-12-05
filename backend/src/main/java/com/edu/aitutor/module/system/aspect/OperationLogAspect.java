@@ -61,7 +61,7 @@ public class OperationLogAspect {
         BizLogGuard.reset();
         try {
             Object result = joinPoint.proceed();
-            verifyBizLog(annotation);
+            verifyBizLog(annotation, joinPoint);
             return result;
         } catch (Throwable e) {
             entity.setStatus(0);
@@ -83,7 +83,7 @@ public class OperationLogAspect {
      * 业务日志校验：写接口成功返回前，必须至少输出一条 com.edu.aitutor.module.* 的业务日志。
      * 不满足直接抛业务异常，请求以失败返回，避免“只有数据库审计、没有业务日志”的接口悄悄上线。
      */
-    private void verifyBizLog(OperationLog annotation) {
+    private void verifyBizLog(OperationLog annotation, ProceedingJoinPoint joinPoint) {
         if (!bizCheckEnabled || !annotation.requireBizLog()) {
             return;
         }
@@ -91,7 +91,8 @@ public class OperationLogAspect {
             return;
         }
         throw new BusinessException(ErrorCode.SYSTEM_ERROR,
-                "接口「" + annotation.title() + "」未输出业务日志：请在成功路径补一行 log.info"
+                "接口「" + annotation.title() + "」（" + joinPoint.getSignature().toShortString()
+                        + "）未输出业务日志：请在成功路径补一行 log.info"
                         + "（包含关键 id 与 operator），规范见 docs/日志规范与埋点清单");
     }
 
