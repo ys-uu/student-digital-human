@@ -94,6 +94,7 @@ public class RbacController {
     }
 
     /** 保存角色授权 */
+    @OperationLog(title = "角色授权", businessType = BusinessType.UPDATE)
     @PreAuthorize("@ss.hasPerm('system:role:assign')")
     @PutMapping("/roles/{id}/permissions")
     public Result<Void> assignPermissions(@PathVariable Long id,
@@ -112,6 +113,7 @@ public class RbacController {
     }
 
     /** 用户换角色 */
+    @OperationLog(title = "分配用户角色", businessType = BusinessType.UPDATE)
     @PreAuthorize("@ss.hasPerm('system:user:assign')")
     @PutMapping("/users/role")
     public Result<Void> assignUserRole(@Valid @RequestBody UserRoleAssignDTO dto) {
