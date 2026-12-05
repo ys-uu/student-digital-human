@@ -40,7 +40,6 @@ public class SecurityConfig {
             "/api/v1/auth/sms/code",
             "/api/v1/auth/sms/login",
             "/api/v1/auth/refresh",
-            "/api/v1/user/login",
             "/qr/create",
             "/qr/status",
             "/qr/scan",

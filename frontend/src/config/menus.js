@@ -235,6 +235,7 @@ const admin = {
       features: [
         { name: '角色授权', desc: '角色与权限码绑定，支持按角色查看。', icon: 'shield', prio: 'P2', tint: tint.violet, path: '/admin/role' },
         { name: '用户管理', desc: '用户列表与角色分配。', icon: 'users', prio: 'P2', tint: tint.blue, path: '/admin/user' },
+        { name: '日志管理', desc: '登录、操作、异常日志统一查询。', icon: 'doc', prio: 'P2', tint: tint.amber, path: '/admin/log' },
         { name: '数据大屏', desc: '班级学情实时监控大屏。', icon: 'chart', prio: 'P2', tint: tint.cyan, path: '/admin/dashboard' }
       ]
     }

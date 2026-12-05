@@ -28,6 +28,13 @@ const router = createRouter({
       meta: { roles: ['admin'], permissions: ['system:user:list'] }
     },
     {
+      path: '/admin/log',
+      name: 'admin-log',
+      component: () => import('@/views/admin/log/index.vue'),
+      // 日志管理：登录/操作/异常日志统一查询，仅教务可访问
+      meta: { roles: ['admin'], permissions: ['system:log:list'] }
+    },
+    {
       path: '/admin/dashboard',
       name: 'admin-dashboard',
       component: () => import('@/views/admin/dashboard/index.vue'),

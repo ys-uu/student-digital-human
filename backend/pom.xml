@@ -50,6 +50,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-websocket</artifactId>
 		</dependency>
+		<!-- AOP：Boot 4 已移除 spring-boot-starter-aop，改为直接依赖 spring-aop + aspectjweaver；
+		     版本分别由 spring-framework-bom 与 spring-boot-dependencies 统一管理 -->
+		<dependency>
+			<groupId>org.springframework</groupId>
+			<artifactId>spring-aop</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.aspectj</groupId>
+			<artifactId>aspectjweaver</artifactId>
+		</dependency>
 		<!-- MongoDB：私信消息文档存储（支持文本/图片/文件/音频多样化消息体） -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

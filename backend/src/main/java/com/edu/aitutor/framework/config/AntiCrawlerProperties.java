@@ -33,8 +33,7 @@ public class AntiCrawlerProperties {
                     "/api/v1/auth/register",
                     "/api/v1/auth/sms/code",
                     "/api/v1/auth/sms/login",
-                    "/api/v1/auth/refresh",
-                    "/api/v1/user/login"), 10, 60),
+                    "/api/v1/auth/refresh"), 10, 60),
             new Rule("ai", List.of("/api/v1/ai/**"), 30, 60),
             new Rule("qr", List.of("/qr/**"), 120, 60),
             new Rule("api", List.of("/api/**", "/ws/**"), 300, 60)
