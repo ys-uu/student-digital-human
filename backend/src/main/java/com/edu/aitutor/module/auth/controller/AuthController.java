@@ -52,8 +52,7 @@ public class AuthController {
     @Value("${cors.allow-origins}")
     private String[] allowOrigins;
 
-    /** 3.1 账号密码登录 */
-    @OperationLog(title = "用户登录", businessType = BusinessType.OTHER, saveParam = false)
+    /** 3.1 账号密码登录（登录流水由 auth_login_log 记录，不再进操作日志） */
     @PostMapping("/auth/login")
     public Result<TokenVO> login(@Valid @RequestBody PasswordLoginDTO dto,
                                  HttpServletRequest request, HttpServletResponse response) {
@@ -84,8 +83,7 @@ public class AuthController {
         return Result.success(vo);
     }
 
-    /** 手机号验证码登录 */
-    @OperationLog(title = "短信验证码登录", businessType = BusinessType.OTHER, saveParam = false)
+    /** 手机号验证码登录（同账号密码登录，只写登录流水） */
     @PostMapping("/auth/sms/login")
     public Result<TokenVO> smsLogin(@Valid @RequestBody SmsLoginDTO dto,
                                     HttpServletRequest request, HttpServletResponse response) {
