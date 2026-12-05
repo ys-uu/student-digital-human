@@ -94,9 +94,14 @@
       <!-- ==================== 异常日志 ==================== -->
       <el-tab-pane label="异常日志" name="error">
         <div class="search-bar">
-          <el-input v-model="errorKeyword" placeholder="按关键字过滤" clearable
-            style="width: 220px" @keyup.enter="fetchErrors" />
-          <el-select v-model="errorLimit" style="width: 150px">
+          <el-input v-model="errorKeyword" placeholder="按关键字 / traceId 过滤" clearable
+            style="width: 240px" @keyup.enter="fetchErrors" />
+          <el-select v-model="errorLevel" style="width: 150px" @change="fetchErrors">
+            <el-option label="警告及以上" value="WARN" />
+            <el-option label="仅错误" value="ERROR" />
+            <el-option label="全部级别" value="INFO" />
+          </el-select>
+          <el-select v-model="errorLimit" style="width: 150px" @change="fetchErrors">
             <el-option label="最后 200 行" :value="200" />
             <el-option label="最后 500 行" :value="500" />
             <el-option label="最后 1000 行" :value="1000" />
@@ -179,12 +184,13 @@ function onOpSize(size) { opQuery.size = size; opQuery.page = 1; fetchOperation(
 const errorLoading = ref(false)
 const errorLines = ref('')
 const errorKeyword = ref('')
+const errorLevel = ref('WARN')
 const errorLimit = ref(500)
 
 async function fetchErrors() {
   errorLoading.value = true
   try {
-    const res = await listErrorLines({ keyword: errorKeyword.value, limit: errorLimit.value })
+    const res = await listErrorLines({ keyword: errorKeyword.value, minLevel: errorLevel.value, limit: errorLimit.value })
     if (res.code === 200) {
       errorLines.value = res.data.length ? res.data.join('\n') : ''
     }
