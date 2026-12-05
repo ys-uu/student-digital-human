@@ -39,7 +39,7 @@ public class FileController {
     }
 
     /** 17.3.2 上传完成确认 */
-    @OperationLog(title = "文件上传", businessType = BusinessType.INSERT)
+    @OperationLog(title = "文件上传", businessType = BusinessType.INSERT, requireBizLog = false)
     @PostMapping("/{id}/confirm")
     public Result<FileRecord> confirm(@PathVariable Long id,
                                       @RequestParam(required = false) String fileHash) {

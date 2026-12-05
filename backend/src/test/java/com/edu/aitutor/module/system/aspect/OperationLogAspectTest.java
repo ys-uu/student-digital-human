@@ -1,0 +1,75 @@
+package com.edu.aitutor.module.system.aspect;
+
+import com.edu.aitutor.common.BusinessException;
+import com.edu.aitutor.framework.log.BizLogGuard;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
+import com.edu.aitutor.module.system.service.OperationLogService;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * 切面的业务日志校验：成功路径没打业务日志要直接失败，打了或显式豁免则正常返回。
+ */
+class OperationLogAspectTest {
+
+    private OperationLogAspect aspect;
+    private OperationLog annotation;
+
+    @BeforeEach
+    void setUp() {
+        aspect = new OperationLogAspect();
+        ReflectionTestUtils.setField(aspect, "operationLogService", mock(OperationLogService.class));
+        ReflectionTestUtils.setField(aspect, "bizCheckEnabled", true);
+
+        annotation = mock(OperationLog.class);
+        when(annotation.title()).thenReturn("测试操作");
+        when(annotation.businessType()).thenReturn(BusinessType.OTHER);
+        when(annotation.saveParam()).thenReturn(false);
+        when(annotation.requireBizLog()).thenReturn(true);
+    }
+
+    @Test
+    void failsWhenNoBusinessLogEmitted() throws Throwable {
+        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.proceed()).thenReturn("ok");
+
+        assertThrows(BusinessException.class, () -> aspect.around(joinPoint, annotation));
+    }
+
+    @Test
+    void passesWhenBusinessLogEmitted() throws Throwable {
+        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.proceed()).thenAnswer(invocation -> {
+            BizLogGuard.mark();
+            return "ok";
+        });
+
+        assertEquals("ok", aspect.around(joinPoint, annotation));
+    }
+
+    @Test
+    void skipsCheckWhenExempted() throws Throwable {
+        when(annotation.requireBizLog()).thenReturn(false);
+        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.proceed()).thenReturn("ok");
+
+        assertEquals("ok", aspect.around(joinPoint, annotation));
+    }
+
+    @Test
+    void skipsCheckWhenSwitchOff() throws Throwable {
+        ReflectionTestUtils.setField(aspect, "bizCheckEnabled", false);
+        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.proceed()).thenReturn("ok");
+
+        assertEquals("ok", aspect.around(joinPoint, annotation));
+    }
+}

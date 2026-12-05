@@ -1,5 +1,8 @@
 package com.edu.aitutor.module.system.aspect;
 
+import com.edu.aitutor.common.BusinessException;
+import com.edu.aitutor.common.ErrorCode;
+import com.edu.aitutor.framework.log.BizLogGuard;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.framework.web.ClientIpUtil;
@@ -12,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -36,6 +40,10 @@ public class OperationLogAspect {
     @Resource
     private ObjectMapper objectMapper;
 
+    /** 业务日志强制校验总开关，默认开启；生产可置 false 降级为只告警 */
+    @Value("${log.biz-check.enabled:true}")
+    private boolean bizCheckEnabled;
+
     @Around("@annotation(annotation)")
     public Object around(ProceedingJoinPoint joinPoint, OperationLog annotation) throws Throwable {
         long start = System.currentTimeMillis();
@@ -50,13 +58,17 @@ public class OperationLogAspect {
             entity.setRequestParam(serializeArgs(joinPoint.getArgs()));
         }
 
+        BizLogGuard.reset();
         try {
-            return joinPoint.proceed();
+            Object result = joinPoint.proceed();
+            verifyBizLog(annotation);
+            return result;
         } catch (Throwable e) {
             entity.setStatus(0);
             entity.setErrorMsg(truncate(e.getMessage(), MAX_ERROR_LENGTH));
             throw e;
         } finally {
+            BizLogGuard.clear();
             entity.setCostTime(System.currentTimeMillis() - start);
             entity.setCreateTime(LocalDateTime.now());
             try {
@@ -65,6 +77,22 @@ public class OperationLogAspect {
                 log.error("操作日志提交失败 title={}", annotation.title(), e);
             }
         }
+    }
+
+    /**
+     * 业务日志校验：写接口成功返回前，必须至少输出一条 com.edu.aitutor.module.* 的业务日志。
+     * 不满足直接抛业务异常，请求以失败返回，避免“只有数据库审计、没有业务日志”的接口悄悄上线。
+     */
+    private void verifyBizLog(OperationLog annotation) {
+        if (!bizCheckEnabled || !annotation.requireBizLog()) {
+            return;
+        }
+        if (BizLogGuard.count() > 0) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.SYSTEM_ERROR,
+                "接口「" + annotation.title() + "」未输出业务日志：请在成功路径补一行 log.info"
+                        + "（包含关键 id 与 operator），规范见 docs/日志规范与埋点清单");
     }
 
     private void fillRequestInfo(SysOperationLog entity) {

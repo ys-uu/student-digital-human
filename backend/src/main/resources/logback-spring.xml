@@ -14,6 +14,9 @@
     <property name="LOG_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"/>
 
+    <!-- 统计业务日志条数，供写接口切面做“必须有业务日志”的校验；不影响日志本身输出 -->
+    <turboFilter class="com.edu.aitutor.framework.log.BizLogCounterFilter"/>
+
     <!-- 控制台 -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>

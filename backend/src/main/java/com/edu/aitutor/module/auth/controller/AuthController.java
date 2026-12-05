@@ -61,7 +61,7 @@ public class AuthController {
     }
 
     /** 注册（文档外新增），注册后自动登录 */
-    @OperationLog(title = "用户注册", businessType = BusinessType.INSERT, saveParam = false)
+    @OperationLog(title = "用户注册", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
     @PostMapping("/auth/register")
     public Result<TokenVO> register(@Valid @RequestBody RegisterDTO dto,
                                     HttpServletRequest request, HttpServletResponse response) {
@@ -119,7 +119,8 @@ public class AuthController {
     }
 
     /** 3.5 更新个人信息 / 改密 */
-    @OperationLog(title = "修改个人信息", businessType = BusinessType.UPDATE, saveParam = false)
+    @OperationLog(title = "修改个人信息", businessType = BusinessType.UPDATE, saveParam = false,
+            requireBizLog = false)
     @PatchMapping("/users/me")
     public Result<UserInfoVO> updateMe(@RequestBody UserUpdateDTO dto, HttpServletRequest request) {
         return Result.success(authService.updateProfile((Long) request.getAttribute("userId"), dto));
