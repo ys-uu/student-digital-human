@@ -31,7 +31,7 @@ const router = createRouter({
       path: '/admin/log',
       name: 'admin-log',
       component: () => import('@/views/admin/log/index.vue'),
-      // 日志管理：登录/操作/异常日志统一查询，仅教务可访问
+      // 日志管理：登录/操作/运行日志统一查询，仅教务可访问
       meta: { roles: ['admin'], permissions: ['system:log:list'] }
     },
     {

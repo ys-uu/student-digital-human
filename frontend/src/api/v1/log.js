@@ -10,7 +10,7 @@ export function pageOperationLog(params) {
   return request.get('/api/v1/logs/operation', { params })
 }
 
-// 异常日志：读取 error 文件最后 N 行
+// 运行日志：从全量日志尾部倒读，支持级别下限与关键字（含 traceId）过滤
 export function listErrorLines(params) {
   return request.get('/api/v1/logs/errors', { params })
 }
