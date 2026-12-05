@@ -3,6 +3,8 @@ package com.edu.aitutor.module.enrollment.controller;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.common.PageResult;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.enrollment.model.EnrollmentData.*;
 import com.edu.aitutor.module.enrollment.service.EnrollmentService;
@@ -37,6 +39,7 @@ public class EnrollmentController {
         return Result.success(service.classes());
     }
 
+    @OperationLog(title = "创建班级", businessType = BusinessType.INSERT)
     @PostMapping("/admin/classes")
     @PreAuthorize(ADMIN)
     public Result<String> createClass(@Valid @RequestBody NewClass form) {
@@ -117,6 +120,7 @@ public class EnrollmentController {
         return Result.success(service.studentClasses(SecurityUtils.currentUserId(), keyword.strip(), page, size));
     }
 
+    @OperationLog(title = "申请入班", businessType = BusinessType.INSERT)
     @PostMapping("/student/classes/{classId}/join-requests")
     @PreAuthorize(STUDENT)
     public Result<RequestStatus> requestJoin(@PathVariable @Positive long classId) {
@@ -137,6 +141,7 @@ public class EnrollmentController {
         return Result.success(service.pending(SecurityUtils.currentUserId(), page, size));
     }
 
+    @OperationLog(title = "审批入班申请", businessType = BusinessType.UPDATE)
     @PutMapping("/teacher/class-join-requests/{requestId}")
     @PreAuthorize(TEACHER)
     public Result<Void> review(@PathVariable @Positive long requestId, @Valid @RequestBody Review form) {

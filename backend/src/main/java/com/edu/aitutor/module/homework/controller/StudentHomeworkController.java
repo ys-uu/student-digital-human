@@ -2,6 +2,8 @@ package com.edu.aitutor.module.homework.controller;
 
 import com.edu.aitutor.common.PageResult;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.homework.dto.HomeworkForms.Answer;
 import com.edu.aitutor.module.homework.dto.HomeworkForms.Submit;
@@ -67,6 +69,7 @@ public class StudentHomeworkController {
         return Result.success(work.answer(SecurityUtils.currentUserId(), submissionId, form));
     }
 
+    @OperationLog(title = "提交作业", businessType = BusinessType.INSERT, saveParam = false)
     @PostMapping("/submissions/{submissionId}/submit")
     @PreAuthorize(SUBMIT)
     public Result<Submission> submit(@PathVariable @Positive long submissionId, @Valid @RequestBody(required = false) Submit form) {

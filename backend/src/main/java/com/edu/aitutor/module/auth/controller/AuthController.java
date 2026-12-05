@@ -11,6 +11,8 @@ import com.edu.aitutor.module.user.dto.UserUpdateDTO;
 import com.edu.aitutor.module.auth.repository.SmsLimitRedisRepository;
 import com.edu.aitutor.module.auth.service.AuthService;
 import com.edu.aitutor.module.auth.service.SmsService;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.web.ClientIpUtil;
 import com.edu.aitutor.module.auth.vo.SmsCodeVO;
 import com.edu.aitutor.module.auth.vo.TokenVO;
@@ -51,6 +53,7 @@ public class AuthController {
     private String[] allowOrigins;
 
     /** 3.1 账号密码登录 */
+    @OperationLog(title = "用户登录", businessType = BusinessType.OTHER, saveParam = false)
     @PostMapping("/auth/login")
     public Result<TokenVO> login(@Valid @RequestBody PasswordLoginDTO dto,
                                  HttpServletRequest request, HttpServletResponse response) {
@@ -59,6 +62,7 @@ public class AuthController {
     }
 
     /** 注册（文档外新增），注册后自动登录 */
+    @OperationLog(title = "用户注册", businessType = BusinessType.INSERT, saveParam = false)
     @PostMapping("/auth/register")
     public Result<TokenVO> register(@Valid @RequestBody RegisterDTO dto,
                                     HttpServletRequest request, HttpServletResponse response) {
@@ -81,6 +85,7 @@ public class AuthController {
     }
 
     /** 手机号验证码登录 */
+    @OperationLog(title = "短信验证码登录", businessType = BusinessType.OTHER, saveParam = false)
     @PostMapping("/auth/sms/login")
     public Result<TokenVO> smsLogin(@Valid @RequestBody SmsLoginDTO dto,
                                     HttpServletRequest request, HttpServletResponse response) {
@@ -116,6 +121,7 @@ public class AuthController {
     }
 
     /** 3.5 更新个人信息 / 改密 */
+    @OperationLog(title = "修改个人信息", businessType = BusinessType.UPDATE, saveParam = false)
     @PatchMapping("/users/me")
     public Result<UserInfoVO> updateMe(@RequestBody UserUpdateDTO dto, HttpServletRequest request) {
         return Result.success(authService.updateProfile((Long) request.getAttribute("userId"), dto));

@@ -2,6 +2,8 @@ package com.edu.aitutor.module.file.controller;
 
 import com.edu.aitutor.common.PageResult;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.module.file.dto.PresignDTO;
 import com.edu.aitutor.module.file.entity.FileRecord;
 import com.edu.aitutor.module.file.service.FileService;
@@ -37,6 +39,7 @@ public class FileController {
     }
 
     /** 17.3.2 上传完成确认 */
+    @OperationLog(title = "文件上传", businessType = BusinessType.INSERT)
     @PostMapping("/{id}/confirm")
     public Result<FileRecord> confirm(@PathVariable Long id,
                                       @RequestParam(required = false) String fileHash) {
