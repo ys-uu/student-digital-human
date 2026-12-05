@@ -91,8 +91,8 @@
           @current-change="onOpPage" @size-change="onOpSize" />
       </el-tab-pane>
 
-      <!-- ==================== 异常日志 ==================== -->
-      <el-tab-pane label="异常日志" name="error">
+      <!-- ==================== 运行日志 ==================== -->
+      <el-tab-pane label="运行日志" name="error">
         <div class="search-bar">
           <el-input v-model="errorKeyword" placeholder="按关键字 / traceId 过滤" clearable
             style="width: 240px" @keyup.enter="fetchErrors" />
@@ -108,7 +108,7 @@
           </el-select>
           <el-button type="primary" @click="fetchErrors">刷新</el-button>
         </div>
-        <pre v-loading="errorLoading" class="error-box">{{ errorLines || '暂无异常日志' }}</pre>
+        <pre v-loading="errorLoading" class="error-box">{{ errorLines || '暂无运行日志' }}</pre>
       </el-tab-pane>
     </el-tabs>
 
@@ -180,7 +180,7 @@ function resetOperation() {
 function onOpPage(page) { opQuery.page = page; fetchOperation() }
 function onOpSize(size) { opQuery.size = size; opQuery.page = 1; fetchOperation() }
 
-// ---------- 异常日志 ----------
+// ---------- 运行日志 ----------
 const errorLoading = ref(false)
 const errorLines = ref('')
 const errorKeyword = ref('')
