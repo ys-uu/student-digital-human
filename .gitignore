@@ -1,6 +1,7 @@
 # ===== Java / SpringBoot 后端 =====
 *.class
 *.log
+logs/
 *.jar
 *.war
 *.nar

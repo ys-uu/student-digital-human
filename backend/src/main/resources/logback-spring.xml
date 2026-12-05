@@ -4,10 +4,12 @@
   - CONSOLE     控制台输出，本地开发直接可见；
   - FILE        全量日志（INFO 起），按天 + 大小滚动，保留 30 天；
   - ERROR_FILE  仅 ERROR 级别，单独文件，排查问题直接看它，保留 90 天。
-  日志根目录 ./logs 相对后端进程工作目录；LogController 读取异常日志时使用同一默认目录。
+  日志根目录默认 ./logs，相对后端进程工作目录；团队约定在 backend 目录下启动，
+  日志落 backend/logs。需要改到别处（如容器内）时设置环境变量 LOG_DIR 覆盖。
+  LogController 读取异常日志时使用同一配置项 logging.file.path。
 -->
 <configuration>
-    <property name="LOG_PATH" value="./logs"/>
+    <property name="LOG_PATH" value="${LOG_DIR:-./logs}"/>
     <property name="APP_NAME" value="aitutor"/>
     <property name="LOG_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"/>
