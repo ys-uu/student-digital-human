@@ -51,7 +51,7 @@ public class DashboardDemoSimulator {
         try {
             dashboardMapper.ensureTodayStudyStat();
         } catch (Exception e) {
-            log.warn("演示模拟器初始化当天统计失败：{}", e.getMessage());
+            log.warn("演示模拟器初始化当天统计失败", e);
         }
         scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread thread = new Thread(r, "dashboard-demo-simulator");
@@ -78,7 +78,7 @@ public class DashboardDemoSimulator {
                 dashboardMapper.insertSimulatedSession();
             }
         } catch (Exception e) {
-            log.warn("演示模拟器写入失败：{}", e.getMessage());
+            log.warn("演示模拟器写入失败", e);
         }
     }
 }

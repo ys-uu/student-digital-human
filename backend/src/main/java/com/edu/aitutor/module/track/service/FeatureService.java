@@ -56,7 +56,7 @@ public class FeatureService {
         try {
             ingestToRedis(batch);
         } catch (Exception e) {
-            log.warn("[埋点] 写 Redis 窗口失败：{}", e.getMessage());
+            log.warn("[埋点] 写 Redis 窗口失败", e);
         }
     }
 

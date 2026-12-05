@@ -94,7 +94,7 @@ public class TeacherWorkbenchService {
             log.info("已发送大屏刷新事件：{}", title);
         } catch (Exception e) {
             // 消息发送失败不影响作业发布结果，大屏由定时推送兜底
-            log.warn("大屏刷新事件发送失败，交由定时推送兜底：{}", e.getMessage());
+            log.warn("大屏刷新事件发送失败，交由定时推送兜底", e);
         }
     }
 }

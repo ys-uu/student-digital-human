@@ -241,7 +241,7 @@ public class PrivateMessageService {
             try {
                 pushService.pushMessage(vo);
             } catch (Exception e) {
-                log.warn("事务提交后推送失败，messageId={}：{}", vo.getMessageId(), e.getMessage());
+                log.warn("事务提交后推送失败，messageId={}：{}", vo.getMessageId(), e.getMessage(), e);
             }
         });
 
@@ -621,7 +621,7 @@ public class PrivateMessageService {
                     vo.setFromName(sender.getRealName());
                 }
             } catch (Exception e) {
-                log.debug("补发送者姓名失败，senderId={}：{}", message.getSenderId(), e.getMessage());
+                log.debug("补发送者姓名失败，senderId={}：{}", message.getSenderId(), e.getMessage(), e);
             }
         }
         return vo;

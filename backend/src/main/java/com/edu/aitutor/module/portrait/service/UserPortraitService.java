@@ -87,7 +87,7 @@ public class UserPortraitService {
             try {
                 return objectMapper.readValue(cached, UserPortraitTag.class);
             } catch (Exception e) {
-                log.warn("[画像查询] 缓存反序列化失败 user={}，回落 DB：{}", userId, e.getMessage());
+                log.warn("[画像查询] 缓存反序列化失败 user={}，回落 DB：{}", userId, e.getMessage(), e);
             }
         }
 
@@ -98,7 +98,7 @@ public class UserPortraitService {
         try {
             redis.opsForValue().set(key, objectMapper.writeValueAsString(tag), CACHE_TTL_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
-            log.warn("[画像查询] 缓存写入失败 user={}：{}", userId, e.getMessage());
+            log.warn("[画像查询] 缓存写入失败 user={}：{}", userId, e.getMessage(), e);
         }
         return tag;
     }

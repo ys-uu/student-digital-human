@@ -121,7 +121,7 @@ public class AntiCrawlerFilter extends OncePerRequestFilter {
             throw e;
         } catch (Exception e) {
             // 风控组件自身异常时降级放行，优先保证业务可用性
-            log.warn("反爬组件异常，降级放行 ip={} path={} err={}", ip, path, e.getMessage());
+            log.warn("反爬组件异常，降级放行 ip={} path={} err={}", ip, path, e.getMessage(), e);
         }
 
         filterChain.doFilter(request, response);

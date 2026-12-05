@@ -29,7 +29,7 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {
-        log.info("权限不足 uri={} reason={}", request.getRequestURI(), accessDeniedException.getMessage());
+        log.warn("权限不足 uri={} reason={}", request.getRequestURI(), accessDeniedException.getMessage());
         Result<Void> body = Result.error(ErrorCode.NO_PERMISSION, "权限不足，禁止访问");
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

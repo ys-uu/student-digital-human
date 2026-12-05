@@ -79,7 +79,7 @@ public class OperationLogAspect {
             entity.setRequestMethod(request.getMethod());
             entity.setIp(ClientIpUtil.resolve(request));
         } catch (Exception e) {
-            log.warn("操作日志请求信息采集失败: {}", e.getMessage());
+            log.warn("操作日志请求信息采集失败", e);
         }
     }
 

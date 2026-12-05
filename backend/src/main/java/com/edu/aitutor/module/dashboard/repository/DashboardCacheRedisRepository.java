@@ -43,7 +43,7 @@ public class DashboardCacheRedisRepository {
             }
             return objectMapper.readValue(json, DashboardAnalyticsSnapshot.class);
         } catch (Exception e) {
-            log.warn("读取大屏缓存失败，回退直查数据库：{}", e.getMessage());
+            log.warn("读取大屏缓存失败，回退直查数据库", e);
             return null;
         }
     }
@@ -56,7 +56,7 @@ public class DashboardCacheRedisRepository {
             redisTemplate.opsForValue().set(
                     cacheKey, objectMapper.writeValueAsString(snapshot), ttl);
         } catch (Exception e) {
-            log.warn("写入大屏缓存失败：{}", e.getMessage());
+            log.warn("写入大屏缓存失败", e);
         }
     }
 
@@ -70,7 +70,7 @@ public class DashboardCacheRedisRepository {
                 redisTemplate.delete(keys);
             }
         } catch (Exception e) {
-            log.warn("大屏缓存失效失败，交由 TTL 自然过期：{}", e.getMessage());
+            log.warn("大屏缓存失效失败，交由 TTL 自然过期", e);
         }
     }
 }

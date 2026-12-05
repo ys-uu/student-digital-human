@@ -36,7 +36,7 @@ public class AntiCrawlerGuard {
         try {
             return antiCrawlerRedisRepository.banExists(ip);
         } catch (Exception e) {
-            log.warn("反爬封禁状态查询失败，降级放行 ip={} err={}", ip, e.getMessage());
+            log.warn("反爬封禁状态查询失败，降级放行 ip={} err={}", ip, e.getMessage(), e);
             return false;
         }
     }
@@ -70,7 +70,7 @@ public class AntiCrawlerGuard {
                 ban(ip, reason + ":count=" + count);
             }
         } catch (Exception e) {
-            log.warn("反爬违规计数失败 ip={} err={}", ip, e.getMessage());
+            log.warn("反爬违规计数失败 ip={} err={}", ip, e.getMessage(), e);
         }
     }
 
@@ -89,7 +89,7 @@ public class AntiCrawlerGuard {
             antiCrawlerRedisRepository.deleteViolation(ip);
             log.warn("触发反爬封禁 ip={} reason={} duration={}s", ip, reason, seconds);
         } catch (Exception e) {
-            log.warn("反爬封禁写入失败 ip={} err={}", ip, e.getMessage());
+            log.warn("反爬封禁写入失败 ip={} err={}", ip, e.getMessage(), e);
         }
     }
 
@@ -113,7 +113,7 @@ public class AntiCrawlerGuard {
             long retrySeconds = (retryMillis + 999) / 1000;
             return new RateLimitResult(allowed, remaining, retrySeconds);
         } catch (Exception e) {
-            log.warn("接口限流执行失败，降级放行 ip={} rule={} err={}", ip, rule.getName(), e.getMessage());
+            log.warn("接口限流执行失败，降级放行 ip={} rule={} err={}", ip, rule.getName(), e.getMessage(), e);
             return RateLimitResult.allowed(limit);
         }
     }
@@ -141,7 +141,7 @@ public class AntiCrawlerGuard {
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            log.warn("登录风控检查失败，降级放行 account={} ip={} err={}", mask(account), ip, e.getMessage());
+            log.warn("登录风控检查失败，降级放行 account={} ip={} err={}", mask(account), ip, e.getMessage(), e);
         }
     }
 
@@ -174,7 +174,7 @@ public class AntiCrawlerGuard {
                 log.warn("IP 登录失败次数超限，临时锁定 ip={}", ip);
             }
         } catch (Exception e) {
-            log.warn("登录失败计数写入失败 account={} ip={} err={}", mask(account), ip, e.getMessage());
+            log.warn("登录失败计数写入失败 account={} ip={} err={}", mask(account), ip, e.getMessage(), e);
         }
     }
 
@@ -186,7 +186,7 @@ public class AntiCrawlerGuard {
             antiCrawlerRedisRepository.delete(RedisKeys.LOGIN_FAIL_ACCOUNT, account);
             antiCrawlerRedisRepository.delete(RedisKeys.LOGIN_LOCK_ACCOUNT, account);
         } catch (Exception e) {
-            log.warn("登录失败计数清理失败 account={} err={}", mask(account), e.getMessage());
+            log.warn("登录失败计数清理失败 account={} err={}", mask(account), e.getMessage(), e);
         }
     }
 

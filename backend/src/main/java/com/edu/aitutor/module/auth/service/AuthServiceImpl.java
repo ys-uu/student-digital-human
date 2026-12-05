@@ -199,7 +199,7 @@ public class AuthServiceImpl implements AuthService {
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            log.warn("refreshToken 解析失败: {}", e.getMessage());
+            log.warn("refreshToken 解析失败", e);
             throw new BusinessException(ErrorCode.TOKEN_INVALID, "refreshToken 无效，请重新登录");
         }
     }
@@ -223,7 +223,7 @@ public class AuthServiceImpl implements AuthService {
             }
         } catch (Exception e) {
             // token 已失效则无需拉黑
-            log.warn("退出登录 access 拉黑跳过: {}", e.getMessage());
+            log.warn("退出登录 access 拉黑跳过", e);
         }
         // 2 删除 refresh 白名单，并从用户 jti 集合移除
         try {
@@ -237,7 +237,7 @@ public class AuthServiceImpl implements AuthService {
             }
         } catch (Exception e) {
             // cookie 缺失或已过期，跳过白名单清理
-            log.warn("退出登录 refresh 白名单清理跳过: {}", e.getMessage());
+            log.warn("退出登录 refresh 白名单清理跳过", e);
         }
         // 3 下发 maxAge=0 的过期 cookie，清除浏览器凭证
         writeRefreshCookie(response, "", Duration.ZERO);

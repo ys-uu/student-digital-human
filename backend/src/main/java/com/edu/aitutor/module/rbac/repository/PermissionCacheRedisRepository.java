@@ -56,7 +56,7 @@ public class PermissionCacheRedisRepository {
             redisTemplate.opsForValue().set(
                     cacheKey(userId), objectMapper.writeValueAsString(permCodes), ttl);
         } catch (Exception e) {
-            log.warn("权限缓存写入失败 userId={} msg={}", userId, e.getMessage());
+            log.warn("权限缓存写入失败 userId={} msg={}", userId, e.getMessage(), e);
         }
     }
 

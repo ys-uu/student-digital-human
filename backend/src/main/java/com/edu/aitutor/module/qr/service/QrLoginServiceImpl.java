@@ -9,6 +9,7 @@ import com.edu.aitutor.module.user.entity.User;
 import com.edu.aitutor.module.auth.mapper.LoginWhitelistMapper;
 import com.edu.aitutor.module.user.mapper.UserMapper;
 import com.edu.aitutor.framework.jwt.JwtUtil;
+import com.edu.aitutor.framework.log.LogMask;
 import com.edu.aitutor.module.qr.vo.QrCreateVO;
 import com.edu.aitutor.module.qr.vo.QrMockUserVO;
 import com.edu.aitutor.module.qr.vo.QrStatusVO;
@@ -186,7 +187,7 @@ public class QrLoginServiceImpl implements QrLoginService {
         try {
             return objectMapper.readValue(json, QrSession.class);
         } catch (Exception e) {
-            log.error("二维码会话解析失败 qrToken={}", qrToken, e);
+            log.error("二维码会话解析失败 qrToken={}", LogMask.token(qrToken), e);
             return null;
         }
     }
