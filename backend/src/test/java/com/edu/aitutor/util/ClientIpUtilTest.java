@@ -52,4 +52,29 @@ class ClientIpUtilTest {
 
         assertEquals("unknown", ClientIpUtil.resolve(request));
     }
+
+    @Test
+    void normalizesIpv6LoopbackToIpv4() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("0:0:0:0:0:0:0:1");
+
+        assertEquals("127.0.0.1", ClientIpUtil.resolve(request));
+    }
+
+    @Test
+    void normalizesCompressedIpv6Loopback() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("::1");
+
+        assertEquals("127.0.0.1", ClientIpUtil.resolve(request));
+    }
+
+    @Test
+    void unwrapsIpv4MappedIpv6() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("172.17.0.1");
+        request.addHeader("X-Real-IP", "::ffff:192.168.1.5");
+
+        assertEquals("192.168.1.5", ClientIpUtil.resolve(request));
+    }
 }
