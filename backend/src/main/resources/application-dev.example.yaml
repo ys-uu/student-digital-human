@@ -73,12 +73,6 @@ aliyun:
     sign-name: 恒创联众
     template-code: "100001"
 
-# 模拟扫码登录
-qr:
-  login:
-    ttl-seconds: 120
-    whitelist: 2024100236,T20001
-
 # 数据大屏演示数据模拟器：开启后每 5 秒产生模拟学习行为，使大屏实时指标持续变化。
 # 仅用于演示，默认关闭；需要演示时改为 true，并先执行 v1.4 生成 S2024 学生数据。
 dashboard:
@@ -117,10 +111,6 @@ aitutor:
 #     - name: ai
 #       paths: [/api/v1/ai/**]
 #       limit: 30
-#       window-seconds: 60
-#     - name: qr
-#       paths: [/qr/**]
-#       limit: 120
 #       window-seconds: 60
 #     - name: api
 #       paths: [/api/**, /ws/**]

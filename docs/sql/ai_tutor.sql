@@ -4,6 +4,7 @@
 --   新增表：login_whitelist（扫码白名单）、auth_login_log（登录审计日志）。
 --   说明：短信验证码由阿里云号码认证服务（SendSmsVerifyCode/CheckSmsVerifyCode）托管，不建验证码表；
 --        扫码 qr_token 为一次性凭证（TTL 120s），存 Redis / 内存，不建表。
+-- v3.0（2026-12-05）：扫码登录已废弃，相关代码与配置已删除；login_whitelist 表停止使用（保留表结构，可手工 DROP）。
 -- 适用 MySQL 8.0；UTF-8；InnoDB；utf8mb4_general_ci。
 -- 面向新数据库；不删除已有表，不生成虚构账号或业务数据。
 -- 已有同名表时 CREATE TABLE 会报错，请勿作为数据库升级脚本使用（升级用文末附录的 ALTER 脚本）。
@@ -710,8 +711,8 @@ CREATE TABLE `notification` (
 -- v1.2 新增（2026-11-09）：登录方式扩展
 -- ============================================================
 
--- 表34：扫码登录白名单表
--- 用途：扫码登录时校验账号是否允许登录（接口 POST /qr/scan）。
+-- 表34：扫码登录白名单表（v3.0 起扫码登录已废弃，本表不再被代码引用，保留结构待清理）
+-- 用途：原扫码登录时校验账号是否允许登录（接口 POST /qr/scan，已删除）。
 -- 也可先用配置文件 qr.login.whitelist 维护，本表供后台可视化维护时启用。
 CREATE TABLE `login_whitelist` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '白名单ID，主键',
@@ -738,9 +739,9 @@ CREATE TABLE `auth_login_log` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '日志ID，主键',
   `user_id` BIGINT UNSIGNED NULL DEFAULT NULL COMMENT '登录用户ID（账号不存在或登录失败时可为空）',
   `account` VARCHAR(64) NULL DEFAULT NULL COMMENT '本次提交的登录账号 / 手机号',
-  `login_type` TINYINT UNSIGNED NOT NULL COMMENT '登录方式：1 学号密码，2 工号密码，3 手机号验证码，4 扫码登录',
+  `login_type` TINYINT UNSIGNED NOT NULL COMMENT '登录方式：1 学号密码，2 工号密码，3 手机号验证码',
   `login_result` TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '登录结果：0 失败，1 成功',
-  `fail_reason` VARCHAR(200) NULL DEFAULT NULL COMMENT '失败原因：密码错误 / 验证码错误 / 不在白名单 / 二维码过期 等',
+  `fail_reason` VARCHAR(200) NULL DEFAULT NULL COMMENT '失败原因：密码错误 / 验证码错误 等',
   `device_id` VARCHAR(64) NULL DEFAULT NULL COMMENT '设备唯一标识（对应请求头 X-Device-Id）',
   `ip` VARCHAR(45) NULL DEFAULT NULL COMMENT '登录 IP（兼容 IPv6）',
   `user_agent` VARCHAR(255) NULL DEFAULT NULL COMMENT '客户端 User-Agent',

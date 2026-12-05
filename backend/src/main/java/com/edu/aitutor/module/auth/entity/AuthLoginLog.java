@@ -18,7 +18,7 @@ public class AuthLoginLog {
     /** 本次提交的账号 / 手机号 */
     private String account;
 
-    /** 登录方式：1 学号密码，2 工号密码，3 手机号验证码，4 扫码登录 */
+    /** 登录方式：1 学号密码，2 工号密码，3 手机号验证码 */
     private Integer loginType;
 
     /** 登录结果：0 失败，1 成功 */

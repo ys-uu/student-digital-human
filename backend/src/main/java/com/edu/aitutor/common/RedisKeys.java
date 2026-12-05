@@ -2,15 +2,12 @@ package com.edu.aitutor.common;
 
 /**
  * Redis key 统一规范，所有 key 以 ai_tutor: 开头。
- * 使用方式：String.format(RedisKeys.QR_LOGIN, qrToken)。
+ * 使用方式：String.format(RedisKeys.SMS_LIMIT, phone)。
  */
 public final class RedisKeys {
 
     private RedisKeys() {
     }
-
-    /** 扫码登录会话，value 为 QrSession JSON，TTL 120s */
-    public static final String QR_LOGIN = "ai_tutor:qr:login:%s";
 
     /** 短信发送频控，60s 内只允许发送一次 */
     public static final String SMS_LIMIT = "ai_tutor:sms:limit:%s";

@@ -117,7 +117,7 @@
 import { reactive, ref } from 'vue'
 import { pageLoginLog, pageOperationLog, listErrorLines } from '@/api/v1/log'
 
-const loginTypeMap = { 1: '学号密码', 2: '工号密码', 3: '短信验证码', 4: '扫码登录' }
+const loginTypeMap = { 1: '学号密码', 2: '工号密码', 3: '短信验证码' }
 const businessTypeMap = { 1: '新增', 2: '修改', 3: '删除', 4: '导出', 5: '其他' }
 
 const activeTab = ref('login')
