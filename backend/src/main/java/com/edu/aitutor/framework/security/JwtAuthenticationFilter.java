@@ -54,7 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 request.setAttribute("role", claims.get("role"));
             } catch (Exception e) {
                 // 仅处理本过滤器自身的 token 异常：清空认证后继续，受保护资源由授权层返回 1002
-                log.warn("token 校验失败 uri={} reason={}", request.getRequestURI(), e.getMessage());
+                log.warn("token 校验失败 uri={} reason={}", request.getRequestURI(), e.getMessage(), e);
                 SecurityContextHolder.clearContext();
             }
         }

@@ -46,7 +46,7 @@ public class OnlineUserService {
         try {
             onlineStateRedisRepository.saveSession(userId, session.getId(), ONLINE_TTL);
         } catch (Exception e) {
-            log.warn("写入在线标记失败，userId={}：{}", userId, e.getMessage());
+            log.warn("写入在线标记失败，userId={}：{}", userId, e.getMessage(), e);
         }
     }
 
@@ -61,7 +61,7 @@ public class OnlineUserService {
         try {
             onlineStateRedisRepository.deleteSession(userId, session.getId());
         } catch (Exception e) {
-            log.warn("清理在线标记失败，userId={}：{}", userId, e.getMessage());
+            log.warn("清理在线标记失败，userId={}：{}", userId, e.getMessage(), e);
         }
     }
 
@@ -69,7 +69,7 @@ public class OnlineUserService {
         try {
             onlineStateRedisRepository.saveSession(userId, session.getId(), ONLINE_TTL);
         } catch (Exception e) {
-            log.debug("心跳续期失败，userId={}：{}", userId, e.getMessage());
+            log.debug("心跳续期失败，userId={}：{}", userId, e.getMessage(), e);
         }
     }
 
@@ -79,7 +79,7 @@ public class OnlineUserService {
                 return true;
             }
         } catch (Exception e) {
-            log.debug("Redis 在线状态查询失败，退化为本地判断：{}", e.getMessage());
+            log.debug("Redis 在线状态查询失败，退化为本地判断", e);
         }
 
         Map<String, WebSocketSession> sessions = localSessions.get(userId);
@@ -160,7 +160,7 @@ public class OnlineUserService {
             return !onlineStateRedisRepository.hasSession(userId, sessionId);
         } catch (Exception e) {
             // Redis 不可用时保守处理：不清理，交给下次执行或 TTL 兜底
-            log.debug("Redis 查询失败，保留连接 userId={}，sessionId={}：{}", userId, sessionId, e.getMessage());
+            log.debug("Redis 查询失败，保留连接 userId={}，sessionId={}：{}", userId, sessionId, e.getMessage(), e);
             return false;
         }
     }
@@ -174,7 +174,7 @@ public class OnlineUserService {
                 session.close(CloseStatus.SESSION_NOT_RELIABLE);
             }
         } catch (Exception e) {
-            log.debug("关闭半开连接失败，sessionId={}：{}", session.getId(), e.getMessage());
+            log.debug("关闭半开连接失败，sessionId={}：{}", session.getId(), e.getMessage(), e);
         }
     }
 

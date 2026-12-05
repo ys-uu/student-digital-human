@@ -79,7 +79,7 @@ public class MessageSeqService {
                 return value;
             }
         } catch (Exception e) {
-            log.warn("Redis 发号失败，回退数据库基线，conversationId={}：{}", conversationId, e.getMessage());
+            log.warn("Redis 发号失败，回退数据库基线，conversationId={}：{}", conversationId, e.getMessage(), e);
         }
         // 兜底：Redis 不可用时按库中最大值 +1，仍保证单调递增（并发下可能冲突，由唯一键兜底重试）
         return dbMaxSeq + 1;
