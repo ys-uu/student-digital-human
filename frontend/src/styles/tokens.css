@@ -1,0 +1,312 @@
+/* =============================================================================
+ * tokens.css —— 全站唯一的设计 token 来源（设计常量层）
+ * -----------------------------------------------------------------------------
+ * 规范依据：《Web 应用界面设计：原则、工程实践与初学者坑点》
+ *   - 原则二「视觉层级」：字号阶梯 12/14/16/20/28，页面不得出现第 6 种字号
+ *   - 原则四「对比度」：正文 ≥ 4.5:1，大字号/按钮 ≥ 3:1
+ *   - 坑 2「颜色杂乱」：主色只选 1 个，语义色固定，颜色写进 token，禁止硬编码色值
+ *   - 坑 1「随意间距」：间距只用 8 的倍数 8/16/24/32/48（4 作为半档，仅限图标内距）
+ *   - 坑 4「无障碍」：可点区域 ≥ 44×44px
+ *
+ * 使用约定：
+ *   1. 业务代码只允许 `var(--xxx)` 引用本文件变量，不得写死 #色值 / px 字号；
+ *   2. 新增颜色/字号/间距必须先在这里加 token，再在页面里引用；
+ *   3. 换主题只改 :root 与 body.theme-* 下的变量，页面代码零改动。
+ * ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+ * 1. 字号阶梯（严格 6 档，禁止新增第 7 档）
+ * ------------------------------------------------------------------------ */
+:root {
+  --text-xs: 12px;   /* 辅助说明、表格次要信息、时间戳 */
+  --text-sm: 14px;   /* 正文默认、表单标签、表格内容 */
+  --text-md: 16px;   /* 强调正文、卡片标题 */
+  --text-lg: 20px;   /* 区块标题 */
+  --text-xl: 28px;   /* 页面主标题（每页只出现一次） */
+  --text-2xs: 11px;  /* 徽标、角标、标签专用（禁止用于段落正文） */
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.6;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* 字体族 */
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", Inter, system-ui,
+    -apple-system, sans-serif;
+  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
+  --font-mono: ui-monospace, "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. 间距标尺（8 的倍数；4 仅作为图标与文字的贴边内距）
+ * ------------------------------------------------------------------------ */
+:root {
+  --space-1: 4px;    /* 半档：图标与文字贴边 */
+  --space-2: 8px;    /* 最小间距：图标与标签 */
+  --space-3: 16px;   /* 元素内边距 */
+  --space-4: 24px;   /* 区块间距 */
+  --space-5: 32px;   /* 页面内边距 */
+  --space-6: 48px;   /* 大区块分隔 */
+
+  /* 栅格：12 列 + 统一 gutter */
+  --grid-columns: 12;
+  --grid-gutter: 24px;
+  --page-max-width: 1440px;
+  --page-padding-x: 32px;  /* 左右统一，禁止左右不一致 */
+  --page-padding-y: 24px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. 圆角与阴影（同样属于 token，禁止页面硬写）
+ * ------------------------------------------------------------------------ */
+:root {
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 12px 28px rgba(16, 24, 40, 0.12);
+
+  /* 层级 */
+  --z-sticky: 10;
+  --z-dropdown: 100;
+  --z-modal: 1000;
+
+  /* 动效（统一时长，禁止各页各写一套） */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0.2, 1);
+
+  /* 可点区域最小尺寸（坑 4：≥ 44×44px） */
+  --hit-target: 44px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. 颜色预算（主色 1 个 + 语义色固定 + 中性色阶）
+ * ------------------------------------------------------------------------ */
+:root {
+  /* 4.1 主色：全站关键动作唯一使用，不得用于装饰性文字 */
+  --color-primary: #2f6fed;
+  --color-primary-hover: #245fd6;
+  --color-primary-active: #1d4fb5;
+  --color-primary-soft: #e8f0ff;       /* 主色浅底，用于选中态、标签底 */
+  --color-primary-border: #b9cffb;
+  --color-on-primary: #ffffff;         /* 主色底上的文字，对比度 ≥ 4.5:1 */
+
+  /* 4.2 语义色：语义固定，不得互换（成功绿 / 警告黄 / 危险红 / 信息蓝） */
+  --color-success: #15803d;
+  --color-success-soft: #e7f6ec;
+  --color-success-border: #a7dbb6;
+
+  --color-warning: #a15c07;
+  --color-warning-soft: #fdf3e2;
+  --color-warning-border: #f0cf9a;
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fdeceb;
+  --color-danger-border: #f3b8b3;
+
+  --color-info: #0e7490;
+  --color-info-soft: #e6f6fa;
+  --color-info-border: #a9dbe6;
+
+  /* 4.3 中性色：正文用深灰，不用浅灰（原则四：正文 ≥ 4.5:1） */
+  --color-text-strong: #101828;   /* 标题、强调 */
+  --color-text: #1f2a44;          /* 正文，白底对比度约 14:1 */
+  --color-text-secondary: #475467;/* 次要正文，对比度约 7.6:1 */
+  --color-muted: #5b6478;         /* 辅助说明，白底对比度约 5.9:1，达标 */
+  --color-placeholder: #8c94a6;   /* 仅用于 placeholder（不计入正文对比度） */
+  --color-disabled: #a9b0bf;
+
+  /* 4.4 背景与边框 */
+  --color-bg: #f4f7fc;
+  --color-bg-image: none;
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f9fd;
+  --color-surface-3: #eef2f9;
+  --color-border: #e3e9f4;
+  --color-border-strong: #cdd6e6;
+  --color-sidebar: #ffffff;
+
+  /* 4.5 状态色别名（表格 / 标签统一引用这些别名，避免页面自己挑色） */
+  --state-success-fg: var(--color-success);
+  --state-success-bg: var(--color-success-soft);
+  --state-success-border: var(--color-success-border);
+
+  --state-warning-fg: var(--color-warning);
+  --state-warning-bg: var(--color-warning-soft);
+  --state-warning-border: var(--color-warning-border);
+
+  --state-danger-fg: var(--color-danger);
+  --state-danger-bg: var(--color-danger-soft);
+  --state-danger-border: var(--color-danger-border);
+
+  --state-info-fg: var(--color-info);
+  --state-info-bg: var(--color-info-soft);
+  --state-info-border: var(--color-info-border);
+
+  /* 焦点环（无障碍：键盘可见焦点，禁止 outline: none 不留替代） */
+  --color-focus-ring: #2f6fed;
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px var(--color-focus-ring);
+
+  /* 4.6 只读代码面板（运行日志 / 参数弹窗）：深底浅字，对比度 ≥ 4.5:1 */
+  --color-code-bg: #12161f;
+  --color-code-text: #d5dae6;
+  --color-code-border: #2b3242;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. 兼容层：旧变量名 → 新 token（迁移期使用，页面改造完成后可删除）
+ *    RoleConsole / login / chat 等已有页面仍引用 --accent / --surface 等，
+ *    这里统一映射到新 token，保证换主题时全站一起变。
+ * ------------------------------------------------------------------------ */
+:root {
+  --bg: var(--color-bg);
+  --bg-image: var(--color-bg-image);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-2);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --text-h: var(--color-text-strong);
+  --muted: var(--color-muted);
+  --accent: var(--color-primary);
+  --accent-2: var(--color-primary);
+  --accent-soft: var(--color-primary-soft);
+  --on-accent: var(--color-on-primary);
+  --accent-border: var(--color-primary-border);
+  --danger: var(--color-danger);
+  --danger-soft: var(--color-danger-soft);
+  --radius: var(--radius-lg);
+  --sidebar: var(--color-sidebar);
+  --shadow-hover: var(--shadow-lg);
+}
+
+/* =============================================================================
+ * 6. 主题：只允许改变变量，不允许改变页面结构
+ *    每个主题都必须满足：正文对比度 ≥ 4.5:1、主色仅 1 个
+ * ========================================================================== */
+
+/* 6.1 清新学术（默认）：白底 + 学院蓝 */
+body,
+body.theme-academic {
+  --color-primary: #2f6fed;
+  --color-primary-hover: #245fd6;
+  --color-primary-active: #1d4fb5;
+  --color-primary-soft: #e8f0ff;
+  --color-primary-border: #b9cffb;
+  --color-bg: #f4f7fc;
+  --color-bg-image: none;
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f9fd;
+  --color-border: #e3e9f4;
+  --color-text: #1f2a44;
+  --color-text-strong: #101828;
+  --color-text-secondary: #475467;
+  --color-muted: #5b6478;
+  --color-sidebar: #ffffff;
+  --radius-lg: 14px;
+  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
+}
+
+/* 6.2 暖阳纸张：米白 + 暖橙（主色仍只有一个） */
+body.theme-paper {
+  --color-primary: #b45309;
+  --color-primary-hover: #9a4708;
+  --color-primary-active: #7c3a06;
+  --color-primary-soft: #fdf1e3;
+  --color-primary-border: #ecc79a;
+  --color-bg: #faf6ee;
+  --color-bg-image: radial-gradient(900px 500px at 80% 0%, #fff4e2 0%, transparent 60%);
+  --color-surface: #fffdf9;
+  --color-surface-2: #f8f1e6;
+  --color-border: #ecdfcb;
+  --color-text: #3b2f24;
+  --color-text-strong: #2a2118;
+  --color-text-secondary: #5c4b3a;
+  --color-muted: #6f5d49;
+  --color-sidebar: #fffdf8;
+  --radius-lg: 14px;
+  --font-head: Georgia, "Songti SC", "SimSun", serif;
+}
+
+/* 6.3 极简商务：纯白 + 靛蓝，无阴影 */
+body.theme-minimal {
+  --color-primary: #4338ca;
+  --color-primary-hover: #372eab;
+  --color-primary-active: #2d268c;
+  --color-primary-soft: #eeedff;
+  --color-primary-border: #c3c0f2;
+  --color-bg: #ffffff;
+  --color-bg-image: none;
+  --color-surface: #ffffff;
+  --color-surface-2: #f6f6f7;
+  --color-border: #e8e8ea;
+  --color-text: #18181b;
+  --color-text-strong: #09090b;
+  --color-text-secondary: #3f3f46;
+  --color-muted: #5c5c66;
+  --color-sidebar: #fcfcfd;
+  --radius-lg: 10px;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: 0 10px 26px rgba(17, 17, 20, 0.1);
+  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
+}
+
+/* 6.4 薄雾渐变：雾蓝 + 紫（玻璃拟态，但正文仍用深色保证对比度） */
+body.theme-soft {
+  --color-primary: #5b46e5;
+  --color-primary-hover: #4b37d0;
+  --color-primary-active: #3f2eb2;
+  --color-primary-soft: #efeaff;
+  --color-primary-border: #cfc4fb;
+  --color-bg: #eef1fb;
+  --color-bg-image:
+    radial-gradient(900px 520px at 12% 0%, #e6e9ff 0%, transparent 60%),
+    radial-gradient(800px 500px at 90% 10%, #e6fbff 0%, transparent 55%),
+    radial-gradient(700px 500px at 60% 100%, #fdeaf8 0%, transparent 60%);
+  --color-surface: #ffffff;
+  --color-surface-2: #f5f4ff;
+  --color-border: #ddd8f5;
+  --color-text: #221c4a;
+  --color-text-strong: #171233;
+  --color-text-secondary: #3d3668;
+  --color-muted: #4f4a75;
+  --color-sidebar: #ffffff;
+  --radius-lg: 18px;
+  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
+}
+
+/* 兼容层在主题切换后需要重新求值 */
+body.theme-academic,
+body.theme-paper,
+body.theme-minimal,
+body.theme-soft,
+body {
+  --bg: var(--color-bg);
+  --bg-image: var(--color-bg-image);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-2);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --text-h: var(--color-text-strong);
+  --muted: var(--color-muted);
+  --accent: var(--color-primary);
+  --accent-2: var(--color-primary);
+  --accent-soft: var(--color-primary-soft);
+  --on-accent: var(--color-on-primary);
+  --accent-border: var(--color-primary-border);
+  --radius: var(--radius-lg);
+  --sidebar: var(--color-sidebar);
+}
+body.theme-soft .side,
+body.theme-soft .es-card,
+body.theme-soft .console .card,
+body.theme-soft .console .stat {
+  backdrop-filter: blur(14px);
+}
