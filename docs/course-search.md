@@ -134,3 +134,39 @@
 - 十百万条独立数据验收脚本不会随应用启动运行，也不使用课程索引：`python scripts\course-search-cursor-acceptance.py --endpoint http://127.0.0.1:9200 --confirm-write-test-index --delete-index-after`。脚本要求显式确认写入，生成随机的 `course-cursor-acceptance-*` 索引（单分片、零副本），导入 10,000,000 个含全文字段的合成文档（默认 bulk 10,000 条）；然后以 `match` 查询 `fulltext search`，使用 PIT + `search_after`、每页最多 1,000 条，顺序遍历到第 4,100,010 条，并核对无重复/遗漏。最后一页自适应为 10 条，精确取回第 4,100,001–4,100,010 条。索引默认保留；验收完成后可加 `--delete-index-after` 清除本次随机测试索引。批量导入对可重试的网络错误和 ES 暂时过载做有限次重试；文档 ID 固定，重复 bulk 写入幂等。若 ES 启用 Basic Auth，可通过当前 shell 环境变量 `ES_USERNAME`、`ES_PASSWORD` 注入；不在命令参数或仓库记录凭证。脚本拒绝非 ES 8.17.3，并在结果中记录 ES 版本、批量大小、导入/遍历耗时、主机 RAM/CPU 和 ES 堆/磁盘条件。
 - 后端自动化逻辑测试：`mvn -f backend\pom.xml "-Dtest=CourseSearchServiceTest" test`，覆盖并列 `_score` 的 ID 稳定排序、连续游标、失效 PIT、显式关闭及不足一页终止。
 - 十百万条数据验收已在本机 Elasticsearch 8.17.3 单节点实际完成：Windows 11、24 CPU、ES heap 512 MiB；bulk 10,000 条导入耗时 249.138 秒，10,000,000 条全文检索命中，按 1,000 条页连续遍历 4,100,010 条耗时 109.827 秒，最终页返回 10 条。目标记录 ID/ordinal 为 `04100001`/4,100,001 至 `04100010`/4,100,010，排序稳定且无重复或遗漏；导入阶段一次暂时网络错误重试后成功。测试索引已由脚本删除，未改动课程索引或其他索引。
+
+## 固定关键词排名任意跳页网页演示
+
+- 页面 `/demo/keyword-rank-search` 和接口 `GET /api/v1/demo/keyword-rank-search` 是独立演示，不改动课程搜索 API、MySQL 或 `teacher-custom-course-v2`。页面沿用登录鉴权；所有已登录学生、教师和管理员可访问。
+- 该演示只允许固定关键词 `fulltext search`，按 `ordinal asc, id asc` 建立稳定排名。种子脚本先导入合成源数据，再离线通过 PIT/search_after 扫描固定查询结果并生成独立排名快照；每次网页翻页按 rank 范围直接读取快照，不执行 `from/size` 深偏移、不从第一页遍历，也不在请求期间重建快照。
+- 默认索引为 `keyword-rank-demo-v1-source` 和 `keyword-rank-demo-v1-snapshot`。索引前缀只能为 `keyword-rank-demo-*`；脚本拒绝覆盖已有索引，默认保留索引。只有显式添加 `--delete-index-after` 才会删除本次成功创建的演示索引。Basic Auth 可在当前进程环境设置 `ES_USERNAME` 和 `ES_PASSWORD`；不可将凭证放到命令行参数、代码或日志中。
+
+### 本地启动和跳到目标页
+
+1. 启动本地 Elasticsearch：`docker compose up -d elasticsearch`。后端仍需按项目现有 `dev` 配置启动其既有依赖（MySQL、Redis、MongoDB）；本演示本身不访问或写入 MySQL。
+2. 在仓库根目录准备独立演示数据。默认导入 10,000,000 条并构建快照；这一步是离线操作，构建时长取决于 ES 资源：
+
+   ```powershell
+   python scripts\keyword_rank_demo_seed.py --endpoint http://127.0.0.1:9200 --confirm-write-test-index
+   ```
+
+   开发验证可改用小规模数据：`python scripts\keyword_rank_demo_seed.py --endpoint http://127.0.0.1:9200 --count 50 --batch-size 10 --search-page-size 10 --index-prefix keyword-rank-demo-smoke --confirm-write-test-index`。使用非默认前缀时，在后端进程启动环境设置 `AITUTOR_KEYWORD_RANK_DEMO_SNAPSHOT_INDEX=keyword-rank-demo-smoke-snapshot`。脚本会验证总数、连续排名与 ID、无重复/遗漏以及可用数据集的末页；默认千万级数据还会核对第 4,100,001–4,100,010 名记录。若导入成功但排名快照构建期间中断，可用同一前缀和数据规模运行 `python scripts\keyword_rank_demo_seed.py --endpoint http://127.0.0.1:9200 --confirm-write-test-index --resume-existing`，它只会在确认源数据数目和已有排名连续前缀后续建快照。
+3. 使用已配置本地 `dev` profile 和依赖的后端，在仓库根目录启动：
+
+   ```powershell
+   mvn -f backend\pom.xml spring-boot:run
+   ```
+
+   前端在另一个 PowerShell 窗口启动：
+
+   ```powershell
+   Set-Location frontend
+   npm run dev -- --host 127.0.0.1
+   ```
+
+4. 浏览器打开 `http://127.0.0.1:5173/demo/keyword-rank-search`，按现有登录流程登录；保持关键词 `fulltext search`，搜索后将页码输入 `410001` 并点“跳转”。默认 10,000,000 条数据应显示总页数 1,000,000，且返回排名 4,100,001–4,100,010。
+
+### 针对性测试
+
+- `mvn -f backend\pom.xml "-Dtest=KeywordRankDemoServiceTest" test`：覆盖固定关键词、总页数、目标页直接读取、最后一页、非法页码和空结果。
+- `python -m unittest scripts.test_keyword_rank_demo`：覆盖小规模排名快照记录、固定查询/排序和连续性校验。普通测试不会导入千万级文档。
