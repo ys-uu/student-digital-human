@@ -745,12 +745,14 @@ CREATE TABLE `auth_login_log` (
   `device_id` VARCHAR(64) NULL DEFAULT NULL COMMENT '设备唯一标识（对应请求头 X-Device-Id）',
   `ip` VARCHAR(45) NULL DEFAULT NULL COMMENT '登录 IP（兼容 IPv6）',
   `user_agent` VARCHAR(255) NULL DEFAULT NULL COMMENT '客户端 User-Agent',
+  `trace_id` VARCHAR(64) NULL DEFAULT NULL COMMENT '链路ID（X-Trace-Id，见 v2.2 迁移脚本）',
   `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '登录发生时间（仅追加，不修改）',
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_auth_login_log_user_id` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
   KEY `idx_user_id` (`user_id`),
   KEY `idx_login_type` (`login_type`),
-  KEY `idx_create_time` (`create_time`)
+  KEY `idx_create_time` (`create_time`),
+  KEY `idx_login_trace` (`trace_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='登录审计日志表';
 
 -- ============================================================
@@ -812,4 +814,9 @@ SELECT COUNT(*) AS table_count FROM information_schema.tables WHERE table_schema
 -- ALTER TABLE `sys_user` ADD UNIQUE KEY `uk_phone` (`phone`, `is_deleted`);
 --
 -- -- 新增两张表（直接执行上面的 CREATE TABLE 即可，无外键冲突）
+--
+-- -- v2.2 登录日志增加链路ID（对应 docs/sql/v2.2_auth_login_log_trace.sql）：
+-- ALTER TABLE `auth_login_log`
+--   ADD COLUMN `trace_id` VARCHAR(64) NULL DEFAULT NULL COMMENT '链路ID' AFTER `user_agent`;
+-- ALTER TABLE `auth_login_log` ADD INDEX `idx_login_trace` (`trace_id`);
 -- ============================================================

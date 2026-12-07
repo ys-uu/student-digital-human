@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { currentTraceId, randomTraceId } from './trace'
 
 const service = axios.create({
   baseURL: '',
@@ -35,6 +36,10 @@ function forceLogout() {
 // 请求拦截器：从内存 store 读取 access token 写入 Authorization
 service.interceptors.request.use(
   async config => {
+    // 链路编号：在动作内（withAction）的请求共用同一个，其余请求各自独立生成
+    if (!config.headers['X-Trace-Id']) {
+      config.headers['X-Trace-Id'] = currentTraceId() || randomTraceId()
+    }
     const userStore = await getUserStore()
     if (userStore.token) {
       config.headers['Authorization'] = 'Bearer ' + userStore.token

@@ -172,6 +172,7 @@ import {
   assignCourse, assignStudents, createClass, createCourseCatalog, createCourseOffering, enrollmentError,
   deleteClass, deleteCourse, listAdminClasses, listAdminCourses, listClassStudents, listCourseCatalog
 } from '@/api/v1/enrollment'
+import { withAction } from '@/utils/trace'
 
 const route = useRoute()
 const tab = ref('classes')
@@ -308,24 +309,27 @@ async function saveForm() {
   }
   saving.value = true
   try {
-    const binding = { classId: form.classId, teacherId: form.teacherId }
-    if (mode.value === 'class') {
-      await createClass({ classCode: code, className: name, ownerTeacherId: form.teacherId || null })
-    } else if (mode.value === 'catalog') {
-      await createCourseCatalog({
-        courseCode: code, courseName: name, college: form.college.trim() || null, credit: form.credit,
-        courseCategory: form.courseCategory, subjectType: form.subjectType,
-        coverUrl: form.coverUrl.trim() || null, intro: form.intro.trim() || null
-      })
-    } else if (mode.value === 'offering') {
-      await createCourseOffering({ catalogId: form.catalogId, academicTerm: form.academicTerm.trim() || null, ...binding })
-      tab.value = 'offerings'
-    } else {
-      await assignCourse(form.id, binding)
-    }
-    formOpen.value = false
-    ElMessage.success('已保存')
-    await load()
+    // 一次「保存」= 一次动作：写入 + 随后的三路刷新共用一个 traceId（T08）
+    await withAction(async () => {
+      const binding = { classId: form.classId, teacherId: form.teacherId }
+      if (mode.value === 'class') {
+        await createClass({ classCode: code, className: name, ownerTeacherId: form.teacherId || null })
+      } else if (mode.value === 'catalog') {
+        await createCourseCatalog({
+          courseCode: code, courseName: name, college: form.college.trim() || null, credit: form.credit,
+          courseCategory: form.courseCategory, subjectType: form.subjectType,
+          coverUrl: form.coverUrl.trim() || null, intro: form.intro.trim() || null
+        })
+      } else if (mode.value === 'offering') {
+        await createCourseOffering({ catalogId: form.catalogId, academicTerm: form.academicTerm.trim() || null, ...binding })
+        tab.value = 'offerings'
+      } else {
+        await assignCourse(form.id, binding)
+      }
+      formOpen.value = false
+      ElMessage.success('已保存')
+      await load()
+    })
   } catch (failure) {
     formError.value = enrollmentError(failure)
   } finally {
@@ -361,10 +365,13 @@ async function saveStudents() {
   saving.value = true
   const id = rosterClass.value.id
   try {
-    await assignStudents(id, selectedStudents.value)
-    selectedStudents.value = []
-    ElMessage.success('已将选中的学生加入班级')
-    await loadRoster(id)
+    // 一次「加入班级」= 一次动作：写入 + 刷新名单共用一个 traceId
+    await withAction(async () => {
+      await assignStudents(id, selectedStudents.value)
+      selectedStudents.value = []
+      ElMessage.success('已将选中的学生加入班级')
+      await loadRoster(id)
+    })
   } catch (failure) {
     rosterError.value = enrollmentError(failure)
   } finally {
