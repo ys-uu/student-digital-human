@@ -63,14 +63,16 @@ public class LogController {
     public Result<PageResult<AuthLoginLog>> pageLogin(
             @RequestParam(required = false) String account,
             @RequestParam(required = false) Integer loginResult,
+            @RequestParam(required = false) String traceId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
         int safePage = Math.max(1, page);
         int safeSize = Math.min(Math.max(1, size), 100);
         int offset = (safePage - 1) * safeSize;
         String kw = blankToNull(account);
-        List<AuthLoginLog> list = authLoginLogMapper.page(kw, loginResult, offset, safeSize);
-        long total = authLoginLogMapper.count(kw, loginResult);
+        String trace = blankToNull(traceId);
+        List<AuthLoginLog> list = authLoginLogMapper.page(kw, loginResult, trace, offset, safeSize);
+        long total = authLoginLogMapper.count(kw, loginResult, trace);
         return Result.success(new PageResult<>(total, list));
     }
 

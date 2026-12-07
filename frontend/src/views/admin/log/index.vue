@@ -41,6 +41,15 @@
                 <el-option label="失败" :value="0" />
               </el-select>
             </FilterField>
+            <FilterField label="TraceId" for-id="filter-login-trace" hint="按链路ID精确匹配，也可直接点击表格中的值">
+              <el-input
+                id="filter-login-trace"
+                v-model="loginQuery.traceId"
+                placeholder="如 a1b2c3d4e5f60718"
+                clearable
+                class="w-220"
+                @keyup.enter="searchLogin" />
+            </FilterField>
           </FilterBar>
 
           <div class="table-wrap">
@@ -74,6 +83,20 @@
               <el-table-column label="失败原因" min-width="180">
                 <template #default="{ row }">
                   <span v-if="row.failReason" class="cell-ellipsis" :title="row.failReason">{{ row.failReason }}</span>
+                  <span v-else class="cell-empty">—</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="TraceId" min-width="160">
+                <!-- 与「操作日志」同一套交互：有值可点，历史数据为空显示 — -->
+                <template #default="{ row }">
+                  <el-button
+                    v-if="row.traceId"
+                    link
+                    type="primary"
+                    class="trace-link mono"
+                    @click="jumpToRuntime(row.traceId)">
+                    <span class="cell-ellipsis" :title="row.traceId">{{ row.traceId }}</span>
+                  </el-button>
                   <span v-else class="cell-empty">—</span>
                 </template>
               </el-table-column>
@@ -325,7 +348,7 @@ const login = createSection()
 const op = createSection()
 const errorState = reactive({ loading: false, error: '' })
 
-const loginQuery = reactive({ account: '', loginResult: null, page: 1, size: 10 })
+const loginQuery = reactive({ account: '', loginResult: null, traceId: '', page: 1, size: 10 })
 const opQuery = reactive({ title: '', businessType: null, traceId: '', page: 1, size: 10 })
 
 /**
@@ -395,6 +418,7 @@ function searchLogin() { loginQuery.page = 1; fetchLogin() }
 function resetLogin() {
   loginQuery.account = ''
   loginQuery.loginResult = null
+  loginQuery.traceId = ''
   loginQuery.page = 1
   fetchLogin()
 }

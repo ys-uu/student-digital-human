@@ -36,5 +36,8 @@ public class AuthLoginLog {
     /** User-Agent */
     private String userAgent;
 
+    /** 链路ID（响应头 X-Trace-Id），历史数据为空 */
+    private String traceId;
+
     private LocalDateTime createTime;
 }
