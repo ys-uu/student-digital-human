@@ -40,7 +40,7 @@ public final class TraceContext {
      * 读取当前 traceId；为空则生成一个新值并写入 MDC。
      * 适用于没有 HTTP 入口的场景（定时任务、独立调度线程）。
      */
-    public static String getOrGenerate() {
+    public static String getOrGenerate() { // 没有就造一个
         String traceId = MDC.get(KEY);
         if (traceId == null || traceId.isBlank()) {
             traceId = generate();
@@ -71,8 +71,8 @@ public final class TraceContext {
     /**
      * 包装异步任务：捕获提交时刻的 traceId，在任务执行线程上恢复。
      *
-     * <p>提交时存在 traceId（如 HTTP 请求触发的异步落库）则原样传递；提交时为空
-     * （如独立的定时任务）则在执行时生成新值。无论任务成功与否，结束后都清理 MDC。
+     * <p>提交时存在 traceId（如 HTTP 请求触发的异步落库）则原样传递；
+     * 若提交时为空（如独立的定时任务）则在执行时生成新值。无论任务成功与否，结束后都清理 MDC。
      */
     public static Runnable wrap(Runnable task) {
         String captured = MDC.get(KEY);

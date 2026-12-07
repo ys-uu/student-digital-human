@@ -34,15 +34,15 @@ public class TraceIdFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         String traceId = request.getHeader(TraceContext.HEADER);
         if (traceId == null || !VALID_TRACE_ID.matcher(traceId).matches()) {
-            traceId = TraceContext.generate();
+            traceId = TraceContext.generate(); // 前端没带就自己造一个
         }
 
-        TraceContext.set(traceId);
-        response.setHeader(TraceContext.HEADER, traceId);
+        TraceContext.set(traceId); // 贴到本线程的便签上
+        response.setHeader(TraceContext.HEADER, traceId); // 同时告诉前端
         try {
             filterChain.doFilter(request, response);
         } finally {
-            // Tomcat 线程会复用，必须清理，否则 traceId 会串到下一个请求
+            // Tomcat 线程是循环使用的，必须清理标签，否则 traceId 会串到下一个请求
             TraceContext.clear();
         }
     }
