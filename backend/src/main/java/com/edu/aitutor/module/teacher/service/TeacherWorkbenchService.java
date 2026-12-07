@@ -2,10 +2,13 @@ package com.edu.aitutor.module.teacher.service;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
+import com.edu.aitutor.framework.log.KafkaTraceSupport;
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.dashboard.mq.DashboardKafkaConfig;
 import com.edu.aitutor.module.teacher.mapper.TeacherMapper;
 import jakarta.annotation.Resource;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -61,8 +64,10 @@ public class TeacherWorkbenchService {
 
         teacherMapper.insertQuickHomework(courseId, teacherId, title, "教师端一键布置的随堂练习");
 
+        // 在请求线程提前取 traceId，事务提交回调可能发生在不同线程
+        String traceId = TraceContext.get();
         // 事务提交后再通知大屏，避免消费者读到未提交的数据
-        afterCommit(() -> sendRefreshEvent(title, courseName));
+        afterCommit(() -> sendRefreshEvent(title, courseName, traceId));
 
         Map<String, Object> result = new HashMap<>();
         result.put("title", title);
@@ -83,14 +88,17 @@ public class TeacherWorkbenchService {
         });
     }
 
-    private void sendRefreshEvent(String title, String courseName) {
+    private void sendRefreshEvent(String title, String courseName, String traceId) {
         try {
             Map<String, Object> payload = new HashMap<>();
             payload.put("event", "homework.published");
             payload.put("title", title);
             payload.put("courseName", courseName);
-            kafkaTemplate.send(DashboardKafkaConfig.TOPIC,
-                    objectMapper.writeValueAsString(payload));
+            String value = objectMapper.writeValueAsString(payload);
+            ProducerRecord<String, String> record =
+                    new ProducerRecord<>(DashboardKafkaConfig.TOPIC, value);
+            KafkaTraceSupport.attachTrace(record, traceId);
+            kafkaTemplate.send(record);
             log.info("已发送大屏刷新事件：{}", title);
         } catch (Exception e) {
             // 消息发送失败不影响作业发布结果，大屏由定时推送兜底

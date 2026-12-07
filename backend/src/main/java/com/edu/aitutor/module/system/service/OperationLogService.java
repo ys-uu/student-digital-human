@@ -11,6 +11,6 @@ public interface OperationLogService {
     /** 异步写入，日志失败不得影响主业务 */
     void saveAsync(SysOperationLog log);
 
-    /** 分页查询 */
-    PageResult<SysOperationLog> page(String title, Integer businessType, int page, int size);
+    /** 分页查询：支持按 traceId 精确过滤 */
+    PageResult<SysOperationLog> page(String title, Integer businessType, String traceId, int page, int size);
 }

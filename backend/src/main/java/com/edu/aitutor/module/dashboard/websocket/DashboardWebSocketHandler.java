@@ -1,6 +1,7 @@
 package com.edu.aitutor.module.dashboard.websocket;
 
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.module.dashboard.service.DashboardService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -45,8 +46,9 @@ public class DashboardWebSocketHandler extends TextWebSocketHandler {
             thread.setDaemon(true);
             return thread;
         });
-        scheduler.scheduleAtFixedRate(this::pushSafely, PUSH_INTERVAL_SECONDS,
-                PUSH_INTERVAL_SECONDS, TimeUnit.SECONDS);
+        // 独立推送任务，无 HTTP 入口：包装后每次执行生成/携带 traceId，结束 finally 清理
+        scheduler.scheduleAtFixedRate(TraceContext.wrap((Runnable) this::pushSafely),
+                PUSH_INTERVAL_SECONDS, PUSH_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
     @PreDestroy

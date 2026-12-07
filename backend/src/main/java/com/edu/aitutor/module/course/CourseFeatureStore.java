@@ -1,5 +1,6 @@
 package com.edu.aitutor.module.course;
 
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.module.course.CourseFeatureMapper.WindowSignal;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -98,7 +99,8 @@ public class CourseFeatureStore {
 
     public Features read(long studentId) {
         try {
-            return onlineReads.submit(() -> readSnapshot(studentId)).get(120, TimeUnit.MILLISECONDS);
+            return onlineReads.submit(TraceContext.wrap(() -> readSnapshot(studentId)))
+                    .get(120, TimeUnit.MILLISECONDS);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
         } catch (TimeoutException | RejectedExecutionException | ExecutionException error) {

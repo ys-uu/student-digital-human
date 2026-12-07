@@ -2,18 +2,23 @@ package com.edu.aitutor.module.system.aspect;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.framework.log.BizLogGuard;
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.framework.log.annotation.BusinessType;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
+import com.edu.aitutor.module.system.entity.SysOperationLog;
 import com.edu.aitutor.module.system.service.OperationLogService;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.Signature;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -71,6 +76,33 @@ class OperationLogAspectTest {
         ProceedingJoinPoint joinPoint = newJoinPoint("ok");
 
         assertEquals("ok", aspect.around(joinPoint, annotation));
+    }
+
+    @AfterEach
+    void clearContext() {
+        TraceContext.clear();
+    }
+
+    @Test
+    void savesEntityWithCurrentTraceId() throws Throwable {
+        TraceContext.set("trace-from-request");
+        OperationLogService service = mock(OperationLogService.class);
+        ReflectionTestUtils.setField(aspect, "operationLogService", service);
+
+        Signature signature = signature();
+        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.getSignature()).thenReturn(signature);
+        when(joinPoint.proceed()).thenAnswer(invocation -> {
+            BizLogGuard.mark();
+            return "ok";
+        });
+
+        aspect.around(joinPoint, annotation);
+
+        ArgumentCaptor<SysOperationLog> captor = ArgumentCaptor.forClass(SysOperationLog.class);
+        verify(service).saveAsync(captor.capture());
+        // 落库实体的 traceId 必须来自请求线程的 MDC，而非异步线程重新获取
+        assertEquals("trace-from-request", captor.getValue().getTraceId());
     }
 
     private ProceedingJoinPoint newJoinPoint(Object result) throws Throwable {
