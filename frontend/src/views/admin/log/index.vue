@@ -94,7 +94,7 @@
                     link
                     type="primary"
                     class="trace-link mono"
-                    @click="jumpToRuntime(row.traceId)">
+                    @click="jumpToRuntime(row.traceId, row.createTime)">
                     <span class="cell-ellipsis" :title="row.traceId">{{ row.traceId }}</span>
                   </el-button>
                   <span v-else class="cell-empty">—</span>
@@ -178,7 +178,7 @@
                     link
                     type="primary"
                     class="trace-link mono"
-                    @click="jumpToRuntime(row.traceId)">
+                    @click="jumpToRuntime(row.traceId, row.createTime)">
                     <span class="cell-ellipsis" :title="row.traceId">{{ row.traceId }}</span>
                   </el-button>
                   <span v-else class="cell-empty">—</span>
@@ -236,6 +236,17 @@
         <!-- ==================== 运行日志 ==================== -->
         <el-tab-pane label="运行日志" name="error">
           <FilterBar :loading="errorState.loading" @submit="fetchErrors" @reset="resetErrors">
+            <FilterField label="日志文件" for-id="filter-error-file" hint="默认当前文件；历史文件按天滚动，保留期见提示">
+              <el-select
+                id="filter-error-file"
+                v-model="errorFile"
+                filterable
+                placeholder="当前日志"
+                class="w-280"
+                @change="fetchErrors">
+                <el-option v-for="f in logFiles" :key="f.name" :label="fileLabel(f)" :value="f.name" />
+              </el-select>
+            </FilterField>
             <FilterField
               label="关键字 / traceId"
               for-id="filter-error-keyword"
@@ -273,14 +284,14 @@
 
           <EmptyState
             v-else-if="!errorLines"
-            title="暂无运行日志"
-            description="当前级别与关键字下没有匹配记录。可切换「全部级别」或清空关键字后重试。"
-            action-text="查看全部级别"
-            @action="showAllLevels" />
+            :title="emptyTitle"
+            :description="emptyDesc"
+            :action-text="emptyActionText"
+            @action="onEmptyAction" />
 
           <div v-else class="log-panel">
             <div class="log-panel__bar">
-              <span class="es-hint">已读取 {{ lineCount }} 行 · 级别下限 {{ errorLevel }}</span>
+              <span class="es-hint">已读取 {{ lineCount }} 行 · 级别下限 {{ errorLevel }} · 文件 {{ errorFile || '当前' }}</span>
               <button class="copy-btn es-hit" type="button" @click="copyLogs">
                 {{ copied ? '已复制' : '复制' }}
               </button>
@@ -313,7 +324,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { listErrorLines, pageLoginLog, pageOperationLog } from '@/api/v1/log'
+import { listErrorLines, listLogFiles, locateTrace, pageLoginLog, pageOperationLog } from '@/api/v1/log'
 import PageHeader from '@/components/PageHeader.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import FilterField from '@/components/FilterField.vue'
@@ -397,11 +408,14 @@ async function fetchOperation() {
 async function fetchErrors() {
   errorState.loading = true
   errorState.error = ''
+  locateState.value = ''
+  locateMessage.value = ''
   try {
     const res = await listErrorLines({
       keyword: errorKeyword.value,
       minLevel: errorLevel.value,
-      limit: errorLimit.value
+      limit: errorLimit.value,
+      file: errorFile.value || undefined
     })
     if (res?.code !== 200) throw new Error(res?.msg || '运行日志读取失败')
     errorLines.value = (res.data || []).join('\n')
@@ -438,12 +452,76 @@ const errorLines = ref('')
 const errorKeyword = ref('')
 const errorLevel = ref('WARN')
 const errorLimit = ref(500)
+const errorFile = ref('')
+const logFiles = ref([])
 const copied = ref(false)
+
+/* 跳转定位状态：EXPIRED 表示文件已过保留期，和「没打日志」要区分开 */
+const locateState = ref('')
+const locateMessage = ref('')
+
+const emptyTitle = computed(() => {
+  if (locateState.value === 'EXPIRED') return '该日期的日志已不存在'
+  if (locateState.value === 'NOT_FOUND') return '未找到该链路'
+  return '暂无运行日志'
+})
+
+const emptyDesc = computed(() => locateMessage.value
+  || '当前级别与关键字下没有匹配记录。可切换「全部级别」或清空关键字后重试。')
+
+const emptyActionText = computed(() => (locateState.value ? '查看当前日志' : '查看全部级别'))
+
+function onEmptyAction() {
+  if (locateState.value) {
+    showCurrentLog()
+  } else {
+    showAllLevels()
+  }
+}
+
+/* 当前日志文件名：优先 aitutor.log，其次第一个主文件 */
+function currentFileName() {
+  return logFiles.value.find((f) => f.name === 'aitutor.log')?.name
+    || logFiles.value.find((f) => f.current)?.name
+    || ''
+}
+
+async function loadFiles() {
+  try {
+    const res = await listLogFiles()
+    if (res?.code !== 200) return
+    logFiles.value = res.data || []
+    if (!errorFile.value) errorFile.value = currentFileName()
+  } catch {
+    // 文件列表失败时退回后端默认文件，不阻断日志读取
+  }
+}
+
+function fileLabel(f) {
+  const suffix = f.current ? ' · 当前' : ''
+  return `${f.name}${suffix}（${formatSize(f.size)}）`
+}
+
+function formatSize(bytes) {
+  if (bytes == null) return '—'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+/* 后台 LocalDateTime 是 ISO 字符串，取前 10 位即 yyyy-MM-dd */
+function dayOf(time) {
+  if (!time) return ''
+  return String(time).slice(0, 10)
+}
 
 function resetErrors() {
   errorKeyword.value = ''
   errorLevel.value = 'WARN'
   errorLimit.value = 500
+  errorFile.value = currentFileName()
+  locateState.value = ''
+  locateMessage.value = ''
   fetchErrors()
 }
 
@@ -452,16 +530,60 @@ function showAllLevels() {
   fetchErrors()
 }
 
-/** 从操作日志 TraceId 一键跳到运行日志：填好关键字、切到全部级别并立即查询 */
-function jumpToRuntime(traceId) {
+/* 从「已过期 / 未命中」的空态回到当前日志，避免用户卡在历史文件上 */
+function showCurrentLog() {
+  errorKeyword.value = ''
+  errorLevel.value = 'INFO'
+  errorFile.value = currentFileName()
+  locateState.value = ''
+  locateMessage.value = ''
+  fetchErrors()
+}
+
+/**
+ * 从登录/操作日志的 TraceId 跳到运行日志。
+ * 日志按天分片，只带关键字跨天会查空，所以把记录时间一起传给后端做定位：
+ * FOUND 直接切到命中文件并展示，EXPIRED / NOT_FOUND 给出明确原因。
+ */
+async function jumpToRuntime(traceId, time) {
   errorKeyword.value = traceId
   // 运行日志默认 WARN 会过滤掉 INFO 业务日志，跳转时切到全部级别
   errorLevel.value = 'INFO'
   activeTab.value = 'error'
   loaded.error = true
   router.replace({ query: { ...route.query, tab: 'error' } })
-  ElMessage.info('已按该 TraceId 跳转到运行日志，级别设为「全部级别」')
-  fetchErrors()
+
+  if (!logFiles.value.length) await loadFiles()
+
+  errorState.loading = true
+  errorState.error = ''
+  locateState.value = ''
+  locateMessage.value = ''
+  try {
+    const res = await locateTrace({ traceId, date: dayOf(time) })
+    const data = res?.data
+    if (res?.code !== 200 || !data) throw new Error(res?.msg || '定位运行日志失败')
+    if (data.state === 'FOUND') {
+      errorFile.value = data.file
+      errorLines.value = (data.lines || []).join('\n')
+      ElMessage.success(`已定位到 ${data.file}，共 ${data.lines?.length || 0} 行`)
+    } else {
+      errorLines.value = ''
+      locateState.value = data.state
+      locateMessage.value = data.message
+      if (data.state === 'EXPIRED') {
+        ElMessage.warning(data.message)
+      } else {
+        ElMessage.info(data.message)
+      }
+    }
+  } catch (e) {
+    errorLines.value = ''
+    locateState.value = 'NOT_FOUND'
+    locateMessage.value = e?.message || String(e)
+  } finally {
+    errorState.loading = false
+  }
 }
 
 const lineCount = computed(() => (errorLines.value ? errorLines.value.split('\n').length : 0))
@@ -494,7 +616,10 @@ function ensureLoaded(name) {
   loaded[name] = true
   if (name === 'login') fetchLogin()
   if (name === 'operation') fetchOperation()
-  if (name === 'error') fetchErrors()
+  if (name === 'error') {
+    loadFiles()
+    fetchErrors()
+  }
 }
 
 function onTabChange(name) {

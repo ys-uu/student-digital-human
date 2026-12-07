@@ -14,3 +14,13 @@ export function pageOperationLog(params) {
 export function listErrorLines(params) {
   return request.get('/api/v1/logs/errors', { params })
 }
+
+// 运行日志文件列表：当前主文件 + 按天滚动的历史分片
+export function listLogFiles() {
+  return request.get('/api/v1/logs/files')
+}
+
+// 按 traceId + 日期定位运行日志：历史记录点 TraceId 跳转时使用
+export function locateTrace(params) {
+  return request.get('/api/v1/logs/locate', { params })
+}
