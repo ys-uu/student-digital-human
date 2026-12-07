@@ -3,6 +3,7 @@ package com.edu.aitutor.module.system.aspect;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.framework.log.BizLogGuard;
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.framework.web.ClientIpUtil;
@@ -71,6 +72,8 @@ public class OperationLogAspect {
             BizLogGuard.clear();
             entity.setCostTime(System.currentTimeMillis() - start);
             entity.setCreateTime(LocalDateTime.now());
+            // 仍在请求线程，提前取好 traceId 再交给异步落库；不要在异步线程里再取 MDC
+            entity.setTraceId(TraceContext.get());
             try {
                 operationLogService.saveAsync(entity);
             } catch (Exception e) {

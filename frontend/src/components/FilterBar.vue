@@ -53,7 +53,8 @@ defineEmits(['submit', 'reset'])
 
 .es-filter__fields {
   display: flex;
-  align-items: flex-end;
+  /* 顶部对齐：标签始终齐平，提示文案只在各自字段下方延伸，不挤压相邻字段 */
+  align-items: flex-start;
   gap: var(--space-3);
   flex-wrap: wrap;
   min-width: 0;
@@ -61,6 +62,9 @@ defineEmits(['submit', 'reset'])
 
 .es-filter__actions {
   display: flex;
+  /* 字段结构为「标签 + 控件 + 提示行」，标签与提示行等高，
+     居中即与控件行对齐，换行或提示变长时也不会偏移 */
+  align-self: center;
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;

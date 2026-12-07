@@ -16,6 +16,7 @@ create table if not exists `sys_operation_log` (
   `business_type` tinyint unsigned not null default 5 comment '业务类型：1新增 2修改 3删除 4导出 5其他',
   `request_url` varchar(255) not null comment '请求地址',
   `request_method` varchar(10) not null comment 'HTTP 方法',
+  `trace_id` varchar(64) null comment '链路ID，与响应头 X-Trace-Id 对齐',
   `request_param` text null comment '请求参数 JSON',
   `user_id` bigint unsigned null comment '操作人id，未登录场景为空',
   `ip` varchar(45) null comment '操作 IP',
@@ -26,7 +27,8 @@ create table if not exists `sys_operation_log` (
   primary key (`id`),
   key `idx_user_id` (`user_id`),
   key `idx_create_time` (`create_time`),
-  key `idx_business_type` (`business_type`)
+  key `idx_business_type` (`business_type`),
+  key `idx_operation_trace` (`trace_id`)
 ) engine=innodb default charset=utf8mb4 collate=utf8mb4_general_ci comment='操作日志表';
 
 -- ============================================================

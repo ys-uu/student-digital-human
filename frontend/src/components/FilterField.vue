@@ -23,6 +23,8 @@
     </div>
     <p v-if="error" class="es-field__error" role="alert">{{ error }}</p>
     <p v-else-if="hint" class="es-field__hint">{{ hint }}</p>
+    <!-- 既无错误也无提示时占位：保证同一行字段等高，相邻标签与控件不会上下错位 -->
+    <span v-else class="es-field__hint es-field__hint--placeholder" aria-hidden="true"></span>
   </div>
 </template>
 
@@ -45,10 +47,12 @@ defineProps({
   min-width: 0;
 }
 
+/* 标签是主信息：深色 + 加粗 + 略大字号，与下方灰色小字提示形成层级 */
 .es-field__label {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  letter-spacing: 0.01em;
 }
 
 .es-field__required {
@@ -89,8 +93,24 @@ defineProps({
   font-weight: var(--weight-bold);
 }
 
+/* 提示是次要信息：灰色常规字重，比标签浅一档但仍在 AA 对比度内 */
 .es-field__hint {
   font-size: var(--text-xs);
+  font-weight: 400;
   color: var(--color-muted);
+  /* 比 muted 再浅一档（白底约 4.6:1，仍达 AA）；不支持 color-mix 时回退到 muted */
+  color: color-mix(in srgb, var(--color-muted) 88%, #fff);
+}
+
+/* 提示/错误固定占据一行高度：有 hint 与无 hint 的字段等高，
+   筛选栏 flex-end 对齐时标签、控件按钮才在同一水平线上 */
+.es-field__hint,
+.es-field__error {
+  min-height: 18px;
+  line-height: 18px;
+}
+
+.es-field__hint--placeholder {
+  display: block;
 }
 </style>

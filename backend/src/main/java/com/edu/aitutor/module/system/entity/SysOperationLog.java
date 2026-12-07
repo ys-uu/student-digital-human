@@ -22,6 +22,9 @@ public class SysOperationLog {
 
     private String requestMethod;
 
+    /** 链路ID，与响应头 X-Trace-Id 对齐，历史记录可能为空 */
+    private String traceId;
+
     /** 请求参数 JSON */
     private String requestParam;
 

@@ -114,10 +114,19 @@
                 <el-option v-for="(label, value) in businessTypeMap" :key="value" :label="label" :value="Number(value)" />
               </el-select>
             </FilterField>
+            <FilterField label="TraceId" for-id="filter-op-trace" hint="按链路ID精确匹配，也可直接点击表格中的值">
+              <el-input
+                id="filter-op-trace"
+                v-model="opQuery.traceId"
+                placeholder="如 a1b2c3d4e5f60718"
+                clearable
+                class="w-220"
+                @keyup.enter="searchOperation" />
+            </FilterField>
           </FilterBar>
 
           <div class="table-wrap">
-            <LoadingSkeleton v-if="op.loading && !op.list.length" variant="table" :rows="6" :columns="7" />
+            <LoadingSkeleton v-if="op.loading && !op.list.length" variant="table" :rows="6" :columns="8" />
 
             <ErrorState
               v-else-if="op.error && !op.list.length"
@@ -139,6 +148,19 @@
                 </template>
               </el-table-column>
               <el-table-column prop="requestMethod" label="方法" width="100" />
+              <el-table-column label="TraceId" min-width="160">
+                <template #default="{ row }">
+                  <el-button
+                    v-if="row.traceId"
+                    link
+                    type="primary"
+                    class="trace-link mono"
+                    @click="jumpToRuntime(row.traceId)">
+                    <span class="cell-ellipsis" :title="row.traceId">{{ row.traceId }}</span>
+                  </el-button>
+                  <span v-else class="cell-empty">—</span>
+                </template>
+              </el-table-column>
               <el-table-column label="请求地址" min-width="200">
                 <template #default="{ row }">
                   <span class="cell-ellipsis mono" :title="row.requestUrl">{{ row.requestUrl }}</span>
@@ -304,7 +326,7 @@ const op = createSection()
 const errorState = reactive({ loading: false, error: '' })
 
 const loginQuery = reactive({ account: '', loginResult: null, page: 1, size: 10 })
-const opQuery = reactive({ title: '', businessType: null, page: 1, size: 10 })
+const opQuery = reactive({ title: '', businessType: null, traceId: '', page: 1, size: 10 })
 
 /**
  * 统一把后端返回翻译成 { list, total } 或抛出可读错误。
@@ -382,6 +404,7 @@ function searchOperation() { opQuery.page = 1; fetchOperation() }
 function resetOperation() {
   opQuery.title = ''
   opQuery.businessType = null
+  opQuery.traceId = ''
   opQuery.page = 1
   fetchOperation()
 }
@@ -402,6 +425,18 @@ function resetErrors() {
 
 function showAllLevels() {
   errorLevel.value = 'INFO'
+  fetchErrors()
+}
+
+/** 从操作日志 TraceId 一键跳到运行日志：填好关键字、切到全部级别并立即查询 */
+function jumpToRuntime(traceId) {
+  errorKeyword.value = traceId
+  // 运行日志默认 WARN 会过滤掉 INFO 业务日志，跳转时切到全部级别
+  errorLevel.value = 'INFO'
+  activeTab.value = 'error'
+  loaded.error = true
+  router.replace({ query: { ...route.query, tab: 'error' } })
+  ElMessage.info('已按该 TraceId 跳转到运行日志，级别设为「全部级别」')
   fetchErrors()
 }
 
@@ -457,8 +492,19 @@ onMounted(() => ensureLoaded(activeTab.value))
 /* 宽度按内容语义给，不写 800px 这种明显过大的值（坑：输入框宽度贴合预期内容） */
 .w-160 { width: 160px; }
 .w-200 { width: 200px; }
+.w-220 { width: 220px; }
 .w-240 { width: 240px; }
 .w-280 { width: 280px; }
+
+.trace-link {
+  max-width: 100%;
+  padding: 0;
+  height: auto;
+}
+
+.trace-link .cell-ellipsis {
+  max-width: 150px;
+}
 
 .log-tabs {
   padding: 0 var(--space-4) var(--space-4);
@@ -578,6 +624,7 @@ onMounted(() => ensureLoaded(activeTab.value))
 
   .w-160,
   .w-200,
+  .w-220,
   .w-240,
   .w-280 {
     width: 100%;

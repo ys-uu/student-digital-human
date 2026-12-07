@@ -1,5 +1,6 @@
 package com.edu.aitutor.module.dashboard.support;
 
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.module.dashboard.mapper.DashboardMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -58,7 +59,9 @@ public class DashboardDemoSimulator {
             thread.setDaemon(true);
             return thread;
         });
-        scheduler.scheduleAtFixedRate(this::tickSafely, TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
+        // 演示模拟器独立调度：包装后每次执行携带 traceId，异常日志可按链路串联
+        scheduler.scheduleAtFixedRate(TraceContext.wrap((Runnable) this::tickSafely),
+                TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
         log.info("数据大屏演示模拟器已启动，每 {} 秒产生一次模拟数据", TICK_SECONDS);
     }
 

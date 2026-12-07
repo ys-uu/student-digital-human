@@ -1,7 +1,10 @@
 package com.edu.aitutor.module.system.controller;
 
+import com.edu.aitutor.common.PageResult;
+import com.edu.aitutor.module.system.service.OperationLogService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +15,12 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * 日志尾部倒读与条目分组的单元测试：覆盖行数截断、中文跨块、堆栈聚合、级别解析。
@@ -79,5 +88,32 @@ class LogControllerTest {
         assertEquals(2, LogController.rankOf("INFO"));
         assertEquals(3, LogController.rankOf("unknown"));
         assertEquals(3, LogController.rankOf(null));
+    }
+
+    @Test
+    void pageOperation_passesTraceIdToService() {
+        OperationLogService service = mock(OperationLogService.class);
+        when(service.page(isNull(), isNull(), eq("abc123"), anyInt(), anyInt()))
+                .thenReturn(new PageResult<>(0L, List.of()));
+        LogController controller = new LogController();
+        ReflectionTestUtils.setField(controller, "operationLogService", service);
+
+        controller.pageOperation(null, null, "abc123", 1, 10);
+
+        verify(service).page(null, null, "abc123", 1, 10);
+    }
+
+    @Test
+    void pageOperation_blankTraceIdBecomesNull() {
+        OperationLogService service = mock(OperationLogService.class);
+        when(service.page(isNull(), isNull(), isNull(), anyInt(), anyInt()))
+                .thenReturn(new PageResult<>(0L, List.of()));
+        LogController controller = new LogController();
+        ReflectionTestUtils.setField(controller, "operationLogService", service);
+
+        // 空白字符串应转为 null，等价于不按 traceId 过滤
+        controller.pageOperation(null, null, "   ", 1, 10);
+
+        verify(service).page(null, null, null, 1, 10);
     }
 }

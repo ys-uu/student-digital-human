@@ -33,12 +33,12 @@ public class OperationLogServiceImpl implements OperationLogService {
     }
 
     @Override
-    public PageResult<SysOperationLog> page(String title, Integer businessType, int page, int size) {
+    public PageResult<SysOperationLog> page(String title, Integer businessType, String traceId, int page, int size) {
         int safePage = Math.max(1, page);
         int safeSize = Math.min(Math.max(1, size), 100);
         int offset = (safePage - 1) * safeSize;
-        List<SysOperationLog> list = operationLogMapper.page(title, businessType, offset, safeSize);
-        long total = operationLogMapper.count(title, businessType);
+        List<SysOperationLog> list = operationLogMapper.page(title, businessType, traceId, offset, safeSize);
+        long total = operationLogMapper.count(title, businessType, traceId);
         return new PageResult<>(total, list);
     }
 }

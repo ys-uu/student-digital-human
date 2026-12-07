@@ -80,9 +80,11 @@ public class LogController {
     public Result<PageResult<SysOperationLog>> pageOperation(
             @RequestParam(required = false) String title,
             @RequestParam(required = false) Integer businessType,
+            @RequestParam(required = false) String traceId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return Result.success(operationLogService.page(blankToNull(title), businessType, page, size));
+        return Result.success(operationLogService.page(
+                blankToNull(title), businessType, blankToNull(traceId), page, size));
     }
 
     /**

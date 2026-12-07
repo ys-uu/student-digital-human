@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.edu.aitutor.framework.log.MdcTaskDecorator;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.slf4j.Logger;
@@ -59,6 +60,9 @@ public class SchedulingConfig {
         scheduler.setRemoveOnCancelPolicy(true);
         scheduler.setWaitForTasksToCompleteOnShutdown(true);
         scheduler.setAwaitTerminationSeconds(Math.max(0, properties.getAwaitTerminationSeconds()));
+        // 定时任务没有 HTTP 入口：装饰器在每次执行时 getOrGenerate，结束后 finally 清理。
+        // 不能在注册时复制一次空 MDC 反复复用，否则每次执行 traceId 都为空或串号。
+        scheduler.setTaskDecorator(new MdcTaskDecorator());
         // 异常兜底：任务自身已 try-catch，这里再兜一层并记录 error 日志。
         // 不能静默吞掉——规范 9.1 / PPT P17 要求异常必须「留痕、可告警」，
         // 否则任务里漏掉的异常会彻底消失，事后无法排查。
