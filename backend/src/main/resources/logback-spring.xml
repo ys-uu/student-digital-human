@@ -15,8 +15,8 @@
 
     <property name="LOG_PATH" value="${LOG_DIR:-./logs}"/>
     <property name="APP_NAME" value="aitutor"/>
-    <property name="LOG_PATTERN"/>
-              <!--          时间                   线程   当前线程MDC取 traceId   等级     日志器  -  消息  -->
+    <!-- 文件日志格式：时间 线程 [traceId] 级别 logger - 消息；traceId 由 MDC 提供，取不到时输出 - -->
+    <property name="LOG_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"/>
     <!-- 控制台专用：带颜色。文件仍用 LOG_PATTERN，避免把 ANSI 转义序列写进日志文件 -->
     <property name="CONSOLE_PATTERN"

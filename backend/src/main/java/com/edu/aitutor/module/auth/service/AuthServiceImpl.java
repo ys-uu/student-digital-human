@@ -15,6 +15,7 @@ import com.edu.aitutor.framework.security.redis.AccessTokenBlacklistRedisReposit
 import com.edu.aitutor.framework.security.AntiCrawlerGuard;
 import com.edu.aitutor.framework.security.RbacUserDetailsService;
 import com.edu.aitutor.framework.jwt.JwtUtil;
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.module.auth.vo.TokenVO;
 import com.edu.aitutor.module.user.vo.UserInfoVO;
 import io.jsonwebtoken.Claims;
@@ -384,7 +385,18 @@ public class AuthServiceImpl implements AuthService {
         entity.setDeviceId(deviceId);
         entity.setIp(ip);
         entity.setUserAgent(userAgent);
+        // 登录成功与各类失败都在请求线程内，直接取当前链路的 traceId：
+        // 登录接口没有 @OperationLog，这一行是登录审计能对上运行日志的唯一入口
+        entity.setTraceId(TraceContext.get());
         authLoginLogMapper.insert(entity);
+        // 所有登录结果都汇聚到这里，业务日志也在此处统一打一条：
+        // 成功 info、失败 warn，带上账号与原因，traceId 由 MDC 自动带上。
+        // 失败分支不重复堆栈：真正的技术异常由 GlobalExceptionHandler 负责。
+        if (result == 1) {
+            log.info("登录成功 userId={} account={} loginType={} ip={}", userId, account, loginType, ip);
+        } else {
+            log.warn("登录失败 account={} loginType={} reason={} ip={}", account, loginType, reason, ip);
+        }
     }
 
     private static String blankToNull(String s) {
