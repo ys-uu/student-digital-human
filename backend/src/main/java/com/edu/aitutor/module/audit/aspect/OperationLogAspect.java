@@ -1,4 +1,4 @@
-package com.edu.aitutor.module.system.aspect;
+package com.edu.aitutor.module.audit.aspect;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
@@ -7,8 +7,8 @@ import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.framework.web.ClientIpUtil;
-import com.edu.aitutor.module.system.entity.SysOperationLog;
-import com.edu.aitutor.module.system.service.OperationLogService;
+import com.edu.aitutor.module.audit.entity.SysOperationLog;
+import com.edu.aitutor.module.audit.service.OperationLogService;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;

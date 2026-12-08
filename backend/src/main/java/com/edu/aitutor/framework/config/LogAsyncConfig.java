@@ -9,7 +9,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 
 /**
- * 异步任务基础设施：开启 @EnableAsync，并注册日志专用线程池。
+ * 日志专用异步基础设施：注册操作日志线程池，并在本类开启 {@code @EnableAsync}（全局异步开关）。
+ * 其它用途的线程池请另建配置类，不要往这里堆，避免本类变成“什么异步都管”的大杂烩。
  *
  * <p>操作日志与业务接口隔离：日志写入走独立线程池，队列满时丢弃最老的日志任务，
  * 绝不占用或阻塞业务线程（因此不使用 CallerRunsPolicy）。
@@ -18,7 +19,7 @@ import java.util.concurrent.ThreadPoolExecutor;
  */
 @Configuration
 @EnableAsync
-public class AsyncConfig {
+public class LogAsyncConfig {
 
     @Bean("logExecutor")
     public ThreadPoolTaskExecutor logExecutor() {

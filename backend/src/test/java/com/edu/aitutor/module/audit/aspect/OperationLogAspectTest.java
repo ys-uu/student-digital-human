@@ -1,12 +1,12 @@
-package com.edu.aitutor.module.system.aspect;
+package com.edu.aitutor.module.audit.aspect;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.framework.log.BizLogGuard;
 import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.framework.log.annotation.BusinessType;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
-import com.edu.aitutor.module.system.entity.SysOperationLog;
-import com.edu.aitutor.module.system.service.OperationLogService;
+import com.edu.aitutor.module.audit.entity.SysOperationLog;
+import com.edu.aitutor.module.audit.service.OperationLogService;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.Signature;
 import org.junit.jupiter.api.AfterEach;

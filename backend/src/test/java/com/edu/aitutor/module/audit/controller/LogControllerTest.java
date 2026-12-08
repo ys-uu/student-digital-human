@@ -1,11 +1,11 @@
-package com.edu.aitutor.module.system.controller;
+package com.edu.aitutor.module.audit.controller;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.PageResult;
 import com.edu.aitutor.common.Result;
-import com.edu.aitutor.module.system.service.OperationLogService;
-import com.edu.aitutor.module.system.vo.LogFileVO;
-import com.edu.aitutor.module.system.vo.LogLocateResult;
+import com.edu.aitutor.module.audit.service.OperationLogService;
+import com.edu.aitutor.module.audit.vo.LogFileVO;
+import com.edu.aitutor.module.audit.vo.LogLocateResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;

@@ -1,4 +1,4 @@
-package com.edu.aitutor.module.system.vo;
+package com.edu.aitutor.module.audit.vo;
 
 import java.util.List;
 

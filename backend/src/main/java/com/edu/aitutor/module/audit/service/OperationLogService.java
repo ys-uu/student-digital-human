@@ -1,7 +1,7 @@
-package com.edu.aitutor.module.system.service;
+package com.edu.aitutor.module.audit.service;
 
 import com.edu.aitutor.common.PageResult;
-import com.edu.aitutor.module.system.entity.SysOperationLog;
+import com.edu.aitutor.module.audit.entity.SysOperationLog;
 
 /**
  * 操作日志：异步落库与分页查询。

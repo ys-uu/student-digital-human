@@ -1,6 +1,6 @@
-package com.edu.aitutor.module.system.mapper;
+package com.edu.aitutor.module.audit.mapper;
 
-import com.edu.aitutor.module.system.entity.SysOperationLog;
+import com.edu.aitutor.module.audit.entity.SysOperationLog;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
