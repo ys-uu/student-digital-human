@@ -22,7 +22,7 @@ spring:
     ansi:
       enabled: always
   datasource:
-    url: jdbc:mysql://127.0.0.1:3307/ai_tutor?useUnicode=true&characterEncoding=utf8
+    url: jdbc:mysql://127.0.0.1:3307/ai_tutor?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_general_ci
     username: 你的本地数据库账号
     password: 你的本地数据库密码
   data:

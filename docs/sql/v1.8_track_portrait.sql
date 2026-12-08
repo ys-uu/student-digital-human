@@ -6,6 +6,7 @@
 --   1) track_event        埋点原始事件流水（已存在则跳过）
 --   2) user_portrait_tag  用户画像标签（已存在则跳过）
 --   3) notification.uk_biz 幂等唯一键（不存在时添加）
+SET NAMES utf8mb4;
 -- 备注：review_reminder / notification / knowledge_point / study_plan 已存在，无需重建
 -- ============================================================
 USE `ai_tutor`;

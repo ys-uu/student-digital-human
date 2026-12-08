@@ -13,8 +13,14 @@ export const courseSubjects = ['理工', '文史', '经管', '艺术', '教育',
 export const getCourseRecommendations = (subjectType) =>
   courseRequest({ url: studentCoursesUrl + '/recommendations', params: { subjectType } })
 
-export const searchPublishedCourses = (keyword, subjectType, page = 0, size = 20) =>
+export const searchPublishedCourses = (keyword, subjectType, page = 0, size = 10) =>
   courseRequest({ url: studentCoursesUrl + '/search', params: { keyword, subjectType, page, size } })
+
+export const searchPublishedCoursesCursor = (keyword, subjectType, cursor, size = 4) =>
+  courseRequest({ url: studentCoursesUrl + '/search/cursor', params: { keyword, subjectType, cursor, size } })
+
+export const closePublishedCourseSearchCursor = (cursor) =>
+  courseRequest({ url: studentCoursesUrl + '/search/cursor', method: 'delete', params: { cursor } })
 
 export const searchKeywordRankDemo = (keyword, page = 1, size = 10) =>
   courseRequest({ url: '/api/v1/demo/keyword-rank-search', params: { keyword, page, size } })

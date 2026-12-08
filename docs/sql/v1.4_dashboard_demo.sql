@@ -5,6 +5,7 @@
 --       生成 3 个班级、3 门课程、12 名学生、近 30 天学习与 AI 调用数据
 -- 执行：mysql -uroot -p123456 --default-character-set=utf8mb4 < v1.4_dashboard_demo.sql
 -- ============================================================
+SET NAMES utf8mb4;
 USE `ai_tutor`;
 
 CREATE TABLE IF NOT EXISTS `demo_seed_log` (

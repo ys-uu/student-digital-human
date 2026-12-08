@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 USE `ai_tutor`;
 
 CREATE TABLE IF NOT EXISTS `teacher_custom_course` (

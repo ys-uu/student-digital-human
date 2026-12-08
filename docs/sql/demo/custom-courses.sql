@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 USE `ai_tutor`;
 
 INSERT INTO teacher_custom_course (teacher_id, request_id, course_name, subject_type, intro, published_at)

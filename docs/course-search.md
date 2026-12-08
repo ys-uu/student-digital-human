@@ -5,7 +5,7 @@
 - MySQL `teacher_custom_course` 是权威数据源；只索引 `published_at` 非空且教师账号有效的自建课程。
 - Elasticsearch 8.17.3 保存可重建副本，中文分词使用同版本 IK 插件：索引时 `ik_max_word`，查询时 `ik_smart`。
 - Qdrant 仍只供现有 RAG 使用。课程搜索直接调用 Compose 中的 Infinity Embedding 服务，不读写 Qdrant。
-- 后端启动时创建映射并回灌已发布课程；同步模式通过 `aitutor.course-search.sync-mode` 单选 `direct` 或 `canal`，禁止同一实例同时走两条 ES 写入链路。搜索命中仍由 MySQL 复核发布状态和学生互动信息。
+- 后端启动时创建映射、清理专用 ES 索引中的旧文档，再回灌当前已发布课程，避免已下架课程占据搜索结果；同步模式通过 `aitutor.course-search.sync-mode` 单选 `direct` 或 `canal`，禁止同一实例同时走两条 ES 写入链路。搜索命中仍由 MySQL 复核发布状态和学生互动信息。
 
 ## 本地运行
 

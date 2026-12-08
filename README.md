@@ -28,6 +28,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-demo-db.ps1
 
 维护演示数据时，在 `docker-compose.demo.yml` 中登记需要在空库执行的 MySQL 脚本顺序。新增跨库样例时，先在 MySQL 通过业务键创建关联，再用实际生成的主键写入 MongoDB。演示库数据使用虚构样例。
 
+MySQL 初始化脚本和 JDBC 连接统一使用 `utf8mb4`；新增含中文 SQL 时应在脚本开头执行 `SET NAMES utf8mb4;`，避免初始化客户端字符集不一致导致写入乱码。
+
 ### 前端 Vue3（admin-vue3）
 
 1. 进入前端目录：`cd admin-vue3`，首次拉取代码执行 `npm install` 安装依赖；本地开发启动命令 `npm run dev`。

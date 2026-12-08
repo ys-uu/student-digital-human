@@ -598,11 +598,26 @@ public class CourseSearchService {
             if (initialized) return;
             ensureIndexExists();
             List<CourseIndexDocument> documents = courses.publishedCoursesForIndex();
+            clearIndexDocuments();
             for (int start = 0; start < documents.size(); start += BULK_BATCH_SIZE) {
                 bulkIndex(documents.subList(start, Math.min(start + BULK_BATCH_SIZE, documents.size())));
             }
             initialized = true;
             log.info("课程 ES 索引回灌完成，publishedCourses={}", documents.size());
+        }
+    }
+
+    private void clearIndexDocuments() {
+        JsonNode response = elasticsearch.post().uri("/{index}/_delete_by_query?refresh=true", index)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("query", Map.of("match_all", Map.of())))
+                .retrieve().body(JsonNode.class);
+        if (response == null) {
+            throw new RestClientException("Elasticsearch returned an empty index cleanup response");
+        }
+        JsonNode failures = response.path("failures");
+        if (failures.isArray() && !failures.isEmpty()) {
+            throw new RestClientException("Elasticsearch index cleanup failed: " + failures);
         }
     }
 

@@ -234,6 +234,7 @@ class CourseSearchServiceTest {
         server.expect(requestTo(BASE_URL + "/" + INDEX))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess());
+        expectIndexCleanup(server);
         server.expect(requestTo(BASE_URL + "/" + INDEX + "/_bulk"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess("""
@@ -243,6 +244,7 @@ class CourseSearchServiceTest {
         server.expect(requestTo(BASE_URL + "/" + INDEX))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess());
+        expectIndexCleanup(server);
         server.expect(requestTo(BASE_URL + "/" + INDEX + "/_bulk"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess("{\"errors\":false,\"items\":[{\"index\":{\"status\":201}}]}",
@@ -286,6 +288,7 @@ class CourseSearchServiceTest {
                 .andExpect(content().string(containsString("\"dims\":2")))
                 .andExpect(content().string(containsString("course_char_grams")))
                 .andRespond(withSuccess("{\"acknowledged\":true}", MediaType.APPLICATION_JSON));
+        expectIndexCleanup(server);
         server.expect(requestTo(BASE_URL + "/" + INDEX + "/_bulk"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().string(containsString("\"embedding\":[0.1,0.2]")))
@@ -363,6 +366,7 @@ class CourseSearchServiceTest {
         server.expect(requestTo(BASE_URL + "/" + INDEX))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess());
+        expectIndexCleanup(server);
         server.expect(requestTo(BASE_URL + "/" + INDEX + "/_bulk"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess("{\"errors\":false,\"items\":[]}", MediaType.APPLICATION_JSON));
@@ -397,6 +401,7 @@ class CourseSearchServiceTest {
         server.expect(requestTo(BASE_URL + "/" + INDEX))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess());
+        expectIndexCleanup(server);
         server.expect(requestTo(BASE_URL + "/" + INDEX + "/_doc/42"))
                 .andExpect(method(HttpMethod.PUT))
                 .andExpect(content().string(containsString("\"embedding\":[0.1,0.2]")))
@@ -431,6 +436,7 @@ class CourseSearchServiceTest {
         server.expect(requestTo(BASE_URL + "/" + INDEX))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess());
+        expectIndexCleanup(server);
 
         CourseSearchService service = new CourseSearchService(mapper, embeddings, builder, new ObjectMapper(),
                 BASE_URL, INDEX, "canal");
@@ -467,6 +473,14 @@ class CourseSearchServiceTest {
         server.expect(requestTo(BASE_URL + "/" + INDEX))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess());
+        expectIndexCleanup(server);
+    }
+
+    private static void expectIndexCleanup(MockRestServiceServer server) {
+        server.expect(requestTo(BASE_URL + "/" + INDEX + "/_delete_by_query?refresh=true"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"query\":{\"match_all\":{}}")))
+                .andRespond(withSuccess("{\"deleted\":0,\"failures\":[]}", MediaType.APPLICATION_JSON));
     }
 
     private static void expectSearches(MockRestServiceServer server, String exact, String typo, String semantic) {

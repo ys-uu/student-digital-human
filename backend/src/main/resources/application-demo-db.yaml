@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:mysql://127.0.0.1:13306/ai_tutor?useUnicode=true&characterEncoding=utf8
+    url: jdbc:mysql://127.0.0.1:13306/ai_tutor?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_general_ci
     username: aitutor_demo
     password: aitutor-demo-local
   mongodb:

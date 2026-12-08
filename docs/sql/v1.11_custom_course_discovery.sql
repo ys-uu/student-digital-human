@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 USE `ai_tutor`;
 
 SET @custom_course_publication_ddl = IF(

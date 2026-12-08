@@ -5,11 +5,11 @@
       <div class="course-actions">
         <el-autocomplete v-model="searchKeyword" clearable maxlength="100" :fetch-suggestions="loadSearchSuggestions"
           :debounce="300" :trigger-on-focus="false" placeholder="输入课程、教师或简介关键词"
-          aria-label="课程搜索关键词" @keyup.enter="searchCourses" @select="selectSearchSuggestion" />
+          aria-label="课程搜索关键词" @keyup.enter="searchCourses()" @select="selectSearchSuggestion" />
         <el-select v-model="searchSubjectType" clearable placeholder="全部学科" aria-label="搜索学科筛选">
           <el-option v-for="(subject, index) in courseSubjects" :key="subject" :label="subject" :value="index + 1" />
         </el-select>
-        <el-button type="primary" :loading="searchLoading" :disabled="!searchKeyword.trim()" @click="searchCourses">
+        <el-button type="primary" :loading="searchLoading" :disabled="!searchKeyword.trim()" @click="searchCourses()">
           搜索
         </el-button>
       </div>
@@ -36,9 +36,20 @@
         </span>
       </button>
     </div>
-    <div v-if="searchResults.length < searchTotal" class="course-actions search-more">
-      <span>共找到 {{ searchTotal }} 门课程</span>
-      <el-button :loading="searchLoading" @click="searchCourses(false)">加载更多</el-button>
+    <div v-if="searched && searchTotal > 0" class="search-pagination">
+      <span>共找到 {{ searchTotal }} 门课程，共 {{ searchPageCount }} 页</span>
+      <nav class="page-buttons" aria-label="课程搜索分页">
+        <el-button size="small" :disabled="searchLoading || currentSearchPage === 0"
+          @click="searchCourses(currentSearchPage - 1)">上一页</el-button>
+        <el-button v-for="page in visibleSearchPages" :key="page" size="small"
+          :type="page === currentSearchPage + 1 ? 'primary' : 'default'"
+          :aria-current="page === currentSearchPage + 1 ? 'page' : undefined"
+          :disabled="searchLoading" @click="searchCourses(page - 1)">
+          {{ page }}
+        </el-button>
+        <el-button size="small" :disabled="searchLoading || currentSearchPage + 1 >= searchPageCount"
+          @click="searchCourses(currentSearchPage + 1)">下一页</el-button>
+      </nav>
     </div>
   </section>
 
@@ -108,7 +119,7 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { courseSubjects, getCourseRecommendations, getPublishedCourse, listSelectedCourses, searchPublishedCourses, setCourseReaction, suggestPublishedCourses } from '@/api/v1/courses'
@@ -124,7 +135,15 @@ const searchKeyword = ref('')
 const searchSubjectType = ref(null)
 const searchResults = ref([])
 const searchTotal = ref(0)
-const searchPage = ref(0)
+const currentSearchPage = ref(0)
+const searchPageSize = 8
+const searchPageCount = computed(() => Math.ceil(searchTotal.value / searchPageSize))
+const visibleSearchPages = computed(() => {
+  const count = searchPageCount.value
+  const current = currentSearchPage.value + 1
+  const start = Math.max(1, Math.min(current - 2, count - 4))
+  return Array.from({ length: Math.min(5, count) }, (_, index) => start + index)
+})
 const searchLoading = ref(false)
 const searchError = ref('')
 const searched = ref(false)
@@ -226,24 +245,29 @@ function fieldHighlights(result, field) {
   return result.highlights.find((highlight) => highlight.field === field)?.segments || []
 }
 
-async function searchCourses(reset = true) {
+async function searchCourses(page = 0) {
   const keyword = searchKeyword.value.trim()
   if (!keyword) return
   const version = ++searchVersion
-  const page = reset ? 0 : searchPage.value + 1
   searchLoading.value = true
   searchError.value = ''
   searched.value = true
+  if (page === 0) {
+    searchResults.value = []
+    searchTotal.value = 0
+  }
   try {
-    const result = await searchPublishedCourses(keyword, searchSubjectType.value || undefined, page)
+    const result = await searchPublishedCourses(
+      keyword, searchSubjectType.value || undefined, page, searchPageSize
+    )
     if (version !== searchVersion) return
-    searchResults.value = reset ? result.results : [...searchResults.value, ...result.results]
+    searchResults.value = result.results
     searchTotal.value = result.total
-    searchPage.value = result.page
+    currentSearchPage.value = page
   } catch (error) {
     if (version !== searchVersion) return
     searchError.value = enrollmentError(error)
-    if (reset) {
+    if (page === 0) {
       searchResults.value = []
       searchTotal.value = 0
     }
@@ -383,6 +407,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   previewVersion++
+  searchVersion++
   observer?.disconnect()
   finishStay()
   flushTracking()
@@ -405,7 +430,8 @@ onUnmounted(() => {
 .course-card span, .course-meta { color: var(--el-text-color-secondary); }
 .course-match { font-size: 13px; }
 .course-match mark, .course-card strong mark { color: var(--el-color-primary); background: transparent; font-weight: 700; }
-.search-more { justify-content: center; margin-top: 12px; }
+.search-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; }
+.page-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .course-intro { white-space: pre-wrap; overflow-wrap: anywhere; }
 .el-input { margin-top: 8px; }
 </style>

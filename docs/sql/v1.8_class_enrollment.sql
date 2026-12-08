@@ -1,4 +1,5 @@
 -- MySQL 8.0. 在 ai_tutor.sql 和 RBAC 初始化后执行。
+SET NAMES utf8mb4;
 USE `ai_tutor`;
 
 CREATE TABLE IF NOT EXISTS `class_join_request` (

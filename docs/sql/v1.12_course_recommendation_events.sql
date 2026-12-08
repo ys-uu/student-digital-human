@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 USE `ai_tutor`;
 
 SET @recommendation_event_ddl = IF(
