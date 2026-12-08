@@ -1,4 +1,4 @@
-package com.edu.aitutor.module.system.entity;
+package com.edu.aitutor.module.audit.entity;
 
 import lombok.Data;
 

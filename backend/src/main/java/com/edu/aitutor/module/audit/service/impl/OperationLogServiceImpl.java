@@ -1,9 +1,9 @@
-package com.edu.aitutor.module.system.service.impl;
+package com.edu.aitutor.module.audit.service.impl;
 
 import com.edu.aitutor.common.PageResult;
-import com.edu.aitutor.module.system.entity.SysOperationLog;
-import com.edu.aitutor.module.system.mapper.OperationLogMapper;
-import com.edu.aitutor.module.system.service.OperationLogService;
+import com.edu.aitutor.module.audit.entity.SysOperationLog;
+import com.edu.aitutor.module.audit.mapper.OperationLogMapper;
+import com.edu.aitutor.module.audit.service.OperationLogService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;

@@ -1,4 +1,4 @@
-package com.edu.aitutor.module.system.controller;
+package com.edu.aitutor.module.audit.controller;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
@@ -6,10 +6,10 @@ import com.edu.aitutor.common.PageResult;
 import com.edu.aitutor.common.Result;
 import com.edu.aitutor.module.auth.entity.AuthLoginLog;
 import com.edu.aitutor.module.auth.mapper.AuthLoginLogMapper;
-import com.edu.aitutor.module.system.entity.SysOperationLog;
-import com.edu.aitutor.module.system.service.OperationLogService;
-import com.edu.aitutor.module.system.vo.LogFileVO;
-import com.edu.aitutor.module.system.vo.LogLocateResult;
+import com.edu.aitutor.module.audit.entity.SysOperationLog;
+import com.edu.aitutor.module.audit.service.OperationLogService;
+import com.edu.aitutor.module.audit.vo.LogFileVO;
+import com.edu.aitutor.module.audit.vo.LogLocateResult;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,7 +41,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 日志统一查询接口：登录日志、操作日志（MySQL 分页）与运行日志（文件尾部倒读）。
+ * 日志审计统一查询接口：登录日志、操作日志（MySQL 分页）与运行日志（文件尾部倒读）。
  * 全部接口仅对持有 system:log:list 权限的用户开放。
  */
 @Slf4j
