@@ -10,6 +10,7 @@ services:
       MYSQL_ROOT_PASSWORD: aitutor-demo-root-local
       MYSQL_ROOT_HOST: localhost
       TZ: Asia/Shanghai
+    # Keep server defaults aligned with the utf8mb4 client setup in init scripts and JDBC URLs.
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_general_ci"]
     volumes:
       - /var/lib/mysql

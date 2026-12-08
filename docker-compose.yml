@@ -18,12 +18,18 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: "123456"
       MYSQL_DATABASE: "ai_tutor"
+      MYSQL_USER: "ai_tutor"
+      MYSQL_PASSWORD: "ai-tutor-local"
       TZ: Asia/Shanghai
     # 字符集与后端表定义保持一致
     command:
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_general_ci
       --default-authentication-plugin=mysql_native_password
+      --log-bin=mysql-bin
+      --binlog-format=ROW
+      --binlog-row-image=FULL
+      --server-id=1
     volumes:
       - mysql-data:/var/lib/mysql
       # 首次启动（空数据卷）自动建库导表：清空数据卷后启用下一行，脚本位于 docs/sql/
@@ -154,6 +160,34 @@ services:
     networks:
       - aitutor-net
 
+  # -------- 已发布教师自建课程全文检索 --------
+  # 本机开发实例关闭 ES 安全认证，仅绑定回环地址；生产部署必须启用认证与 TLS。
+  elasticsearch:
+    image: aitutor-elasticsearch:8.17.3-ik
+    build:
+      context: ./docker/elasticsearch
+      args:
+        ELASTIC_VERSION: 8.17.3
+    container_name: aitutor-elasticsearch
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      TZ: Asia/Shanghai
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 30s
+    networks:
+      - aitutor-net
+
   # -------- Embedding 向量化服务（本地自托管，零调用费） --------
   # Infinity 提供 OpenAI 兼容接口；模型 bge-small-zh-v1.5（512 维，CPU 友好）
   # 镜像经华为云 SWR 的 ddn-k8s 同步代理拉取（同一 Infinity，仅来源不同）
@@ -164,8 +198,10 @@ services:
     ports:
       - "8081:7997"
     environment:
-      # 模型首次下载走国内 HuggingFace 镜像，避免直连失败
-      HF_ENDPOINT: "https://huggingface.co"
+      # 模型首次下载使用国内 Hugging Face 镜像，避免直连超时
+      HF_ENDPOINT: "https://hf-mirror.com"
+      # 下载完成后可设为 1，避免启动时检查不可达的 Hugging Face 主站
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-0}"
       TZ: Asia/Shanghai
     command: ["v2", "--model-id", "BAAI/bge-small-zh-v1.5", "--port", "7997"]
     volumes:
@@ -181,8 +217,7 @@ services:
       - aitutor-net
 
   # -------- 消息队列 --------
-  # Kafka（KRaft 单节点，无需 ZooKeeper）；apache/kafka 官方镜像零配置开箱即用，
-  # 默认 advertised.listeners=PLAINTEXT://localhost:9092，供本机运行的后端经 127.0.0.1 连接。
+  # Kafka（KRaft 单节点，无需 ZooKeeper）；分别为容器内 Canal 和宿主机后端提供 listener。
   # 镜像经 DaoCloud 公共代理拉取 Docker Hub 官方镜像。
   kafka:
     image: docker.m.daocloud.io/apache/kafka:3.8.1
@@ -192,13 +227,57 @@ services:
       - "9092:9092"   # Kafka 客户端通信端口
     environment:
       TZ: Asia/Shanghai
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     volumes:
-      - kafka-data:/tmp/kafka-logs
+      # Kafka 镜像以 uid 1000 运行；挂载父目录 /tmp，避免子目录命名卷初始化后不可写。
+      - kafka-data:/tmp
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 10s
       timeout: 5s
       retries: 10
+    networks:
+      - aitutor-net
+
+  # -------- MySQL binlog -> Kafka：仅在 Canal 同步模式启用 --------
+  # 凭证由调用环境注入 CANAL_DB_USERNAME / CANAL_DB_PASSWORD；不在 Compose 中保存。
+  canal:
+    image: canal/canal-server:v1.1.7
+    container_name: aitutor-canal
+    restart: unless-stopped
+    profiles: ["canal"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      canal.serverMode: kafka
+      canal.destinations: example
+      canal.mq.servers: kafka:29092
+      canal.mq.topic: course.search.changes
+      canal.mq.flatMessage: "true"
+      canal.instance.master.address: mysql:3306
+      canal.instance.dbUsername: ${CANAL_DB_USERNAME:-}
+      canal.instance.dbPassword: ${CANAL_DB_PASSWORD:-}
+      canal.instance.connectionCharset: UTF-8
+      canal.instance.filter.regex: ai_tutor[.]teacher_custom_course,ai_tutor[.]sys_user
+      canal.instance.mysql.slaveId: "1235"
+      canal.instance.gtidon: "false"
+    volumes:
+      - canal-data:/home/admin/canal-server/conf/example
     networks:
       - aitutor-net
 
@@ -223,8 +302,10 @@ volumes:
   redis-data:
   minio-data:
   qdrant-data:
+  elasticsearch-data:
   hf-cache:
   kafka-data:
+  canal-data:
 
 # -------- 内部网络（服务间容器名互访） --------
 networks:

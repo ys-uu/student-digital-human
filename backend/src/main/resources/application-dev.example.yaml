@@ -22,7 +22,7 @@ spring:
     ansi:
       enabled: always
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/ai_tutor?useUnicode=true&characterEncoding=utf8
+    url: jdbc:mysql://127.0.0.1:3307/ai_tutor?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_general_ci
     username: 你的本地数据库账号
     password: 你的本地数据库密码
   data:
@@ -43,6 +43,7 @@ spring:
       group-id: ${KAFKA_GROUP_ID:dashboard-group}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
       # 无已提交 offset 时从最早消息开始，保证首次启动即可收到刷新事件
       auto-offset-reset: earliest
   mongodb:
@@ -101,6 +102,18 @@ aitutor:
         initial-delay: 5000
         # 上一轮结束后的等待间隔（毫秒）
         fixed-delay: 15000
+  course-search:
+    # direct=应用事务提交后写 ES；canal=只由 Canal Kafka 消费者写 ES
+    sync-mode: ${AITUTOR_COURSE_SEARCH_SYNC_MODE:direct}
+    endpoint: ${AITUTOR_COURSE_SEARCH_ENDPOINT:http://localhost:9200}
+    index: ${AITUTOR_COURSE_SEARCH_INDEX:teacher-custom-course-v2}
+    embedding:
+      endpoint: ${AITUTOR_COURSE_SEARCH_EMBEDDING_ENDPOINT:http://localhost:8081}
+      model: ${AITUTOR_COURSE_SEARCH_EMBEDDING_MODEL:BAAI/bge-small-zh-v1.5}
+      dimensions: ${AITUTOR_COURSE_SEARCH_EMBEDDING_DIMENSIONS:512}
+    kafka:
+      topic: ${AITUTOR_COURSE_SEARCH_KAFKA_TOPIC:course.search.changes}
+      group-id: ${AITUTOR_COURSE_SEARCH_KAFKA_GROUP_ID:course-search-sync}
 
 # ========= 反爬虫 / 接口频控（可选，不配置时使用代码内置默认值） =========
 # 修改后重启后端生效；阈值需结合校园 NAT、实际并发量调整。

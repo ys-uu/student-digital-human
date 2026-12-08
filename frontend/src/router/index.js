@@ -75,6 +75,12 @@ const router = createRouter({
       meta: { roles: ['student'] }
     },
     {
+      path: '/demo/keyword-rank-search',
+      name: 'keyword-rank-search-demo',
+      component: () => import('@/views/demo/KeywordRankSearchDemo.vue'),
+      meta: { roles: ['student', 'teacher', 'admin'] }
+    },
+    {
       path: '/courses',
       name: 'student-enrollment',
       component: () => import('@/views/student/Classes.vue'),

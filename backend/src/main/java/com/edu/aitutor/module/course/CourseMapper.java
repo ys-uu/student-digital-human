@@ -1,6 +1,7 @@
 package com.edu.aitutor.module.course;
 
 import com.edu.aitutor.module.course.CourseData.CustomCourse;
+import com.edu.aitutor.module.course.CourseData.CourseIndexDocument;
 import com.edu.aitutor.module.course.CourseData.NewCourse;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import com.edu.aitutor.module.course.CourseData.ReactionType;
@@ -57,6 +58,36 @@ public interface CourseMapper {
     List<PublishedCourse> recall(@Param("studentId") long studentId, @Param("subjectType") Integer subjectType,
                                  @Param("courseIds") List<String> courseIds, @Param("preferredSubjects") List<Integer> preferredSubjects,
                                  @Param("popularFirst") boolean popularFirst, @Param("limit") int limit);
+
+    @Select("""
+            select c.id, c.course_name, c.subject_type, c.college, c.intro, teacher.real_name as teacher_name
+            from teacher_custom_course c
+            join sys_user teacher on teacher.id = c.teacher_id and teacher.status = 1 and teacher.is_deleted = 0
+            where c.published_at is not null
+            order by c.id
+            """)
+    List<CourseIndexDocument> publishedCoursesForIndex();
+
+    @Select("""
+            select c.id, c.course_name, c.subject_type, c.college, c.intro, teacher.real_name as teacher_name
+            from teacher_custom_course c
+            join sys_user teacher on teacher.id = c.teacher_id and teacher.status = 1 and teacher.is_deleted = 0
+            where c.id = #{courseId} and c.published_at is not null
+            """)
+    CourseIndexDocument publishedCourseForIndex(@Param("courseId") long courseId);
+
+    @Select("select id from teacher_custom_course where teacher_id = #{teacherId} order by id")
+    List<Long> courseIdsForTeacher(@Param("teacherId") long teacherId);
+
+    @Select("""
+            <script>
+            select
+            """ + PUBLIC_COLUMNS + ", 0 as heat, " + SELECTED_COUNT + STUDENT_STATES + PUBLIC_FROM + """
+            where c.published_at is not null and c.id in
+            <foreach collection="courseIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<PublishedCourse> searchResults(@Param("studentId") long studentId, @Param("courseIds") List<String> courseIds);
 
     @Select("select " + PUBLIC_COLUMNS + ", 0 as heat, " + SELECTED_COUNT + STUDENT_STATES + PUBLIC_FROM
             + "where c.id = #{courseId} and c.published_at is not null")

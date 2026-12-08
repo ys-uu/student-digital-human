@@ -1,6 +1,60 @@
 <template>
   <section class="enrollment-panel course-section">
     <div class="section-heading">
+      <h2>搜索已发布课程</h2>
+      <div class="course-actions">
+        <el-autocomplete v-model="searchKeyword" clearable maxlength="100" :fetch-suggestions="loadSearchSuggestions"
+          :debounce="300" :trigger-on-focus="false" placeholder="输入课程、教师或简介关键词"
+          aria-label="课程搜索关键词" @keyup.enter="searchCourses()" @select="selectSearchSuggestion" />
+        <el-select v-model="searchSubjectType" clearable placeholder="全部学科" aria-label="搜索学科筛选">
+          <el-option v-for="(subject, index) in courseSubjects" :key="subject" :label="subject" :value="index + 1" />
+        </el-select>
+        <el-button type="primary" :loading="searchLoading" :disabled="!searchKeyword.trim()" @click="searchCourses()">
+          搜索
+        </el-button>
+      </div>
+    </div>
+    <p v-if="searchError" role="status">{{ searchError }}</p>
+    <p v-else-if="searched && !searchResults.length && !searchLoading">没有找到匹配课程</p>
+    <div v-loading="searchLoading" class="course-grid" :aria-busy="searchLoading">
+      <button v-for="result in searchResults" :key="result.course.id" type="button" class="course-card"
+        @click="openCourse(result.course.id)">
+        <strong>
+          <template v-if="fieldHighlights(result, 'courseName').length">
+            <template v-for="(segment, index) in fieldHighlights(result, 'courseName')" :key="index">
+              <mark v-if="segment.matched">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
+            </template>
+          </template>
+          <template v-else>{{ result.course.courseName }}</template>
+        </strong>
+        <span>{{ result.course.teacherName }} · {{ courseSubjects[result.course.subjectType - 1] }} ·
+          {{ result.course.selectedCount }} 人已选</span>
+        <span v-if="fieldHighlights(result, 'intro').length" class="course-match">
+          <template v-for="(segment, index) in fieldHighlights(result, 'intro')" :key="index">
+            <mark v-if="segment.matched">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template>
+          </template>
+        </span>
+      </button>
+    </div>
+    <div v-if="searched && searchTotal > 0" class="search-pagination">
+      <span>共找到 {{ searchTotal }} 门课程，共 {{ searchPageCount }} 页</span>
+      <nav class="page-buttons" aria-label="课程搜索分页">
+        <el-button size="small" :disabled="searchLoading || currentSearchPage === 0"
+          @click="searchCourses(currentSearchPage - 1)">上一页</el-button>
+        <el-button v-for="page in visibleSearchPages" :key="page" size="small"
+          :type="page === currentSearchPage + 1 ? 'primary' : 'default'"
+          :aria-current="page === currentSearchPage + 1 ? 'page' : undefined"
+          :disabled="searchLoading" @click="searchCourses(page - 1)">
+          {{ page }}
+        </el-button>
+        <el-button size="small" :disabled="searchLoading || currentSearchPage + 1 >= searchPageCount"
+          @click="searchCourses(currentSearchPage + 1)">下一页</el-button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="enrollment-panel course-section">
+    <div class="section-heading">
       <h2>热门课程推荐</h2>
       <div class="course-actions">
         <el-select v-model="subjectType" clearable placeholder="全部学科" aria-label="按学科筛选">
@@ -65,10 +119,10 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { courseSubjects, getCourseRecommendations, getPublishedCourse, listSelectedCourses, setCourseReaction } from '@/api/v1/courses'
+import { courseSubjects, getCourseRecommendations, getPublishedCourse, listSelectedCourses, searchPublishedCourses, setCourseReaction, suggestPublishedCourses } from '@/api/v1/courses'
 import { enrollmentError } from '@/api/v1/enrollment'
 import { flushTracking, track, trackingSessionId } from '@/utils/track'
 
@@ -77,6 +131,22 @@ const router = useRouter()
 const subjectType = ref(null)
 const courses = ref([])
 const selectedCourses = ref([])
+const searchKeyword = ref('')
+const searchSubjectType = ref(null)
+const searchResults = ref([])
+const searchTotal = ref(0)
+const currentSearchPage = ref(0)
+const searchPageSize = 8
+const searchPageCount = computed(() => Math.ceil(searchTotal.value / searchPageSize))
+const visibleSearchPages = computed(() => {
+  const count = searchPageCount.value
+  const current = currentSearchPage.value + 1
+  const start = Math.max(1, Math.min(current - 2, count - 4))
+  return Array.from({ length: Math.min(5, count) }, (_, index) => start + index)
+})
+const searchLoading = ref(false)
+const searchError = ref('')
+const searched = ref(false)
 const courseList = ref(null)
 const preview = ref(null)
 const open = ref(false)
@@ -91,6 +161,8 @@ let observer
 let listVersion = 0
 let selectedVersion = 0
 let previewVersion = 0
+let searchVersion = 0
+let suggestionVersion = 0
 let stayCourseId = null
 let stayStartedAt = null
 let stayMs = 0
@@ -167,6 +239,66 @@ async function loadRecommendations() {
 async function refreshRecommendations() {
   await flushTracking()
   await loadRecommendations()
+}
+
+function fieldHighlights(result, field) {
+  return result.highlights.find((highlight) => highlight.field === field)?.segments || []
+}
+
+async function searchCourses(page = 0) {
+  const keyword = searchKeyword.value.trim()
+  if (!keyword) return
+  const version = ++searchVersion
+  searchLoading.value = true
+  searchError.value = ''
+  searched.value = true
+  if (page === 0) {
+    searchResults.value = []
+    searchTotal.value = 0
+  }
+  try {
+    const result = await searchPublishedCourses(
+      keyword, searchSubjectType.value || undefined, page, searchPageSize
+    )
+    if (version !== searchVersion) return
+    searchResults.value = result.results
+    searchTotal.value = result.total
+    currentSearchPage.value = page
+  } catch (error) {
+    if (version !== searchVersion) return
+    searchError.value = enrollmentError(error)
+    if (page === 0) {
+      searchResults.value = []
+      searchTotal.value = 0
+    }
+  } finally {
+    if (version === searchVersion) searchLoading.value = false
+  }
+}
+
+async function loadSearchSuggestions(keyword, callback) {
+  const query = keyword.trim()
+  const version = ++suggestionVersion
+  if (!query) {
+    callback([])
+    return
+  }
+  try {
+    const suggestions = await suggestPublishedCourses(query, searchSubjectType.value || undefined)
+    if (version !== suggestionVersion) return
+    searchError.value = ''
+    callback(suggestions.map((value) => ({ value })))
+  } catch (error) {
+    if (version === suggestionVersion) {
+      searchError.value = enrollmentError(error)
+      callback([])
+    }
+  }
+}
+
+function selectSearchSuggestion(suggestion) {
+  searchKeyword.value = suggestion.value
+  searchCourses()
 }
 
 async function loadSelected() {
@@ -275,6 +407,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   previewVersion++
+  searchVersion++
   observer?.disconnect()
   finishStay()
   flushTracking()
@@ -289,11 +422,16 @@ onUnmounted(() => {
 .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .course-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .course-actions .el-select { width: 126px; }
+.course-actions .el-input, .course-actions .el-autocomplete { width: min(360px, 70vw); margin-top: 0; }
 .course-actions .el-button { margin-left: 0; }
 .course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 10px; margin-top: 12px; }
 .course-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--el-border-color); border-radius: 8px; color: inherit; background: var(--el-fill-color-light); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .course-card:hover, .course-card:focus-visible { border-color: var(--el-color-primary); }
 .course-card span, .course-meta { color: var(--el-text-color-secondary); }
+.course-match { font-size: 13px; }
+.course-match mark, .course-card strong mark { color: var(--el-color-primary); background: transparent; font-weight: 700; }
+.search-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; }
+.page-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .course-intro { white-space: pre-wrap; overflow-wrap: anywhere; }
 .el-input { margin-top: 8px; }
 </style>

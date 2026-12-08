@@ -3,6 +3,7 @@ package com.edu.aitutor.module.course;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.module.course.CourseData.CustomCourse;
+import com.edu.aitutor.module.course.CourseData.CourseCursorPage;
 import com.edu.aitutor.module.course.CourseData.NewCourse;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import com.edu.aitutor.module.course.CourseData.Reaction;
@@ -10,6 +11,7 @@ import com.edu.aitutor.module.course.CourseData.ReactionType;
 import com.edu.aitutor.module.enrollment.mapper.EnrollmentMapper;
 import com.edu.aitutor.module.track.dto.TrackEventItem;
 import com.edu.aitutor.module.track.service.TrackService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,17 +24,40 @@ public class CourseService {
     private final EnrollmentMapper enrollment;
     private final TrackService tracking;
     private final CourseRecommendationService recommendations;
+    private final CourseSearchService search;
+    private final ApplicationEventPublisher events;
 
     public CourseService(CourseMapper courses, EnrollmentMapper enrollment, TrackService tracking,
-                         CourseRecommendationService recommendations) {
+                         CourseRecommendationService recommendations, CourseSearchService search,
+                         ApplicationEventPublisher events) {
         this.courses = courses;
         this.enrollment = enrollment;
         this.tracking = tracking;
         this.recommendations = recommendations;
+        this.search = search;
+        this.events = events;
     }
 
     public List<PublishedCourse> recommendations(long studentId, Integer subjectType) {
         return recommendations.recommend(studentId, subjectType);
+    }
+
+    public CourseData.CourseSearchPage searchPublishedCourses(long studentId, String keyword, Integer subjectType,
+                                                               int page, int size) {
+        return search.search(studentId, keyword, subjectType, page, size);
+    }
+
+    public CourseCursorPage searchPublishedCoursesAfter(long studentId, String keyword, Integer subjectType,
+                                                        int size, String cursor) {
+        return search.searchAfter(studentId, keyword, subjectType, size, cursor);
+    }
+
+    public void closePublishedCourseSearchCursor(long studentId, String cursor) {
+        search.closeCursor(studentId, cursor);
+    }
+
+    public List<String> suggestPublishedCourses(long studentId, String keyword, Integer subjectType) {
+        return search.suggest(studentId, keyword, subjectType);
     }
 
     public PublishedCourse publishedCourse(long studentId, long courseId) {
@@ -63,6 +88,7 @@ public class CourseService {
         courses.setPublication(teacherId, courseId, published);
         CustomCourse course = courses.ownedCourse(teacherId, courseId);
         if (course == null) throw new BusinessException(ErrorCode.NOT_FOUND, "未找到你的自建课程");
+        events.publishEvent(new CoursePublicationChanged(courseId));
         return course;
     }
 
