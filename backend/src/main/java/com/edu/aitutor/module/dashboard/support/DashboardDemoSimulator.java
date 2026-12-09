@@ -1,17 +1,16 @@
 package com.edu.aitutor.module.dashboard.support;
 
-import com.edu.aitutor.framework.log.TraceContext;
+import com.edu.aitutor.framework.log.MdcTaskDecorator;
 import com.edu.aitutor.module.dashboard.mapper.DashboardMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -41,7 +40,7 @@ public class DashboardDemoSimulator {
 
     private final DashboardMapper dashboardMapper;
     private final AtomicLong tick = new AtomicLong();
-    private ScheduledExecutorService scheduler;
+    private ThreadPoolTaskScheduler scheduler;
 
     public DashboardDemoSimulator(DashboardMapper dashboardMapper) {
         this.dashboardMapper = dashboardMapper;
@@ -54,21 +53,21 @@ public class DashboardDemoSimulator {
         } catch (Exception e) {
             log.warn("演示模拟器初始化当天统计失败", e);
         }
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread thread = new Thread(r, "dashboard-demo-simulator");
-            thread.setDaemon(true);
-            return thread;
-        });
-        // 演示模拟器独立调度：包装后每次执行携带 traceId，异常日志可按链路串联
-        scheduler.scheduleAtFixedRate(TraceContext.wrap((Runnable) this::tickSafely),
-                TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
+        scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("dashboard-demo-simulator");
+        scheduler.setDaemon(true);
+        // 演示模拟器独立调度：装饰器在每次执行时生成 traceId，异常日志可按链路串联
+        scheduler.setTaskDecorator(new MdcTaskDecorator());
+        scheduler.initialize();
+        scheduler.scheduleAtFixedRate(this::tickSafely, Duration.ofSeconds(TICK_SECONDS));
         log.info("数据大屏演示模拟器已启动，每 {} 秒产生一次模拟数据", TICK_SECONDS);
     }
 
     @PreDestroy
     public void stop() {
         if (scheduler != null) {
-            scheduler.shutdownNow();
+            scheduler.shutdown();
         }
     }
 
