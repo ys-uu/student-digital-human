@@ -1,6 +1,6 @@
 package com.edu.aitutor.module.course;
 
-import com.edu.aitutor.framework.log.TraceContext;
+import com.edu.aitutor.framework.log.MdcTaskDecorator;
 import com.edu.aitutor.module.course.CourseFeatureMapper.WindowSignal;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +8,7 @@ import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -17,8 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.SynchronousQueue;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -58,8 +57,7 @@ public class CourseFeatureStore {
     private final StringRedisTemplate redis;
     private final HashOperations<String, String, String> hashes;
     private final ObjectMapper json;
-    private final ThreadPoolExecutor onlineReads = new ThreadPoolExecutor(0, 4, 15, TimeUnit.SECONDS,
-            new SynchronousQueue<>(), task -> new Thread(task, "course-feature-read"));
+    private final ThreadPoolTaskExecutor onlineReads = createOnlineReads();
     private long lastEventId = -1;
     private long lastRefresh;
     private long nextWarning;
@@ -69,6 +67,26 @@ public class CourseFeatureStore {
         this.redis = redis;
         this.hashes = redis.opsForHash();
         this.json = json;
+    }
+
+    /**
+     * 读取快照的专用线程池：核心 0 + SynchronousQueue，突发最多 4 个线程，满了直接拒绝，
+     * 由 {@link #read(long)} 兜底返回空特征，绝不阻塞业务线程。
+     *
+     * <p>用 Spring 的 {@link ThreadPoolTaskExecutor} 而不是原生 {@code ThreadPoolExecutor}，
+     * 是为了能装配 {@link MdcTaskDecorator}：traceId 在提交时快照、在工作线程恢复，日志链路不断。
+     */
+    private static ThreadPoolTaskExecutor createOnlineReads() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(0);
+        executor.setMaxPoolSize(4);
+        executor.setKeepAliveSeconds(15);
+        executor.setQueueCapacity(0);   // 0 → SynchronousQueue，不排队、满载即拒绝
+        executor.setThreadNamePrefix("course-feature-read");
+        executor.setTaskDecorator(new MdcTaskDecorator());
+        executor.setWaitForTasksToCompleteOnShutdown(false);   // 关闭时直接中断，等价原 shutdownNow
+        executor.initialize();
+        return executor;
     }
 
     @Scheduled(fixedDelayString = "${job.course-feature.fixed-delay-ms:2000}")
@@ -99,7 +117,7 @@ public class CourseFeatureStore {
 
     public Features read(long studentId) {
         try {
-            return onlineReads.submit(TraceContext.wrap(() -> readSnapshot(studentId)))
+            return onlineReads.submit(() -> readSnapshot(studentId))
                     .get(120, TimeUnit.MILLISECONDS);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
@@ -111,7 +129,7 @@ public class CourseFeatureStore {
 
     @PreDestroy
     void stopOnlineReads() {
-        onlineReads.shutdownNow();
+        onlineReads.shutdown();
     }
 
     private Features readSnapshot(long studentId) {

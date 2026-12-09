@@ -1,22 +1,21 @@
 package com.edu.aitutor.module.dashboard.websocket;
 
 import com.edu.aitutor.common.Result;
-import com.edu.aitutor.framework.log.TraceContext;
+import com.edu.aitutor.framework.log.MdcTaskDecorator;
 import com.edu.aitutor.module.dashboard.service.DashboardService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
+import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 数据大屏实时推送通道（/ws/dashboard）。
@@ -33,7 +32,7 @@ public class DashboardWebSocketHandler extends TextWebSocketHandler {
     private final DashboardService dashboardService;
     /** Spring Boot 4 默认装配 Jackson 3，这里直接使用 Jackson 2 实例序列化推送报文 */
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private ScheduledExecutorService scheduler;
+    private ThreadPoolTaskScheduler scheduler;
 
     public DashboardWebSocketHandler(DashboardService dashboardService) {
         this.dashboardService = dashboardService;
@@ -41,20 +40,20 @@ public class DashboardWebSocketHandler extends TextWebSocketHandler {
 
     @PostConstruct
     public void start() {
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread thread = new Thread(r, "dashboard-ws-push");
-            thread.setDaemon(true);
-            return thread;
-        });
-        // 独立推送任务，无 HTTP 入口：包装后每次执行生成/携带 traceId，结束 finally 清理
-        scheduler.scheduleAtFixedRate(TraceContext.wrap((Runnable) this::pushSafely),
-                PUSH_INTERVAL_SECONDS, PUSH_INTERVAL_SECONDS, TimeUnit.SECONDS);
+        scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("dashboard-ws-push");
+        scheduler.setDaemon(true);
+        // 独立推送任务，无 HTTP 入口：装饰器在每次执行时生成 traceId，结束 finally 清理
+        scheduler.setTaskDecorator(new MdcTaskDecorator());
+        scheduler.initialize();
+        scheduler.scheduleAtFixedRate(this::pushSafely, Duration.ofSeconds(PUSH_INTERVAL_SECONDS));
     }
 
     @PreDestroy
     public void stop() {
         if (scheduler != null) {
-            scheduler.shutdownNow();
+            scheduler.shutdown();
         }
     }
 
