@@ -22,7 +22,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-demo-db.ps1
 
 命令会重建 `aitutor-team-demo` 项目的 MySQL、MongoDB 和 Redis。个人库继续使用原来的配置和数据卷。**每次同步都会覆盖演示库中上次联调产生的数据**，适合拉取新代码后或答辩前恢复统一场景。
 
-在 IDEA 后端启动配置的 **Active profiles** 填 `dev,demo-db`，再启动后端。该配置将三个数据服务切换到 `127.0.0.1` 的 `13306`（MySQL）、`37017`（MongoDB）和 `16379`（Redis）。RabbitMQ、MinIO 等继续使用 `dev` 配置。切回个人库时，把 **Active profiles** 改回 `dev` 并重启后端。切换数据库或重新同步后，请退出当前账号并重新登录。
+在 IDEA 后端启动配置的 **Active profiles** 填 `dev,demo-db`，再启动后端。该配置将三个数据服务切换到 `127.0.0.1` 的 `13306`（MySQL）、`37017`（MongoDB）和 `16379`（Redis）。RabbitMQ 已随 Kafka 迁移移除，其余依赖（MinIO 等）继续使用 `dev` 配置。切回个人库时，把 **Active profiles** 改回 `dev` 并重启后端。切换数据库或重新同步后，请退出当前账号并重新登录。
 
 演示账号密码均为 `12345678`。管理员 `DEMO_ADMIN` 可查看大屏，教师 `T20001` 和学生 `S2024001` 可查看预置的「数据结构」私信并继续发送消息。大屏近 30 天数据以同步当天为基准生成。
 
