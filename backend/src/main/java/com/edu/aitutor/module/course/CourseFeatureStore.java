@@ -1,6 +1,7 @@
 package com.edu.aitutor.module.course;
 
 import com.edu.aitutor.framework.log.MdcTaskDecorator;
+import com.edu.aitutor.framework.schedule.ScheduledTaskGuard;
 import com.edu.aitutor.module.course.CourseFeatureMapper.WindowSignal;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +27,8 @@ import java.util.concurrent.TimeoutException;
 public class CourseFeatureStore {
     private static final String KEY = "course:{recommendation}:snapshot";
     private static final String ITEMS = "items";
+    /** 退避标识：数据库不可用时远程 2s 一次的白跑要按它退避 */
+    private static final String REFRESH_TASK = "course-feature-refresh";
     private static final long MINUTE = 60_000L;
     private static final long IDLE_REFRESH_MS = 15_000;
     private static final DefaultRedisScript<Long> PUBLISH = new DefaultRedisScript<>("""
@@ -57,16 +60,19 @@ public class CourseFeatureStore {
     private final StringRedisTemplate redis;
     private final HashOperations<String, String, String> hashes;
     private final ObjectMapper json;
+    private final ScheduledTaskGuard taskGuard;
     private final ThreadPoolTaskExecutor onlineReads = createOnlineReads();
     private long lastEventId = -1;
     private long lastRefresh;
     private long nextWarning;
 
-    public CourseFeatureStore(CourseFeatureMapper mapper, StringRedisTemplate redis, ObjectMapper json) {
+    public CourseFeatureStore(CourseFeatureMapper mapper, StringRedisTemplate redis, ObjectMapper json,
+                              ScheduledTaskGuard taskGuard) {
         this.mapper = mapper;
         this.redis = redis;
         this.hashes = redis.opsForHash();
         this.json = json;
+        this.taskGuard = taskGuard;
     }
 
     /**
@@ -91,9 +97,16 @@ public class CourseFeatureStore {
 
     @Scheduled(fixedDelayString = "${job.course-feature.fixed-delay-ms:2000}")
     public void refresh() {
+        // 数据库/Redis 不可用时进入退避：跳过执行而不是每 2 秒白跑一次（日志也随之收敛）
+        if (!taskGuard.allow(REFRESH_TASK)) {
+            return;
+        }
         long now = System.currentTimeMillis();
         try {
             long eventId = mapper.latestEventId();
+            // 能查到事件就说明数据库已经恢复：先清退避状态，再判断是否需要重建快照。
+            // 否则「无新事件 → 提前 return」会让退避状态永远清不掉，库好了也一直按 60s 跑。
+            taskGuard.recordSuccess(REFRESH_TASK);
             if (eventId == lastEventId && now - lastRefresh < IDLE_REFRESH_MS) return;
             Map<String, Item> items = new HashMap<>();
             Map<Long, Map<Integer, Double>> interests = new HashMap<>();
@@ -111,7 +124,8 @@ public class CourseFeatureStore {
             lastEventId = eventId;
             lastRefresh = now;
         } catch (RuntimeException error) {
-            warn("刷新课程实时特征失败", error);
+            // 首次失败带堆栈，之后每次退避只打一行摘要（连续次数 / 根因 / SQLState）
+            taskGuard.recordFailure(REFRESH_TASK, "刷新课程实时特征失败", error);
         }
     }
 

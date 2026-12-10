@@ -2,6 +2,7 @@ package com.edu.aitutor.module.course;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
+import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.module.course.CourseData.CourseHighlight;
 import com.edu.aitutor.module.course.CourseData.CourseHighlightSegment;
 import com.edu.aitutor.module.course.CourseData.CourseIndexDocument;
@@ -324,10 +325,23 @@ public class CourseSearchService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void initializeOnStartup() {
+        // 启动回灌发生在 main 线程，没有任何 HTTP 入口为它生成 traceId。
+        // 这里主动生成一个，保证「一次启动回灌」的所有批次日志能按同一个 id 串起来；
+        // job= 是给后台任务用的检索锚点，日志里按关键字 startup-course-reindex 即可过滤。
+        boolean owner = TraceContext.get() == null;
+        if (owner) {
+            TraceContext.getOrGenerate();
+        }
         try {
+            log.info("课程 ES 启动回灌开始 job=startup-course-reindex traceId={}", TraceContext.get());
             ensureInitialized();
+            log.info("课程 ES 启动回灌结束 job=startup-course-reindex traceId={}", TraceContext.get());
         } catch (RestClientException error) {
-            log.error("课程 ES 启动回灌失败，首次搜索时将重试", error);
+            log.error("课程 ES 启动回灌失败 job=startup-course-reindex，首次搜索时将重试", error);
+        } finally {
+            if (owner) {
+                TraceContext.clear();
+            }
         }
     }
 

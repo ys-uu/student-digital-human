@@ -155,3 +155,12 @@ aitutor:
 logging:
   file:
     path: ${LOG_DIR:./logs}
+
+# ========= 写接口业务日志校验 =========
+# enabled：是否统计并检查写接口有没有输出业务日志；
+# enforce：缺失时是否直接返回 9999。事务在切面校验前已提交，生产开启会把
+#          「实际成功」的请求报成失败，因此只建议开发/测试置 true。
+log:
+  biz-check:
+    enabled: true
+    enforce: true

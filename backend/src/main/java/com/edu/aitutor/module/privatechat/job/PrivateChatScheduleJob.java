@@ -1,6 +1,7 @@
 package com.edu.aitutor.module.privatechat.job;
 
 import com.edu.aitutor.framework.config.SchedulingProperties;
+import com.edu.aitutor.framework.schedule.ScheduledTaskGuard;
 import com.edu.aitutor.module.privatechat.service.OnlineUserService;
 import com.edu.aitutor.module.privatechat.service.OnlineUserService.StaleSessionCleanupResult;
 import org.slf4j.Logger;
@@ -37,13 +38,19 @@ public class PrivateChatScheduleJob {
 
     private static final Logger log = LoggerFactory.getLogger(PrivateChatScheduleJob.class);
 
+    /** 退避护栏里的任务名：必须与 allow/recordSuccess/recordFailure 使用同一字符串 */
+    public static final String CLEANUP_TASK = "private-chat-stale-cleanup";
+
     private final OnlineUserService onlineUserService;
     private final SchedulingProperties schedulingProperties;
+    private final ScheduledTaskGuard taskGuard;
 
     public PrivateChatScheduleJob(OnlineUserService onlineUserService,
-                                  SchedulingProperties schedulingProperties) {
+                                  SchedulingProperties schedulingProperties,
+                                  ScheduledTaskGuard taskGuard) {
         this.onlineUserService = onlineUserService;
         this.schedulingProperties = schedulingProperties;
+        this.taskGuard = taskGuard;
     }
 
     /**
@@ -58,8 +65,12 @@ public class PrivateChatScheduleJob {
      * <ul>
      *   <li>没有清理任何连接：{@code debug}；</li>
      *   <li>清理了连接：{@code info}，带扫描数、清理数与耗时；</li>
-     *   <li>执行失败：{@code warn}，带失败原因。</li>
+     *   <li>执行失败：首次 {@code warn} + 堆栈，之后按退避节奏只打一行摘要；</li>
+     *   <li>退避期内跳过：{@code debug}，默认级别不落盘。</li>
      * </ul>
+     *
+     * <p>退避：失败后 15s→30s→60s 拉长重试间隔（{@link ScheduledTaskGuard}），
+     * Redis/数据库恢复后第一次成功即清除状态并打一条恢复日志，无需重启服务。
      */
     @Scheduled(
             fixedDelayString = "${aitutor.scheduling.private-chat.stale-session-cleanup.fixed-delay:15000}",
@@ -68,22 +79,32 @@ public class PrivateChatScheduleJob {
         if (!isEnabled()) {
             return;
         }
+        // 冷却期内直接跳过：依赖不可用时不要每 15 秒白跑一次，也别把日志刷满
+        if (!taskGuard.allow(CLEANUP_TASK)) {
+            return;
+        }
 
         StaleSessionCleanupResult result;
         try {
             result = onlineUserService.evictStaleLocalSessions();
         } catch (Exception e) {
             // 兜底：Service 内部已捕获大部分异常，这里保证异常不会抛到调度线程
-            log.warn("私信半开连接清理任务执行失败：{}", e.getMessage(), e);
+            taskGuard.recordFailure(CLEANUP_TASK, "私信半开连接清理任务执行失败", e);
             return;
         }
 
         if (result == null) {
+            taskGuard.recordSuccess(CLEANUP_TASK);
             return;
         }
         if (!result.success()) {
-            log.warn("私信半开连接清理任务执行失败：{}, 耗时 {} ms", result.errorMessage(), result.elapsedMs());
-        } else if (result.removedSessions() > 0) {
+            taskGuard.recordFailure(CLEANUP_TASK, "私信半开连接清理任务执行失败",
+                    new IllegalStateException(result.errorMessage()));
+            return;
+        }
+        // 成功即清退避状态（若此前失败过，这里会打一条恢复日志）
+        taskGuard.recordSuccess(CLEANUP_TASK);
+        if (result.removedSessions() > 0) {
             log.info("私信半开连接清理完成：扫描 {} 个连接，清理 {} 个，耗时 {} ms",
                     result.scannedSessions(), result.removedSessions(), result.elapsedMs());
         } else {
