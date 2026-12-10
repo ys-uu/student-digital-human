@@ -34,6 +34,8 @@ class OperationLogAspectTest {
         aspect = new OperationLogAspect();
         ReflectionTestUtils.setField(aspect, "operationLogService", mock(OperationLogService.class));
         ReflectionTestUtils.setField(aspect, "bizCheckEnabled", true);
+        // 默认生产语义是「只告警不拦截」，强制拦截只在开发/测试打开；本类默认按强制模式验证原有行为
+        ReflectionTestUtils.setField(aspect, "bizCheckEnforce", true);
 
         annotation = mock(OperationLog.class);
         when(annotation.title()).thenReturn("测试操作");
@@ -73,6 +75,15 @@ class OperationLogAspectTest {
     @Test
     void skipsCheckWhenSwitchOff() throws Throwable {
         ReflectionTestUtils.setField(aspect, "bizCheckEnabled", false);
+        ProceedingJoinPoint joinPoint = newJoinPoint("ok");
+
+        assertEquals("ok", aspect.around(joinPoint, annotation));
+    }
+
+    @Test
+    void warnsButPassesWhenEnforceDisabled() throws Throwable {
+        // 生产默认：事务已提交，缺业务日志只告警，不能把成功请求报成失败
+        ReflectionTestUtils.setField(aspect, "bizCheckEnforce", false);
         ProceedingJoinPoint joinPoint = newJoinPoint("ok");
 
         assertEquals("ok", aspect.around(joinPoint, annotation));

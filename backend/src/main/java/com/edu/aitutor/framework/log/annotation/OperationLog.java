@@ -18,6 +18,7 @@ public @interface OperationLog {
     /** 业务类型，默认其他 */
     BusinessType businessType() default BusinessType.OTHER;
 
+
     /** 是否记录请求参数；登录、改密等含敏感信息的接口设为 false */
     boolean saveParam() default true;
 

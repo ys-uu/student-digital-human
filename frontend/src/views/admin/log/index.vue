@@ -9,14 +9,15 @@
     · 原则五 反馈：查询按钮 loading、表格 loading 骨架、成功/失败有文案
     · 坑 3 四态：每个 Tab 都覆盖 加载 / 空 / 错误 / 正常 四态
     · 坑 4 无障碍：label 绑定、alt、Tab 可达、可点区域 ≥44px、aria-live
-    · 日志规范：操作日志列与 docs 字段表一一对应；运行日志支持 traceId 检索
+    · 审计：操作/登录日志支持时间范围、操作人、结果、IP 过滤
+    · 运行日志：结构化条目 + 检索完整性提示 + 加载更早
   -----------------------------------------------------------------------------
 -->
 <template>
   <div class="es-page">
     <PageHeader
       title="日志管理"
-      description="查询登录日志、操作日志与运行日志。运行日志支持用响应头 X-Trace-Id 串联同一次请求。"
+      description="查询登录日志、操作日志与运行日志。运行日志支持跨分片检索，并如实标注扫描范围。"
       :breadcrumb="breadcrumb"
       back-to="/admin"
       back-text="返回工作台" />
@@ -32,11 +33,11 @@
                 v-model="loginQuery.account"
                 placeholder="如 T20002"
                 clearable
-                class="w-200"
+                class="w-180"
                 @keyup.enter="searchLogin" />
             </FilterField>
             <FilterField label="登录结果" for-id="filter-login-result">
-              <el-select id="filter-login-result" v-model="loginQuery.loginResult" placeholder="全部" clearable class="w-160">
+              <el-select id="filter-login-result" v-model="loginQuery.loginResult" placeholder="全部" clearable class="w-140">
                 <el-option label="成功" :value="1" />
                 <el-option label="失败" :value="0" />
               </el-select>
@@ -47,8 +48,28 @@
                 v-model="loginQuery.traceId"
                 placeholder="如 a1b2c3d4e5f60718"
                 clearable
-                class="w-220"
+                class="w-200"
                 @keyup.enter="searchLogin" />
+            </FilterField>
+            <FilterField label="IP" for-id="filter-login-ip" hint="精确匹配登录来源 IP">
+              <el-input
+                id="filter-login-ip"
+                v-model="loginQuery.ip"
+                placeholder="如 127.0.0.1"
+                clearable
+                class="w-160"
+                @keyup.enter="searchLogin" />
+            </FilterField>
+            <FilterField label="时间范围" for-id="filter-login-range">
+              <el-date-picker
+                id="filter-login-range"
+                v-model="loginRange"
+                type="datetimerange"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                range-separator="至"
+                start-placeholder="开始时间"
+                end-placeholder="结束时间"
+                class="w-360" />
             </FilterField>
           </FilterBar>
 
@@ -63,7 +84,7 @@
             <EmptyState
               v-else-if="!login.list.length"
               title="暂无登录记录"
-              description="当前筛选条件下没有登录日志。可以调整账号或结果筛选后重试。"
+              description="当前筛选条件下没有登录日志。可以调整账号、结果或时间范围后重试。"
               action-text="重置筛选"
               @action="resetLogin" />
 
@@ -129,12 +150,27 @@
                 v-model="opQuery.title"
                 placeholder="如 发布学习计划"
                 clearable
-                class="w-240"
+                class="w-200"
                 @keyup.enter="searchOperation" />
             </FilterField>
             <FilterField label="业务类型" for-id="filter-op-type">
-              <el-select id="filter-op-type" v-model="opQuery.businessType" placeholder="全部" clearable class="w-160">
+              <el-select id="filter-op-type" v-model="opQuery.businessType" placeholder="全部" clearable class="w-130">
                 <el-option v-for="(label, value) in businessTypeMap" :key="value" :label="label" :value="Number(value)" />
+              </el-select>
+            </FilterField>
+            <FilterField label="操作人 ID" for-id="filter-op-user">
+              <el-input
+                id="filter-op-user"
+                v-model="opQuery.userId"
+                placeholder="如 10086"
+                clearable
+                class="w-140"
+                @keyup.enter="searchOperation" />
+            </FilterField>
+            <FilterField label="结果" for-id="filter-op-status">
+              <el-select id="filter-op-status" v-model="opQuery.status" placeholder="全部" clearable class="w-130">
+                <el-option label="成功" :value="1" />
+                <el-option label="异常" :value="0" />
               </el-select>
             </FilterField>
             <FilterField label="TraceId" for-id="filter-op-trace" hint="按链路ID精确匹配，也可直接点击表格中的值">
@@ -143,8 +179,19 @@
                 v-model="opQuery.traceId"
                 placeholder="如 a1b2c3d4e5f60718"
                 clearable
-                class="w-220"
+                class="w-200"
                 @keyup.enter="searchOperation" />
+            </FilterField>
+            <FilterField label="时间范围" for-id="filter-op-range">
+              <el-date-picker
+                id="filter-op-range"
+                v-model="opRange"
+                type="datetimerange"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                range-separator="至"
+                start-placeholder="开始时间"
+                end-placeholder="结束时间"
+                class="w-360" />
             </FilterField>
           </FilterBar>
 
@@ -159,7 +206,7 @@
             <EmptyState
               v-else-if="!op.list.length"
               title="暂无操作记录"
-              description="只有标注了 @OperationLog 且成功调用的写接口会产生操作日志。可调整标题或类型后重试。"
+              description="只有标注了 @OperationLog 且成功调用的写接口会产生操作日志。可调整标题、操作人或时间范围后重试。"
               action-text="重置筛选"
               @action="resetOperation" />
 
@@ -235,55 +282,108 @@
 
         <!-- ==================== 运行日志 ==================== -->
         <el-tab-pane label="运行日志" name="error">
-          <FilterBar :loading="errorState.loading" @submit="fetchErrors" @reset="resetErrors">
-            <FilterField label="日志文件" for-id="filter-error-file" hint="默认当前文件；历史文件按天滚动，保留期见提示">
+          <FilterBar :loading="errorState.loading" @submit="searchErrors" @reset="resetErrors">
+            <FilterField label="日志文件" for-id="filter-error-file" hint="选择日期时优先按日期跨分片检索">
               <el-select
                 id="filter-error-file"
                 v-model="errorFile"
                 filterable
                 placeholder="当前日志"
-                class="w-280"
-                @change="fetchErrors">
+                class="w-240"
+                @change="fetchErrors()">
                 <el-option v-for="f in logFiles" :key="f.name" :label="fileLabel(f)" :value="f.name" />
               </el-select>
             </FilterField>
-            <FilterField
-              label="关键字 / traceId"
-              for-id="filter-error-keyword"
-              hint="浏览器响应头 X-Trace-Id 的 16 位值可直接粘贴搜索">
+            <FilterField label="日期" for-id="filter-error-date" hint="留空查当前文件；选择日期可跨分片检索">
+              <el-date-picker
+                id="filter-error-date"
+                v-model="errorDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="全部日期"
+                clearable
+                class="w-160"
+                @change="fetchErrors()" />
+            </FilterField>
+            <FilterField label="关键字 / traceId" for-id="filter-error-keyword" hint="响应头 X-Trace-Id 的 16 位值可直接粘贴">
               <el-input
                 id="filter-error-keyword"
                 v-model="errorKeyword"
                 placeholder="关键字或 X-Trace-Id"
                 clearable
-                class="w-280"
-                @keyup.enter="fetchErrors" />
+                class="w-240"
+                @keyup.enter="searchErrors" />
             </FilterField>
             <FilterField label="级别下限" for-id="filter-error-level">
-              <el-select id="filter-error-level" v-model="errorLevel" class="w-160" @change="fetchErrors">
+              <el-select id="filter-error-level" v-model="errorLevel" class="w-140" @change="fetchErrors()">
                 <el-option label="警告及以上" value="WARN" />
                 <el-option label="仅错误" value="ERROR" />
                 <el-option label="全部级别" value="INFO" />
               </el-select>
             </FilterField>
-            <FilterField label="读取行数" for-id="filter-error-limit">
-              <el-select id="filter-error-limit" v-model="errorLimit" class="w-160" @change="fetchErrors">
-                <el-option label="最后 200 行" :value="200" />
-                <el-option label="最后 500 行" :value="500" />
-                <el-option label="最后 1000 行" :value="1000" />
+            <FilterField label="日志组件" for-id="filter-error-logger" hint="按 logger 名子串过滤，如 hikari">
+              <el-input
+                id="filter-error-logger"
+                v-model="errorLogger"
+                placeholder="如 com.zaxxer.hikari"
+                clearable
+                class="w-200"
+                @keyup.enter="searchErrors" />
+            </FilterField>
+            <FilterField label="线程" for-id="filter-error-thread" hint="按线程名子串过滤，如 HikariPool">
+              <el-input
+                id="filter-error-thread"
+                v-model="errorThread"
+                placeholder="如 HikariPool-1"
+                clearable
+                class="w-180"
+                @keyup.enter="searchErrors" />
+            </FilterField>
+            <FilterField label="异常类型" for-id="filter-error-exception" hint="简名或全限定名，如 MyBatisSystemException">
+              <el-input
+                id="filter-error-exception"
+                v-model="errorExceptionType"
+                placeholder="如 SQLException"
+                clearable
+                class="w-200"
+                @keyup.enter="searchErrors" />
+            </FilterField>
+            <FilterField label="只看异常" for-id="filter-error-only-exception" hint="只显示带异常堆栈的条目">
+              <el-switch
+                id="filter-error-only-exception"
+                v-model="errorOnlyException"
+                aria-label="只看异常"
+                @change="fetchErrors()" />
+            </FilterField>
+            <FilterField label="时间范围" for-id="filter-error-range" hint="只在当前文件/日期内过滤，留空不限">
+              <el-date-picker
+                id="filter-error-range"
+                v-model="errorRange"
+                type="datetimerange"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                range-separator="至"
+                start-placeholder="开始时间"
+                end-placeholder="结束时间"
+                class="w-360" />
+            </FilterField>
+            <FilterField label="读取条数" for-id="filter-error-limit">
+              <el-select id="filter-error-limit" v-model="errorLimit" class="w-140" @change="fetchErrors()">
+                <el-option label="100 条" :value="100" />
+                <el-option label="200 条" :value="200" />
+                <el-option label="500 条" :value="500" />
               </el-select>
             </FilterField>
           </FilterBar>
 
-          <LoadingSkeleton v-if="errorState.loading && !errorLines" variant="text" :rows="8" />
+          <LoadingSkeleton v-if="errorState.loading && !hasResult" variant="text" :rows="8" />
 
           <ErrorState
-            v-else-if="errorState.error && !errorLines"
+            v-else-if="errorState.error && !hasResult"
             :message="errorState.error"
-            @retry="fetchErrors" />
+            @retry="fetchErrors()" />
 
           <EmptyState
-            v-else-if="!errorLines"
+            v-else-if="!hasResult"
             :title="emptyTitle"
             :description="emptyDesc"
             :action-text="emptyActionText"
@@ -291,12 +391,86 @@
 
           <div v-else class="log-panel">
             <div class="log-panel__bar">
-              <span class="es-hint">已读取 {{ lineCount }} 行 · 级别下限 {{ errorLevel }} · 文件 {{ errorFile || '当前' }}</span>
-              <button class="copy-btn es-hit" type="button" @click="copyLogs">
-                {{ copied ? '已复制' : '复制' }}
-              </button>
+              <span class="es-hint">
+                <template v-if="locateLines.length">
+                  定位结果 {{ locateLines.length }} 行 · 文件 {{ errorFile || '当前' }}
+                </template>
+                <template v-else>
+                  命中 {{ errorResult?.totalMatched ?? 0 }} 条 · 已显示 {{ errorEntries.length }} 条
+                  · 扫描 {{ scannedCount }} 个文件<template v-if="errorResult?.skippedFiles"> · 跳过 {{ errorResult.skippedFiles }} 个</template>
+                </template>
+              </span>
+              <span class="log-panel__actions">
+                <button
+                  v-if="errorResult?.truncated && !locateLines.length"
+                  class="copy-btn es-hit"
+                  type="button"
+                  :disabled="errorState.loading"
+                  @click="loadEarlier">
+                  加载更早
+                </button>
+                <button class="copy-btn es-hit" type="button" @click="copyLogs">
+                  {{ copied ? '已复制' : '复制' }}
+                </button>
+              </span>
             </div>
-            <pre class="log-panel__body" tabindex="0" aria-label="运行日志内容">{{ errorLines }}</pre>
+
+            <!-- 定位结果沿用整块文本：一次链路的所有行放在一起更好读 -->
+            <pre v-if="locateLines.length" class="log-panel__body" tabindex="0" aria-label="运行日志内容">{{ locateLines.join('\n') }}</pre>
+
+            <!-- 常规检索按条目渲染：堆栈可折叠，不会被分页切断 -->
+            <ul v-else class="log-list" aria-label="运行日志列表">
+              <li v-for="(entry, idx) in errorEntries" :key="logKey(entry, idx)" class="log-item">
+                <div class="log-item__head">
+                  <span class="log-level" :class="`log-level--${(entry.level || '').toLowerCase()}`">{{ entry.level }}</span>
+                  <span class="log-time">{{ entry.time }}</span>
+                  <span class="log-meta">[{{ entry.thread }}] [{{ entry.traceId || '-' }}]</span>
+                  <span class="log-logger" :title="entry.logger">{{ entry.logger }}</span>
+                </div>
+                <div class="log-item__msg">{{ entry.message }}</div>
+                <!-- 单条快捷筛选：排障时不用手敲线程名或 36 个字符的 logger -->
+                <div class="log-item__ops">
+                  <button
+                    v-if="entry.traceId"
+                    class="copy-btn"
+                    type="button"
+                    @click="filterByTraceId(entry.traceId)">
+                    只看此 TraceId
+                  </button>
+                  <button
+                    v-if="entry.thread"
+                    class="copy-btn"
+                    type="button"
+                    @click="filterByThread(entry.thread)">
+                    只看此线程
+                  </button>
+                  <button
+                    v-if="entry.logger"
+                    class="copy-btn"
+                    type="button"
+                    @click="filterByLogger(entry.logger)">
+                    只看此 Logger
+                  </button>
+                  <button
+                    v-if="exceptionClassOf(entry)"
+                    class="copy-btn"
+                    type="button"
+                    @click="copyExceptionClass(entry)">
+                    复制异常类
+                  </button>
+                </div>
+                <button
+                  v-if="entry.stack && entry.stack.length"
+                  class="copy-btn log-item__toggle es-hit"
+                  type="button"
+                  @click="toggleStack(idx)">
+                  {{ expanded[idx] ? '收起堆栈' : `展开堆栈（${entry.stack.length} 行）` }}
+                </button>
+                <pre v-if="expanded[idx]" class="log-item__stack">{{ entry.stack.join('\n') }}</pre>
+              </li>
+            </ul>
+
+            <p v-for="(note, i) in errorResult?.notes || []" :key="`note-${i}`" class="log-note">{{ note }}</p>
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -359,8 +533,12 @@ const login = createSection()
 const op = createSection()
 const errorState = reactive({ loading: false, error: '' })
 
-const loginQuery = reactive({ account: '', loginResult: null, traceId: '', page: 1, size: 10 })
-const opQuery = reactive({ title: '', businessType: null, traceId: '', page: 1, size: 10 })
+const loginQuery = reactive({ account: '', loginResult: null, traceId: '', ip: '', page: 1, size: 10 })
+const opQuery = reactive({ title: '', businessType: null, userId: '', status: null, traceId: '', page: 1, size: 10 })
+
+/* 时间范围由日期选择器维护，提交前拆成 from / to，避免把数组直接传给后端 */
+const loginRange = ref([])
+const opRange = ref([])
 
 /**
  * 统一把后端返回翻译成 { list, total } 或抛出可读错误。
@@ -373,11 +551,26 @@ function unwrap(res) {
   return { list: res.data?.list ?? [], total: res.data?.total ?? 0 }
 }
 
+function rangeParams(range) {
+  if (!range || range.length !== 2) return { from: undefined, to: undefined }
+  return { from: range[0], to: range[1] }
+}
+
 async function fetchLogin() {
   login.loading = true
   login.error = ''
   try {
-    const data = unwrap(await pageLoginLog(loginQuery))
+    const { from, to } = rangeParams(loginRange.value)
+    const data = unwrap(await pageLoginLog({
+      account: loginQuery.account,
+      loginResult: loginQuery.loginResult,
+      traceId: loginQuery.traceId,
+      ip: loginQuery.ip,
+      from,
+      to,
+      page: loginQuery.page,
+      size: loginQuery.size
+    }))
     login.list = data.list
     login.total = data.total
   } catch (e) {
@@ -393,7 +586,18 @@ async function fetchOperation() {
   op.loading = true
   op.error = ''
   try {
-    const data = unwrap(await pageOperationLog(opQuery))
+    const { from, to } = rangeParams(opRange.value)
+    const data = unwrap(await pageOperationLog({
+      title: opQuery.title,
+      businessType: opQuery.businessType,
+      traceId: opQuery.traceId,
+      userId: opQuery.userId || undefined,
+      status: opQuery.status,
+      from,
+      to,
+      page: opQuery.page,
+      size: opQuery.size
+    }))
     op.list = data.list
     op.total = data.total
   } catch (e) {
@@ -405,35 +609,15 @@ async function fetchOperation() {
   }
 }
 
-async function fetchErrors() {
-  errorState.loading = true
-  errorState.error = ''
-  locateState.value = ''
-  locateMessage.value = ''
-  try {
-    const res = await listErrorLines({
-      keyword: errorKeyword.value,
-      minLevel: errorLevel.value,
-      limit: errorLimit.value,
-      file: errorFile.value || undefined
-    })
-    if (res?.code !== 200) throw new Error(res?.msg || '运行日志读取失败')
-    errorLines.value = (res.data || []).join('\n')
-  } catch (e) {
-    errorLines.value = ''
-    errorState.error = e?.message || String(e)
-  } finally {
-    errorState.loading = false
-  }
-}
-
 /* ---------- 筛选与分页 ---------- */
 function searchLogin() { loginQuery.page = 1; fetchLogin() }
 function resetLogin() {
   loginQuery.account = ''
   loginQuery.loginResult = null
   loginQuery.traceId = ''
+  loginQuery.ip = ''
   loginQuery.page = 1
+  loginRange.value = []
   fetchLogin()
 }
 function onLoginSize(size) { loginQuery.size = size; loginQuery.page = 1; fetchLogin() }
@@ -442,32 +626,49 @@ function searchOperation() { opQuery.page = 1; fetchOperation() }
 function resetOperation() {
   opQuery.title = ''
   opQuery.businessType = null
+  opQuery.userId = ''
+  opQuery.status = null
   opQuery.traceId = ''
   opQuery.page = 1
+  opRange.value = []
   fetchOperation()
 }
 function onOpSize(size) { opQuery.size = size; opQuery.page = 1; fetchOperation() }
 
-const errorLines = ref('')
+/* ---------- 运行日志 ---------- */
+const errorEntries = ref([])
+const errorResult = ref(null)
 const errorKeyword = ref('')
 const errorLevel = ref('WARN')
-const errorLimit = ref(500)
+const errorLimit = ref(200)
 const errorFile = ref('')
+const errorDate = ref('')
+const errorLogger = ref('')
+const errorThread = ref('')
+const errorExceptionType = ref('')
+const errorOnlyException = ref(false)
+const errorRange = ref([])
 const logFiles = ref([])
 const copied = ref(false)
+const expanded = reactive({})
+const locateLines = ref([])
 
-/* 跳转定位状态：EXPIRED 表示文件已过保留期，和「没打日志」要区分开 */
+/* 跳转定位状态：EXPIRED / UNSCANNED 要和「没打日志」区分开 */
 const locateState = ref('')
 const locateMessage = ref('')
 
+const hasResult = computed(() => locateLines.value.length > 0 || errorEntries.value.length > 0)
+const scannedCount = computed(() => (errorResult.value?.files || []).filter((f) => f.scanned).length)
+
 const emptyTitle = computed(() => {
   if (locateState.value === 'EXPIRED') return '该日期的日志已不存在'
+  if (locateState.value === 'UNSCANNED') return '日志文件过大，未检索'
   if (locateState.value === 'NOT_FOUND') return '未找到该链路'
   return '暂无运行日志'
 })
 
 const emptyDesc = computed(() => locateMessage.value
-  || '当前级别与关键字下没有匹配记录。可切换「全部级别」或清空关键字后重试。')
+  || '当前筛选条件下没有匹配记录。可切换「全部级别」、关闭「只看异常」或清空关键字后重试。')
 
 const emptyActionText = computed(() => (locateState.value ? '查看当前日志' : '查看全部级别'))
 
@@ -518,8 +719,14 @@ function dayOf(time) {
 function resetErrors() {
   errorKeyword.value = ''
   errorLevel.value = 'WARN'
-  errorLimit.value = 500
+  errorLimit.value = 200
   errorFile.value = currentFileName()
+  errorDate.value = ''
+  errorLogger.value = ''
+  errorThread.value = ''
+  errorExceptionType.value = ''
+  errorOnlyException.value = false
+  errorRange.value = []
   locateState.value = ''
   locateMessage.value = ''
   fetchErrors()
@@ -535,20 +742,131 @@ function showCurrentLog() {
   errorKeyword.value = ''
   errorLevel.value = 'INFO'
   errorFile.value = currentFileName()
+  errorDate.value = ''
+  errorLogger.value = ''
+  errorThread.value = ''
+  errorExceptionType.value = ''
+  errorOnlyException.value = false
+  errorRange.value = []
   locateState.value = ''
   locateMessage.value = ''
   fetchErrors()
 }
 
+function searchErrors() {
+  fetchErrors()
+}
+
+/* 单条快捷筛选：与筛选栏共用同一组 ref，点完立刻查询 */
+function filterByTraceId(traceId) {
+  errorKeyword.value = traceId
+  // 链路里既有 INFO 也有 ERROR，切到全部级别才看得到完整过程
+  errorLevel.value = 'INFO'
+  errorExceptionType.value = ''
+  errorOnlyException.value = false
+  fetchErrors()
+}
+
+function filterByThread(thread) {
+  errorKeyword.value = ''
+  errorLevel.value = 'INFO'
+  errorThread.value = thread
+  fetchErrors()
+}
+
+function filterByLogger(logger) {
+  errorKeyword.value = ''
+  errorLevel.value = 'INFO'
+  errorLogger.value = logger
+  fetchErrors()
+}
+
+/** 前端版异常类提取：规则与后端 LogFileScanner.EXCEPTION_CLASS_LINE 保持一致 */
+const EXCEPTION_CLASS_LINE = /^(?:Caused by: |Suppressed: )?([\w.$]+(?:Exception|Error|Throwable))(?:$|:.*)/
+
+function exceptionClassOf(entry) {
+  for (const line of entry.stack || []) {
+    const matched = EXCEPTION_CLASS_LINE.exec(String(line).trim())
+    if (matched) return matched[1]
+  }
+  return ''
+}
+
+async function copyExceptionClass(entry) {
+  const name = exceptionClassOf(entry)
+  if (!name) return
+  try {
+    await navigator.clipboard.writeText(name)
+    ElMessage.success(`已复制异常类：${name}`)
+  } catch {
+    ElMessage.warning(`浏览器拒绝复制，异常类为：${name}`)
+  }
+}
+
+/**
+ * 查询运行日志。
+ * append=true 时按 offset 取更早的一页并前置拼接，实现「加载更早」。
+ */
+async function fetchErrors({ append = false } = {}) {
+  const offset = append ? errorEntries.value.length : 0
+  errorState.loading = true
+  errorState.error = ''
+  locateState.value = ''
+  locateMessage.value = ''
+  if (!append) locateLines.value = []
+  try {
+    const { from, to } = rangeParams(errorRange.value)
+    const res = await listErrorLines({
+      keyword: errorKeyword.value || undefined,
+      minLevel: errorLevel.value,
+      limit: errorLimit.value,
+      offset,
+      file: errorDate.value ? undefined : (errorFile.value || undefined),
+      date: errorDate.value || undefined,
+      logger: errorLogger.value || undefined,
+      thread: errorThread.value || undefined,
+      exceptionType: errorExceptionType.value || undefined,
+      onlyException: errorOnlyException.value || undefined,
+      from,
+      to
+    })
+    if (res?.code !== 200) throw new Error(res?.msg || '运行日志读取失败')
+    const data = res.data || {}
+    const entries = data.entries || []
+    errorEntries.value = append ? [...entries, ...errorEntries.value] : entries
+    errorResult.value = data
+    if (!append) {
+      // 新查询重置折叠状态，避免旧的展开下标作用到新条目上
+      Object.keys(expanded).forEach((key) => delete expanded[key])
+    }
+  } catch (e) {
+    if (!append) {
+      errorEntries.value = []
+      errorResult.value = null
+    }
+    errorState.error = e?.message || String(e)
+  } finally {
+    errorState.loading = false
+  }
+}
+
+function loadEarlier() {
+  fetchErrors({ append: true })
+}
+
 /**
  * 从登录/操作日志的 TraceId 跳到运行日志。
  * 日志按天分片，只带关键字跨天会查空，所以把记录时间一起传给后端做定位：
- * FOUND 直接切到命中文件并展示，EXPIRED / NOT_FOUND 给出明确原因。
+ * FOUND 直接切到命中文件并展示，EXPIRED / UNSCANNED / NOT_FOUND 给出明确原因。
  */
 async function jumpToRuntime(traceId, time) {
   errorKeyword.value = traceId
   // 运行日志默认 WARN 会过滤掉 INFO 业务日志，跳转时切到全部级别
   errorLevel.value = 'INFO'
+  // 从其他 Tab 跳来时清掉上一轮的异常类过滤，否则可能「定位到了却一条都不显示」
+  errorExceptionType.value = ''
+  errorOnlyException.value = false
+  errorRange.value = []
   activeTab.value = 'error'
   loaded.error = true
   router.replace({ query: { ...route.query, tab: 'error' } })
@@ -559,26 +877,34 @@ async function jumpToRuntime(traceId, time) {
   errorState.error = ''
   locateState.value = ''
   locateMessage.value = ''
+  locateLines.value = []
+  errorEntries.value = []
+  errorResult.value = null
   try {
     const res = await locateTrace({ traceId, date: dayOf(time) })
     const data = res?.data
     if (res?.code !== 200 || !data) throw new Error(res?.msg || '定位运行日志失败')
     if (data.state === 'FOUND') {
       errorFile.value = data.file
-      errorLines.value = (data.lines || []).join('\n')
+      errorDate.value = ''
+      locateLines.value = data.lines || []
+      errorResult.value = {
+        totalMatched: (data.lines || []).length,
+        skippedFiles: data.skippedFiles || 0,
+        truncated: !!data.truncated,
+        notes: [data.message]
+      }
       ElMessage.success(`已定位到 ${data.file}，共 ${data.lines?.length || 0} 行`)
     } else {
-      errorLines.value = ''
       locateState.value = data.state
       locateMessage.value = data.message
-      if (data.state === 'EXPIRED') {
+      if (data.state === 'EXPIRED' || data.state === 'UNSCANNED') {
         ElMessage.warning(data.message)
       } else {
         ElMessage.info(data.message)
       }
     }
   } catch (e) {
-    errorLines.value = ''
     locateState.value = 'NOT_FOUND'
     locateMessage.value = e?.message || String(e)
   } finally {
@@ -586,11 +912,28 @@ async function jumpToRuntime(traceId, time) {
   }
 }
 
-const lineCount = computed(() => (errorLines.value ? errorLines.value.split('\n').length : 0))
+function logKey(entry, idx) {
+  return `${entry.time}-${entry.thread}-${idx}`
+}
+
+function toggleStack(idx) {
+  expanded[idx] = !expanded[idx]
+}
+
+function entryToText(entry) {
+  let text = `${entry.time} [${entry.thread}] [${entry.traceId || ''}] ${entry.level} ${entry.logger} - ${entry.message}`
+  if (entry.stack && entry.stack.length) {
+    text += `\n${entry.stack.join('\n')}`
+  }
+  return text
+}
 
 async function copyLogs() {
+  const text = locateLines.value.length
+    ? locateLines.value.join('\n')
+    : errorEntries.value.map(entryToText).join('\n')
   try {
-    await navigator.clipboard.writeText(errorLines.value)
+    await navigator.clipboard.writeText(text)
     copied.value = true
     ElMessage.success('运行日志已复制到剪贴板')
     setTimeout(() => { copied.value = false }, 1500)
@@ -638,12 +981,21 @@ onMounted(() => ensureLoaded(activeTab.value))
 </script>
 
 <style scoped>
+/* 日志页信息密度最高（TraceId、正文、堆栈都要横着看得全），
+   单页放宽最大宽度；其他管理页仍按 --page-max-width 保持一致 */
+.es-page {
+  max-width: var(--page-max-width-wide);
+}
+
 /* 宽度按内容语义给，不写 800px 这种明显过大的值（坑：输入框宽度贴合预期内容） */
+.w-130 { width: 130px; }
+.w-140 { width: 140px; }
+.w-150 { width: 150px; }
 .w-160 { width: 160px; }
+.w-180 { width: 180px; }
 .w-200 { width: 200px; }
-.w-220 { width: 220px; }
 .w-240 { width: 240px; }
-.w-280 { width: 280px; }
+.w-360 { width: 360px; }
 
 .trace-link {
   max-width: 100%;
@@ -711,6 +1063,13 @@ onMounted(() => ensureLoaded(activeTab.value))
   padding: var(--space-2) var(--space-3);
   background: var(--color-surface-2);
   border-bottom: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+
+.log-panel__actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
 }
 
 .copy-btn {
@@ -747,6 +1106,102 @@ onMounted(() => ensureLoaded(activeTab.value))
   outline-offset: -2px;
 }
 
+/* 结构化日志列表 */
+.log-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 62vh;
+  overflow: auto;
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+}
+
+.log-item {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.log-item:last-child {
+  border-bottom: none;
+}
+
+.log-item__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+}
+
+.log-level {
+  display: inline-block;
+  min-width: 52px;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+  font-weight: var(--weight-medium);
+  color: #fff;
+  background: #64748b;
+}
+
+.log-level--info { background: #2563eb; }
+.log-level--warn { background: #b45309; }
+.log-level--error { background: #b91c1c; }
+.log-level--debug, .log-level--trace { background: #475569; }
+
+.log-time { color: #cbd5e1; }
+.log-meta { color: #94a3b8; }
+.log-logger {
+  color: #93c5fd;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.log-item__msg {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.log-item__ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.log-item__toggle {
+  margin-top: var(--space-1);
+  background: transparent;
+  color: #94a3b8;
+}
+
+.log-item__stack {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.25);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.log-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
 .dialog-hint {
   margin-bottom: var(--space-2);
 }
@@ -771,11 +1226,14 @@ onMounted(() => ensureLoaded(activeTab.value))
     padding: 0 var(--space-3) var(--space-3);
   }
 
+  .w-130,
+  .w-140,
+  .w-150,
   .w-160,
+  .w-180,
   .w-200,
-  .w-220,
   .w-240,
-  .w-280 {
+  .w-360 {
     width: 100%;
   }
 
