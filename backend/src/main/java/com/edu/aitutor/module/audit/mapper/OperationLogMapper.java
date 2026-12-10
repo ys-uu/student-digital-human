@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -18,23 +19,60 @@ public interface OperationLogMapper {
             "#{traceId}, #{requestParam}, #{userId}, #{ip}, #{status}, #{errorMsg}, #{costTime}, #{createTime})")
     int insert(SysOperationLog log);
 
-    /** 分页查询：标题模糊 + 业务类型精确 + traceId 精确，按时间倒序 */
-    @Select("select * from sys_operation_log " +
-            "where (#{title} is null or title like concat('%', #{title}, '%')) " +
-            "and (#{businessType} is null or business_type = #{businessType}) " +
-            "and (#{traceId} is null or trace_id = #{traceId}) " +
-            "order by id desc limit #{offset}, #{size}")
+    /**
+     * 分页查询：标题模糊 + 类型/traceId/操作人/结果/IP 精确 + 时间范围，按时间倒序。
+     * <p>
+     * 用 {@code <script>} 做动态 SQL，空条件不参与拼接；
+     * create_time 已建索引（见 docs/sql/v2.2_log_query_index.sql）。
+     */
+    @Select("""
+            <script>
+            select * from sys_operation_log
+            <where>
+              <if test="title != null">and title like concat('%', #{title}, '%')</if>
+              <if test="businessType != null">and business_type = #{businessType}</if>
+              <if test="traceId != null">and trace_id = #{traceId}</if>
+              <if test="userId != null">and user_id = #{userId}</if>
+              <if test="status != null">and status = #{status}</if>
+              <if test="ip != null">and ip = #{ip}</if>
+              <if test="from != null">and create_time &gt;= #{from}</if>
+              <if test="to != null">and create_time &lt;= #{to}</if>
+            </where>
+            order by id desc limit #{offset}, #{size}
+            </script>
+            """)
     List<SysOperationLog> page(@Param("title") String title,
                                @Param("businessType") Integer businessType,
                                @Param("traceId") String traceId,
+                               @Param("userId") Long userId,
+                               @Param("status") Integer status,
+                               @Param("ip") String ip,
+                               @Param("from") LocalDateTime from,
+                               @Param("to") LocalDateTime to,
                                @Param("offset") int offset,
                                @Param("size") int size);
 
-    @Select("select count(*) from sys_operation_log " +
-            "where (#{title} is null or title like concat('%', #{title}, '%')) " +
-            "and (#{businessType} is null or business_type = #{businessType}) " +
-            "and (#{traceId} is null or trace_id = #{traceId})")
+    @Select("""
+            <script>
+            select count(*) from sys_operation_log
+            <where>
+              <if test="title != null">and title like concat('%', #{title}, '%')</if>
+              <if test="businessType != null">and business_type = #{businessType}</if>
+              <if test="traceId != null">and trace_id = #{traceId}</if>
+              <if test="userId != null">and user_id = #{userId}</if>
+              <if test="status != null">and status = #{status}</if>
+              <if test="ip != null">and ip = #{ip}</if>
+              <if test="from != null">and create_time &gt;= #{from}</if>
+              <if test="to != null">and create_time &lt;= #{to}</if>
+            </where>
+            </script>
+            """)
     long count(@Param("title") String title,
                @Param("businessType") Integer businessType,
-               @Param("traceId") String traceId);
+               @Param("traceId") String traceId,
+               @Param("userId") Long userId,
+               @Param("status") Integer status,
+               @Param("ip") String ip,
+               @Param("from") LocalDateTime from,
+               @Param("to") LocalDateTime to);
 }

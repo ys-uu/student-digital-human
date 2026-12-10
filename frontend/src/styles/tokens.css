@@ -55,6 +55,7 @@
   --grid-columns: 12;
   --grid-gutter: 24px;
   --page-max-width: 1440px;
+  --page-max-width-wide: 1760px;  /* 宽表页专用：日志管理等列多、正文长的页面 */
   --page-padding-x: 32px;  /* 左右统一，禁止左右不一致 */
   --page-padding-y: 24px;
 }
