@@ -70,6 +70,14 @@ public final class HomeworkForms {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Import(
             @NotNull @Positive Long courseId,
+            Boolean customCourse,
             @NotEmpty @Size(max = 100) List<QuestionForm> questions
+    ) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record SharedCopy(
+            @NotNull @Positive Long courseId,
+            Boolean customCourse,
+            @NotEmpty @Size(max = 100) List<@NotNull @Positive Long> questionIds
     ) {}
 }

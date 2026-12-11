@@ -61,6 +61,10 @@
             <AnswerField v-if="!completed" v-model="drafts[question.question_id]" :question="question"
                          :disabled="!working || busy || question.is_correct != null" />
             <template v-else>
+              <ul v-if="questionChoices(question.options).length">
+                <li v-for="choice in questionChoices(question.options)" :key="choice.key">{{ choice.key }}. {{ choice.text }}</li>
+              </ul>
+              <p v-else-if="[1, 2].includes(question.question_type)" class="hw-muted">这道选择题没有配置选项。</p>
               <p class="hw-copy">你的答案 · {{ question.user_answer || '未作答' }}</p>
               <p v-if="question.answer" class="hw-copy">参考答案 · {{ question.answer }}</p>
               <p v-if="question.analysis" class="hw-copy">解析 · {{ question.analysis }}</p>
@@ -70,8 +74,7 @@
               <template v-if="question.awarded_score != null"> · {{ question.awarded_score }} 分</template>
             </p>
             <div v-if="working && question.is_correct == null" class="hw-toolbar question-actions">
-              <el-button size="small" :disabled="busy" @click="save(question, 0)">暂存</el-button>
-              <el-button size="small" type="primary" plain :disabled="busy || !drafts[question.question_id]?.trim()" @click="confirmQuestion(question)">提交本题</el-button>
+              <el-button size="small" :disabled="busy" @click="saveDraft(question)">暂存</el-button>
             </div>
           </article>
           <el-button v-if="working" type="primary" :loading="busy" @click="confirmSubmit">提交整份作业</el-button>
@@ -89,7 +92,7 @@ import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { getStudentHomework, startHomework, saveHomeworkAnswer, submitHomework } from '@/api/v1/homework'
 import AnswerField from './AnswerField.vue'
-import { formatTime, gradeLabels, homeworkData, questionTypes, submissionLabels } from './shared'
+import { formatTime, gradeLabels, homeworkData, questionChoices, questionTypes, submissionLabels } from './shared'
 import './workspace.css'
 
 const route = useRoute()
@@ -137,28 +140,17 @@ function start() {
   })
 }
 
-function save(question, isFinal) {
+function saveDraft(question) {
   return act(async () => {
     const answer = drafts[question.question_id] ?? ''
-    const result = await homeworkData(saveHomeworkAnswer(detail.value.submission.submission_id, {
+    await homeworkData(saveHomeworkAnswer(detail.value.submission.submission_id, {
       question_id: question.question_id,
       user_answer: answer,
-      is_final: isFinal
+      is_final: 0
     }))
     question.user_answer = answer
-    question.is_correct = result.is_correct
-    question.awarded_score = result.score
-    ElMessage.success(isFinal ? '本题已提交' : '已暂存')
+    ElMessage.success('已暂存')
   })
-}
-
-async function confirmQuestion(question) {
-  try {
-    await ElMessageBox.confirm('逐题提交后，本题答案会锁定。', '提交本题', { type: 'warning' })
-  } catch {
-    return
-  }
-  await save(question, 1)
 }
 
 async function confirmSubmit() {

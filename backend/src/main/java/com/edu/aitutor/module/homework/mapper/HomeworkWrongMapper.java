@@ -67,37 +67,13 @@ public interface HomeworkWrongMapper {
     WrongItem wrong(@Param("student") long student, @Param("id") long id);
 
     @Update("""
-            update wrong_question set mastery_status = 2, resolved_at = #{now}
-            where id = #{id} and user_id = #{student} and is_deleted = 0 and mastery_status <> 2
+            update wrong_question
+            set resolved_at = case when #{status} <> 2 then null
+                                   when mastery_status <> 2 then #{now}
+                                   else resolved_at end,
+                mastery_status = #{status}
+            where id = #{id} and user_id = #{student} and is_deleted = 0
             """)
-    int resolve(@Param("student") long student, @Param("id") long id, @Param("now") LocalDateTime now);
-
-    @Select("""
-            select q.id, q.course_id, q.kp_id, q.question_type, q.difficulty, q.content, q.options, q.answer, q.analysis
-            from question q join question origin on origin.id = #{origin}
-            where q.course_id = origin.course_id and q.id <> origin.id and q.is_deleted = 0 and q.status = 1
-              and q.question_type between 1 and 4 and q.answer is not null and trim(q.answer) <> ''
-              and ((origin.kp_id is not null and q.kp_id = origin.kp_id)
-                or (origin.kp_id is null and q.question_type = origin.question_type))
-              and abs(q.difficulty - origin.difficulty) <= 1
-              and not exists (
-                  select 1 from homework_question hq
-                  join homework h on h.id = hq.homework_id and h.is_deleted = 0 and h.status in (1, 2)
-                  join course c on c.id = h.course_id and c.is_deleted = 0
-                  join class_member cm on cm.class_id = coalesce(h.class_id, c.class_id)
-                    and cm.user_id = #{student} and cm.member_type = 1 and cm.is_deleted = 0
-                  where hq.question_id = q.id and hq.is_deleted = 0
-              )
-            order by abs(q.difficulty - origin.difficulty),
-                     case when q.source_type = origin.source_type then 0 else 1 end, q.id
-            limit 5
-            """)
-    List<Question> similar(@Param("student") long student, @Param("origin") long origin);
-
-    @Insert("""
-            insert into answer_record (user_id, question_id, kp_id, source_type, user_answer, is_correct, score, answer_time)
-            values (#{student}, #{q.id}, #{q.kpId}, 3, #{answer}, #{correct}, #{score}, #{now})
-            """)
-    int recordPractice(@Param("student") long student, @Param("q") Question question, @Param("answer") String answer,
-                       @Param("correct") int correct, @Param("score") BigDecimal score, @Param("now") LocalDateTime now);
+    int setMastery(@Param("student") long student, @Param("id") long id, @Param("status") int status,
+                   @Param("now") LocalDateTime now);
 }
