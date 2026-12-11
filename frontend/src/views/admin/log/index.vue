@@ -17,7 +17,6 @@
   <div class="es-page">
     <PageHeader
       title="日志管理"
-      description="查询登录日志、操作日志与运行日志。运行日志支持跨分片检索，并如实标注扫描范围。"
       :breadcrumb="breadcrumb"
       back-to="/admin"
       back-text="返回工作台" />
@@ -27,7 +26,7 @@
         <!-- ==================== 登录日志 ==================== -->
         <el-tab-pane label="登录日志" name="login">
           <FilterBar :loading="login.loading" @submit="searchLogin" @reset="resetLogin">
-            <FilterField label="账号" for-id="filter-login-account" hint="支持工号或学号前缀匹配">
+            <FilterField label="账号" for-id="filter-login-account">
               <el-input
                 id="filter-login-account"
                 v-model="loginQuery.account"
@@ -42,7 +41,7 @@
                 <el-option label="失败" :value="0" />
               </el-select>
             </FilterField>
-            <FilterField label="TraceId" for-id="filter-login-trace" hint="按链路ID精确匹配，也可直接点击表格中的值">
+            <FilterField label="TraceId" for-id="filter-login-trace">
               <el-input
                 id="filter-login-trace"
                 v-model="loginQuery.traceId"
@@ -51,7 +50,7 @@
                 class="w-200"
                 @keyup.enter="searchLogin" />
             </FilterField>
-            <FilterField label="IP" for-id="filter-login-ip" hint="精确匹配登录来源 IP">
+            <FilterField label="IP" for-id="filter-login-ip">
               <el-input
                 id="filter-login-ip"
                 v-model="loginQuery.ip"
@@ -144,7 +143,7 @@
         <!-- ==================== 操作日志 ==================== -->
         <el-tab-pane label="操作日志" name="operation">
           <FilterBar :loading="op.loading" @submit="searchOperation" @reset="resetOperation">
-            <FilterField label="操作标题" for-id="filter-op-title" hint="按标题模糊匹配，如「发布学习计划」">
+            <FilterField label="操作标题" for-id="filter-op-title">
               <el-input
                 id="filter-op-title"
                 v-model="opQuery.title"
@@ -173,7 +172,7 @@
                 <el-option label="异常" :value="0" />
               </el-select>
             </FilterField>
-            <FilterField label="TraceId" for-id="filter-op-trace" hint="按链路ID精确匹配，也可直接点击表格中的值">
+            <FilterField label="TraceId" for-id="filter-op-trace">
               <el-input
                 id="filter-op-trace"
                 v-model="opQuery.traceId"
@@ -283,18 +282,17 @@
         <!-- ==================== 运行日志 ==================== -->
         <el-tab-pane label="运行日志" name="error">
           <FilterBar :loading="errorState.loading" @submit="searchErrors" @reset="resetErrors">
-            <FilterField label="日志文件" for-id="filter-error-file" hint="选择日期时优先按日期跨分片检索">
-              <el-select
-                id="filter-error-file"
-                v-model="errorFile"
-                filterable
-                placeholder="当前日志"
+            <!-- 首屏只留「不知道问题在哪也能用」的模糊入口 -->
+            <FilterField label="关键字 / traceId" for-id="filter-error-keyword">
+              <el-input
+                id="filter-error-keyword"
+                v-model="errorKeyword"
+                placeholder="关键字或 X-Trace-Id"
+                clearable
                 class="w-240"
-                @change="fetchErrors()">
-                <el-option v-for="f in logFiles" :key="f.name" :label="fileLabel(f)" :value="f.name" />
-              </el-select>
+                @keyup.enter="searchErrors" />
             </FilterField>
-            <FilterField label="日期" for-id="filter-error-date" hint="留空查当前文件；选择日期可跨分片检索">
+            <FilterField label="日期" for-id="filter-error-date">
               <el-date-picker
                 id="filter-error-date"
                 v-model="errorDate"
@@ -305,15 +303,6 @@
                 class="w-160"
                 @change="fetchErrors()" />
             </FilterField>
-            <FilterField label="关键字 / traceId" for-id="filter-error-keyword" hint="响应头 X-Trace-Id 的 16 位值可直接粘贴">
-              <el-input
-                id="filter-error-keyword"
-                v-model="errorKeyword"
-                placeholder="关键字或 X-Trace-Id"
-                clearable
-                class="w-240"
-                @keyup.enter="searchErrors" />
-            </FilterField>
             <FilterField label="级别下限" for-id="filter-error-level">
               <el-select id="filter-error-level" v-model="errorLevel" class="w-140" @change="fetchErrors()">
                 <el-option label="警告及以上" value="WARN" />
@@ -321,41 +310,7 @@
                 <el-option label="全部级别" value="INFO" />
               </el-select>
             </FilterField>
-            <FilterField label="日志组件" for-id="filter-error-logger" hint="按 logger 名子串过滤，如 hikari">
-              <el-input
-                id="filter-error-logger"
-                v-model="errorLogger"
-                placeholder="如 com.zaxxer.hikari"
-                clearable
-                class="w-200"
-                @keyup.enter="searchErrors" />
-            </FilterField>
-            <FilterField label="线程" for-id="filter-error-thread" hint="按线程名子串过滤，如 HikariPool">
-              <el-input
-                id="filter-error-thread"
-                v-model="errorThread"
-                placeholder="如 HikariPool-1"
-                clearable
-                class="w-180"
-                @keyup.enter="searchErrors" />
-            </FilterField>
-            <FilterField label="异常类型" for-id="filter-error-exception" hint="简名或全限定名，如 MyBatisSystemException">
-              <el-input
-                id="filter-error-exception"
-                v-model="errorExceptionType"
-                placeholder="如 SQLException"
-                clearable
-                class="w-200"
-                @keyup.enter="searchErrors" />
-            </FilterField>
-            <FilterField label="只看异常" for-id="filter-error-only-exception" hint="只显示带异常堆栈的条目">
-              <el-switch
-                id="filter-error-only-exception"
-                v-model="errorOnlyException"
-                aria-label="只看异常"
-                @change="fetchErrors()" />
-            </FilterField>
-            <FilterField label="时间范围" for-id="filter-error-range" hint="只在当前文件/日期内过滤，留空不限">
+            <FilterField label="时间范围" for-id="filter-error-range">
               <el-date-picker
                 id="filter-error-range"
                 v-model="errorRange"
@@ -366,14 +321,111 @@
                 end-placeholder="结束时间"
                 class="w-360" />
             </FilterField>
-            <FilterField label="读取条数" for-id="filter-error-limit">
-              <el-select id="filter-error-limit" v-model="errorLimit" class="w-140" @change="fetchErrors()">
-                <el-option label="100 条" :value="100" />
-                <el-option label="200 条" :value="200" />
-                <el-option label="500 条" :value="500" />
-              </el-select>
-            </FilterField>
+
+            <!-- 二次收敛：定位到可疑日志后按字段扩散，默认收起 -->
+            <div v-show="advancedOpen" class="advanced-filter">
+              <FilterField label="日志文件" for-id="filter-error-file">
+                <el-select
+                  id="filter-error-file"
+                  v-model="errorFile"
+                  filterable
+                  placeholder="当前日志"
+                  class="w-240"
+                  @change="fetchErrors()">
+                  <el-option v-for="f in logFiles" :key="f.name" :label="fileLabel(f)" :value="f.name" />
+                </el-select>
+              </FilterField>
+              <FilterField label="日志组件" for-id="filter-error-logger">
+                <el-select
+                  id="filter-error-logger"
+                  v-model="errorLogger"
+                  filterable
+                  allow-create
+                  default-first-option
+                  clearable
+                  :placeholder="facetPlaceholder"
+                  class="w-240"
+                  @change="fetchErrors()">
+                  <el-option
+                    v-for="o in loggerOptions"
+                    :key="o.value"
+                    :label="loggerLabel(o)"
+                    :value="o.value" />
+                </el-select>
+              </FilterField>
+              <FilterField label="线程" for-id="filter-error-thread">
+                <el-select
+                  id="filter-error-thread"
+                  v-model="errorThread"
+                  filterable
+                  allow-create
+                  default-first-option
+                  clearable
+                  :placeholder="facetPlaceholder"
+                  class="w-200"
+                  @change="fetchErrors()">
+                  <el-option
+                    v-for="o in threadOptions"
+                    :key="o.value"
+                    :label="facetLabel(o)"
+                    :value="o.value" />
+                </el-select>
+              </FilterField>
+              <FilterField label="异常类型" for-id="filter-error-exception">
+                <el-select
+                  id="filter-error-exception"
+                  v-model="errorExceptionType"
+                  filterable
+                  allow-create
+                  default-first-option
+                  clearable
+                  :placeholder="facetPlaceholder"
+                  class="w-200"
+                  @change="fetchErrors()">
+                  <el-option
+                    v-for="o in exceptionOptions"
+                    :key="o.value"
+                    :label="exceptionLabel(o)"
+                    :value="o.value" />
+                </el-select>
+              </FilterField>
+              <FilterField label="只看异常" for-id="filter-error-only-exception">
+                <el-switch
+                  id="filter-error-only-exception"
+                  v-model="errorOnlyException"
+                  aria-label="只看异常"
+                  @change="fetchErrors()" />
+              </FilterField>
+              <FilterField label="读取条数" for-id="filter-error-limit">
+                <el-select id="filter-error-limit" v-model="errorLimit" class="w-140" @change="fetchErrors()">
+                  <el-option label="100 条" :value="100" />
+                  <el-option label="200 条" :value="200" />
+                  <el-option label="500 条" :value="500" />
+                </el-select>
+              </FilterField>
+            </div>
+
+            <template #extra>
+              <el-button :disabled="errorState.loading" @click="advancedOpen = !advancedOpen">
+                {{ advancedLabel }}
+              </el-button>
+            </template>
           </FilterBar>
+
+          <!-- 折叠后仍能看到当前生效的高级条件，点一下即可清除 -->
+          <div v-if="activeChips.length" class="filter-chips">
+            <span class="filter-chips__label">已生效：</span>
+            <button
+              v-for="chip in activeChips"
+              :key="chip.key"
+              type="button"
+              class="filter-chip"
+              :aria-label="`清除筛选：${chip.label}${chip.value ? ' ' + chip.value : ''}`"
+              @click="clearChip(chip.key)">
+              {{ chip.label }}<template v-if="chip.value">：{{ chip.value }}</template>
+              <span class="filter-chip__close" aria-hidden="true">✕</span>
+            </button>
+          </div>
 
           <LoadingSkeleton v-if="errorState.loading && !hasResult" variant="text" :rows="8" />
 
@@ -415,12 +467,22 @@
               </span>
             </div>
 
-            <!-- 定位结果沿用整块文本：一次链路的所有行放在一起更好读 -->
-            <pre v-if="locateLines.length" class="log-panel__body" tabindex="0" aria-label="运行日志内容">{{ locateLines.join('\n') }}</pre>
+            <!-- 定位结果沿用整块文本：一次链路的所有行放在一起更好读，异常行同样高亮 -->
+            <div v-if="locateLines.length" class="log-panel__body" tabindex="0" aria-label="运行日志内容">
+              <div
+                v-for="(line, lineIdx) in locateLines"
+                :key="lineIdx"
+                class="stack-line"
+                :class="stackLineClass(line)">{{ line }}</div>
+            </div>
 
             <!-- 常规检索按条目渲染：堆栈可折叠，不会被分页切断 -->
             <ul v-else class="log-list" aria-label="运行日志列表">
-              <li v-for="(entry, idx) in errorEntries" :key="logKey(entry, idx)" class="log-item">
+              <li
+                v-for="(entry, idx) in errorEntries"
+                :key="logKey(entry, idx)"
+                class="log-item"
+                :class="`log-item--${(entry.level || '').toLowerCase()}`">
                 <div class="log-item__head">
                   <span class="log-level" :class="`log-level--${(entry.level || '').toLowerCase()}`">{{ entry.level }}</span>
                   <span class="log-time">{{ entry.time }}</span>
@@ -464,9 +526,16 @@
                   class="copy-btn log-item__toggle es-hit"
                   type="button"
                   @click="toggleStack(idx)">
-                  {{ expanded[idx] ? '收起堆栈' : `展开堆栈（${entry.stack.length} 行）` }}
+                  {{ expanded[idx] ? '收起堆栈' : `展开堆栈${stackHint(entry)}` }}
                 </button>
-                <pre v-if="expanded[idx]" class="log-item__stack">{{ entry.stack.join('\n') }}</pre>
+                <!-- 堆栈逐行着色：异常声明行红色加粗，业务栈帧加亮，框架栈帧保持弱化 -->
+                <div v-if="expanded[idx]" class="log-item__stack">
+                  <div
+                    v-for="(line, lineIdx) in entry.stack"
+                    :key="lineIdx"
+                    class="stack-line"
+                    :class="stackLineClass(line)">{{ line }}</div>
+                </div>
               </li>
             </ul>
 
@@ -653,6 +722,11 @@ const copied = ref(false)
 const expanded = reactive({})
 const locateLines = ref([])
 
+/* 「更多筛选」折叠区：默认收起，首屏只留模糊入口；
+   读取条数默认 200，偏离默认值才作为「已生效条件」提示 */
+const advancedOpen = ref(false)
+const DEFAULT_LIMIT = 200
+
 /* 跳转定位状态：EXPIRED / UNSCANNED 要和「没打日志」区分开 */
 const locateState = ref('')
 const locateMessage = ref('')
@@ -762,6 +836,9 @@ function filterByTraceId(traceId) {
   errorKeyword.value = traceId
   // 链路里既有 INFO 也有 ERROR，切到全部级别才看得到完整过程
   errorLevel.value = 'INFO'
+  // traceId 是最精确的定位，先把上一轮的收敛条件清干净，否则可能出现「定位到了却一条不显示」
+  errorLogger.value = ''
+  errorThread.value = ''
   errorExceptionType.value = ''
   errorOnlyException.value = false
   fetchErrors()
@@ -790,6 +867,124 @@ function exceptionClassOf(entry) {
     if (matched) return matched[1]
   }
   return ''
+}
+
+/** 业务代码栈帧：com.edu.aitutor 开头，排障时最该先看 */
+const PROJECT_FRAME = /^\s*at com\.edu\.aitutor/
+
+/**
+ * 堆栈逐行着色（按优先级）：
+ * - 异常声明行（含 Caused by / Suppressed）红色加粗，一眼看到「是什么错」；
+ * - 本项目栈帧亮蓝，框架栈帧压暗，扫读时先落在自己的代码上；
+ * - ... N more 最暗，不抢注意力。
+ * 普通日志正文（定位结果里的 INFO 行）不匹配任何规则，保持默认亮色。
+ */
+function stackLineClass(line) {
+  const text = String(line ?? '')
+  const trimmed = text.trim()
+  if (!trimmed) return 'stack-line--blank'
+  if (EXCEPTION_CLASS_LINE.test(trimmed)) return 'stack-line--exception'
+  if (trimmed.startsWith('... ') && trimmed.endsWith(' more')) return 'stack-line--more'
+  if (PROJECT_FRAME.test(text)) return 'stack-line--app'
+  if (/^\s*at /.test(text)) return 'stack-line--frame'
+  return ''
+}
+
+/** 折叠时就露出异常类，不用展开也能判断「是什么错」 */
+function stackHint(entry) {
+  const name = exceptionClassOf(entry)
+  return name ? ` · ${shortException(name)}（${entry.stack.length} 行）` : `（${entry.stack.length} 行）`
+}
+
+/* ---------- 二次收敛：从当前结果聚合可选值 ----------
+   用户不知道 logger / 线程 / 异常类的准确写法，先查出结果，
+   再从「当前结果里出现过的值」中点选；仍保留手输（allow-create）。 */
+const FACET_TOP = 30
+
+function facetOf(pick) {
+  const counts = new Map()
+  for (const entry of errorEntries.value) {
+    const value = pick(entry)
+    if (!value) continue
+    counts.set(value, (counts.get(value) || 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, FACET_TOP)
+    .map(([value, count]) => ({ value, count }))
+}
+
+/** 已选值不在当前结果里也保留，否则筛完就没法切回或清空 */
+function withCurrent(options, current) {
+  if (!current) return options
+  if (options.some((o) => o.value === current)) return options
+  return [{ value: current, count: 0 }, ...options]
+}
+
+/** logger 全限定名太长，下拉里只显示末两段，便于「认出来」 */
+function shortLogger(name) {
+  const parts = String(name || '').split('.').filter(Boolean)
+  return parts.length <= 2 ? parts.join('.') : parts.slice(-2).join('.')
+}
+
+function shortException(name) {
+  const parts = String(name || '').split('.')
+  return parts[parts.length - 1] || name
+}
+
+/** count 为 0 表示「当前已选但不在结果里」，不展示次数 */
+function facetLabel(option) {
+  return option.count > 0 ? `${option.value}（${option.count}）` : option.value
+}
+
+function loggerLabel(option) {
+  const name = shortLogger(option.value)
+  return option.count > 0 ? `${name}（${option.count}）` : name
+}
+
+function exceptionLabel(option) {
+  const name = shortException(option.value)
+  return option.count > 0 ? `${name}（${option.count}）` : name
+}
+
+const loggerOptions = computed(() => withCurrent(facetOf((e) => e.logger), errorLogger.value))
+const threadOptions = computed(() => withCurrent(facetOf((e) => e.thread), errorThread.value))
+const exceptionOptions = computed(() => withCurrent(facetOf((e) => exceptionClassOf(e)), errorExceptionType.value))
+const facetPlaceholder = computed(() => (errorEntries.value.length
+  ? '从结果中选择，也可输入'
+  : '先查询，再从结果中选择'))
+
+/* ---------- 折叠后仍可见的生效条件 ---------- */
+const activeChips = computed(() => {
+  const chips = []
+  // 日期优先于具体文件（后端有 date 时忽略 file），此时文件条件并未生效
+  if (!errorDate.value && errorFile.value && errorFile.value !== currentFileName()) {
+    chips.push({ key: 'file', label: '日志文件', value: errorFile.value })
+  }
+  if (errorLogger.value) chips.push({ key: 'logger', label: '日志组件', value: shortLogger(errorLogger.value) })
+  if (errorThread.value) chips.push({ key: 'thread', label: '线程', value: errorThread.value })
+  if (errorExceptionType.value) {
+    chips.push({ key: 'exception', label: '异常类型', value: shortException(errorExceptionType.value) })
+  }
+  if (errorOnlyException.value) chips.push({ key: 'onlyException', label: '只看异常', value: '' })
+  if (errorLimit.value !== DEFAULT_LIMIT) chips.push({ key: 'limit', label: '读取条数', value: `${errorLimit.value} 条` })
+  return chips
+})
+
+const advancedCount = computed(() => activeChips.value.length)
+const advancedLabel = computed(() => {
+  const suffix = advancedCount.value ? `（${advancedCount.value}）` : ''
+  return advancedOpen.value ? `收起筛选${suffix}` : `更多筛选${suffix}`
+})
+
+function clearChip(key) {
+  if (key === 'file') errorFile.value = currentFileName()
+  else if (key === 'logger') errorLogger.value = ''
+  else if (key === 'thread') errorThread.value = ''
+  else if (key === 'exception') errorExceptionType.value = ''
+  else if (key === 'onlyException') errorOnlyException.value = false
+  else if (key === 'limit') errorLimit.value = DEFAULT_LIMIT
+  fetchErrors()
 }
 
 async function copyExceptionClass(entry) {
@@ -863,7 +1058,9 @@ async function jumpToRuntime(traceId, time) {
   errorKeyword.value = traceId
   // 运行日志默认 WARN 会过滤掉 INFO 业务日志，跳转时切到全部级别
   errorLevel.value = 'INFO'
-  // 从其他 Tab 跳来时清掉上一轮的异常类过滤，否则可能「定位到了却一条都不显示」
+  // 从其他 Tab 跳来时清掉上一轮的收敛条件，否则可能「定位到了却一条都不显示」
+  errorLogger.value = ''
+  errorThread.value = ''
   errorExceptionType.value = ''
   errorOnlyException.value = false
   errorRange.value = []
@@ -997,6 +1194,60 @@ onMounted(() => ensureLoaded(activeTab.value))
 .w-240 { width: 240px; }
 .w-360 { width: 360px; }
 
+/* 更多筛选：展开后单独占一行，与首屏字段用虚线分隔 */
+.advanced-filter {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--color-border);
+}
+
+/* 已生效的高级条件：折叠后仍能看见结果是在什么条件下查出来的 */
+.filter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
+.filter-chips__label {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.filter-chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.filter-chip:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.filter-chip__close {
+  font-size: 10px;
+  line-height: 1;
+}
+
 .trace-link {
   max-width: 100%;
   padding: 0;
@@ -1095,6 +1346,7 @@ onMounted(() => ensureLoaded(activeTab.value))
   overflow: auto;
   background: var(--color-code-bg);
   color: var(--color-code-text);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.7;
   white-space: pre-wrap;
@@ -1120,7 +1372,12 @@ onMounted(() => ensureLoaded(activeTab.value))
 .log-item {
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 3px solid transparent;
 }
+
+/* 级别色条：扫一眼列表就能定位 ERROR / WARN，不用逐条读标签 */
+.log-item--error { border-left-color: #ef4444; }
+.log-item--warn { border-left-color: #f59e0b; }
 
 .log-item:last-child {
   border-bottom: none;
@@ -1187,10 +1444,44 @@ onMounted(() => ensureLoaded(activeTab.value))
   padding: var(--space-2);
   border-radius: var(--radius-sm);
   background: rgba(0, 0, 0, 0.25);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* 堆栈逐行着色：异常行红色加粗，业务栈帧加亮，延续栈帧压暗 */
+.stack-line {
+  padding-left: 6px;
+  border-left: 2px solid transparent;
+}
+
+.stack-line--blank {
+  min-height: 1em;
+}
+
+/* 异常声明行（含 Caused by / Suppressed）：颜色 + 行底色 + 左侧红条三重强调 */
+.stack-line--exception {
+  color: #fca5a5;
+  font-weight: 700;
+  background: rgba(185, 28, 28, 0.22);
+  border-left-color: #ef4444;
+}
+
+/* 本项目 com.edu.aitutor 栈帧：亮蓝，和框架栈帧区分开 */
+.stack-line--app {
+  color: #bfdbfe;
+}
+
+/* 框架栈帧：压暗，让异常行和业务栈帧跳出来 */
+.stack-line--frame {
+  color: #94a3b8;
+}
+
+/* ... N more：延续的框架栈帧，压暗处理 */
+.stack-line--more {
+  color: #64748b;
 }
 
 .log-note {
@@ -1239,6 +1530,14 @@ onMounted(() => ensureLoaded(activeTab.value))
 
   .pager {
     justify-content: center;
+  }
+
+  /* 手机：折叠区跟随首屏字段纵向堆叠 */
+  .advanced-filter {
+    flex: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>
