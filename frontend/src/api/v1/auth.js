@@ -5,9 +5,9 @@ export function loginByPassword(data) {
   return request.post('/api/v1/auth/login', data)
 }
 
-// 账号注册（注册后自动登录）
-export function register(data) {
-  return request.post('/api/v1/auth/register', data)
+// 账号激活：学号/工号 + 初始密码，校验通过后设置新密码并可选绑定手机号
+export function activateAccount(data) {
+  return request.post('/api/v1/auth/activate', data)
 }
 
 // 发送短信验证码（60s 频控由后端控制）
@@ -15,7 +15,7 @@ export function sendSmsCode(phone) {
   return request.post('/api/v1/auth/sms/code', { phone })
 }
 
-// 手机号验证码登录
+// 手机号验证码登录（手机号必须已由账号绑定）
 export function loginBySms(data) {
   return request.post('/api/v1/auth/sms/login', data)
 }

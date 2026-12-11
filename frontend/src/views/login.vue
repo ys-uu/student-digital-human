@@ -34,7 +34,7 @@
               </el-form-item>
               <el-button type="primary" native-type="submit" class="full-btn" :loading="loading">登 录</el-button>
             </el-form>
-            <div class="link-line">没有账号？<el-link type="primary" :underline="false" @click="router.push('/register')">立即注册</el-link></div>
+            <div class="link-line">首次使用？<el-link type="primary" :underline="false" @click="router.push('/activate')">账号激活</el-link></div>
           </el-tab-pane>
 
           <el-tab-pane label="手机验证码登录" name="sms">
@@ -52,7 +52,7 @@
               </el-form-item>
               <el-button type="primary" class="full-btn" :loading="loading" @click="handleSmsLogin">登 录</el-button>
             </el-form>
-            <div class="tip-line">未注册的手机号验证通过后将自动创建账号</div>
+            <div class="tip-line">手机号需先由账号绑定；未绑定请先用学号 / 工号完成激活</div>
           </el-tab-pane>
         </el-tabs>
 

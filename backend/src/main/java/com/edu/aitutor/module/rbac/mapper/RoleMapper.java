@@ -32,6 +32,13 @@ public interface RoleMapper {
     SysRole selectById(@Param("id") Long id);
 
     /**
+     * 按角色编码查询（新建/导入用户时按 student / teacher 分配默认角色）
+     */
+    @Select("select id, role_code, role_name, data_scope, status, remark, create_time, update_time " +
+            "from sys_role where role_code = #{roleCode} and is_deleted = 0 limit 1")
+    SysRole selectByCode(@Param("roleCode") String roleCode);
+
+    /**
      * 按编码统计数量，excludeId 为空统计新增、否则排除自身（编辑场景）
      */
     @Select("select count(*) from sys_role where role_code = #{roleCode} and is_deleted = 0 " +

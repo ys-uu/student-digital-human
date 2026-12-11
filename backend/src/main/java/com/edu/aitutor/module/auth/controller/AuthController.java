@@ -3,8 +3,8 @@ package com.edu.aitutor.module.auth.controller;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.module.auth.dto.ActivationDTO;
 import com.edu.aitutor.module.auth.dto.PasswordLoginDTO;
-import com.edu.aitutor.module.auth.dto.RegisterDTO;
 import com.edu.aitutor.module.auth.dto.SmsCodeDTO;
 import com.edu.aitutor.module.auth.dto.SmsLoginDTO;
 import com.edu.aitutor.module.user.dto.UserUpdateDTO;
@@ -60,13 +60,12 @@ public class AuthController {
                 dto, ClientIpUtil.resolve(request), request.getHeader("User-Agent"), response));
     }
 
-    /** 注册（文档外新增），注册后自动登录 */
-    @OperationLog(title = "用户注册", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
-    @PostMapping("/auth/register")
-    public Result<TokenVO> register(@Valid @RequestBody RegisterDTO dto,
-                                    HttpServletRequest request, HttpServletResponse response) {
-        return Result.success(authService.register(
-                dto, ClientIpUtil.resolve(request), request.getHeader("User-Agent"), response));
+    /** 账号激活（激活制）：学号/工号 + 初始密码校验通过后设置新密码，可选绑定手机号 */
+    @OperationLog(title = "账号激活", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @PostMapping("/auth/activate")
+    public Result<Void> activate(@Valid @RequestBody ActivationDTO dto, HttpServletRequest request) {
+        authService.activate(dto, ClientIpUtil.resolve(request), request.getHeader("User-Agent"));
+        return Result.success(null);
     }
 
     /** 发送短信验证码（60s 频控） */

@@ -210,8 +210,8 @@ public class RbacServiceImpl implements RbacService {
         int pageNum = Math.max(page, 1);
         int pageSize = size <= 0 ? 10 : Math.min(size, 100);
         int offset = (pageNum - 1) * pageSize;
-        List<User> list = userMapper.selectUserPage(keyword, offset, pageSize);
-        long total = userMapper.countUsers(keyword);
+        List<User> list = userMapper.selectUserPage(keyword, null, offset, pageSize);
+        long total = userMapper.countUsers(keyword, null);
         return new PageResult<>(total, list);
     }
 

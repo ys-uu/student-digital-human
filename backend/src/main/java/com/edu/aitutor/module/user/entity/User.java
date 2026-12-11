@@ -56,7 +56,7 @@ public class User {
     private String avatarUrl;
 
     /**
-     * 账号状态：1正常，0禁用
+     * 账号状态：0 禁用，1 正常，2 待激活
      */
     private Integer status;
 

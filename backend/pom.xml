@@ -149,6 +149,12 @@
 			<version>1.2.12</version>
 		</dependency>
 
+		<!-- Excel 批量导入：读取 .xlsx 用户名单并生成导入模板 -->
+		<dependency>
+			<groupId>com.alibaba</groupId>
+			<artifactId>easyexcel</artifactId>
+			<version>3.3.4</version>
+		</dependency>
 
 		<!-- test -->
 		<dependency>
