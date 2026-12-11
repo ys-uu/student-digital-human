@@ -87,6 +87,10 @@ dashboard:
 # 说明：单体架构下定时任务数量少，采用 @Scheduled；多实例/复杂调度再升级 Quartz / XXL-JOB。
 # enabled=false 时整个调度关闭（SchedulingConfig 上的 @ConditionalOnProperty）。
 aitutor:
+  # 用户激活制：管理员新增/批量导入时未指定初始密码，统一使用该默认值；
+  # 学生/教师激活时必须输入初始密码，再设置自己的新密码。
+  activation:
+    default-initial-password: ${ACTIVATION_DEFAULT_PASSWORD:Aitutor@123456}
   scheduling:
     enabled: true
     # 调度线程池大小：默认 Spring 为单线程，慢任务会阻塞其它任务
@@ -102,6 +106,21 @@ aitutor:
         initial-delay: 5000
         # 上一轮结束后的等待间隔（毫秒）
         fixed-delay: 15000
+  # Kafka 可用性探针：broker 持续不可达时升级为 ERROR + 告警，
+  # 避免客户端只有 WARN 刷屏、大屏实时链路断了却没人知道
+  kafka:
+    availability-check:
+      enabled: true
+      # 探测间隔：默认 30 秒
+      interval-ms: 30000
+      # 启动后首次探测延迟，避开启动阶段 Kafka 容器一起拉起时的抖动
+      initial-delay-ms: 15000
+      # 单次探测超时：秒级返回，不长时间占住调度线程
+      timeout-ms: 3000
+      # 连续失败几次才判定不可用，避免容器重启几秒被误报
+      failure-threshold: 2
+      # 已判定不可用期间，重复告警的间隔
+      alert-interval-ms: 300000
   course-search:
     # direct=应用事务提交后写 ES；canal=只由 Canal Kafka 消费者写 ES
     sync-mode: ${AITUTOR_COURSE_SEARCH_SYNC_MODE:direct}

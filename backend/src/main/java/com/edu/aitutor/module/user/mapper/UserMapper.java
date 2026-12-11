@@ -70,7 +70,7 @@ public interface UserMapper {
     int updateProfile(User user);
 
     /**
-     * 管理端分页查询用户，role 取 sys_user_role 中的真实 RBAC 角色，支持按账号/姓名模糊搜索
+     * 管理端分页查询用户，role 取 sys_user_role 中的真实 RBAC 角色，支持按账号/姓名模糊搜索与状态过滤
      */
     @Select("<script>" +
             "select u.id, u.user_no, u.real_name, u.phone, u.email, u.status, u.create_time, ur.role_id as role " +
@@ -79,9 +79,11 @@ public interface UserMapper {
             "<if test='keyword != null and keyword != \"\"'>" +
             "and (u.user_no like concat('%', #{keyword}, '%') or u.real_name like concat('%', #{keyword}, '%')) " +
             "</if>" +
+            "<if test='status != null'>and u.status = #{status} </if>" +
             "order by u.id limit #{offset}, #{size}" +
             "</script>")
     List<User> selectUserPage(@Param("keyword") String keyword,
+                              @Param("status") Integer status,
                               @Param("offset") int offset,
                               @Param("size") int size);
 
@@ -93,12 +95,48 @@ public interface UserMapper {
             "<if test='keyword != null and keyword != \"\"'>" +
             "and (u.user_no like concat('%', #{keyword}, '%') or u.real_name like concat('%', #{keyword}, '%')) " +
             "</if>" +
+            "<if test='status != null'>and u.status = #{status} </if>" +
             "</script>")
-    long countUsers(@Param("keyword") String keyword);
+    long countUsers(@Param("keyword") String keyword, @Param("status") Integer status);
 
     /**
      * 换角色时同步更新 sys_user.role 主角色冗余字段
      */
     @Update("update sys_user set role = #{roleId} where id = #{userId}")
     int updateRole(@Param("userId") Long userId, @Param("roleId") Long roleId);
+
+    /**
+     * 更新账号状态（启用/禁用），待激活状态只由激活流程写入
+     */
+    @Update("update sys_user set status = #{status} where id = #{id} and is_deleted = 0")
+    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+
+    /**
+     * 激活落库：新密码、状态置正常、可选绑定手机号
+     */
+    @Update("update sys_user set password_hash = #{passwordHash}, status = #{status}, phone = #{phone}, " +
+            "phone_verified = #{phoneVerified} where id = #{id} and is_deleted = 0")
+    int updateActivation(@Param("id") Long id,
+                         @Param("passwordHash") String passwordHash,
+                         @Param("status") Integer status,
+                         @Param("phone") String phone,
+                         @Param("phoneVerified") Integer phoneVerified);
+
+    /**
+     * 重置密码：写回初始密码哈希，账号回到待激活，强制重新走激活
+     */
+    @Update("update sys_user set password_hash = #{passwordHash}, status = 2 where id = #{id} and is_deleted = 0")
+    int resetToPending(@Param("id") Long id, @Param("passwordHash") String passwordHash);
+
+    /**
+     * 统计账号数量（含逻辑删除）：sys_user.uk_user_no 不区分 is_deleted，导入时按全量判重
+     */
+    @Select("select count(*) from sys_user where user_no = #{userNo}")
+    long countByUserNoAny(@Param("userNo") String userNo);
+
+    /**
+     * 统计手机号被占用的账号数（排除指定用户，激活时校验绑定冲突）
+     */
+    @Select("select count(*) from sys_user where phone = #{phone} and is_deleted = 0 and id <> #{excludeId}")
+    long countPhoneUsedByOther(@Param("phone") String phone, @Param("excludeId") Long excludeId);
 }

@@ -35,5 +35,8 @@ public final class ErrorCode {
     /** 管理员不参与私信，请使用系统通知（v1.7 补充） */
     public static final int ADMIN_CHAT_DENIED = 1017;
 
+    /** 账号尚未激活：需先用学号/工号 + 初始密码完成激活（v2.1 激活制补充） */
+    public static final int ACCOUNT_NOT_ACTIVATED = 1018;
+
     public static final int SYSTEM_ERROR = 9999;
 }

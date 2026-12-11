@@ -2,8 +2,8 @@ package com.edu.aitutor.module.auth.service;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
+import com.edu.aitutor.module.auth.dto.ActivationDTO;
 import com.edu.aitutor.module.auth.dto.PasswordLoginDTO;
-import com.edu.aitutor.module.auth.dto.RegisterDTO;
 import com.edu.aitutor.module.auth.dto.SmsLoginDTO;
 import com.edu.aitutor.module.user.dto.UserUpdateDTO;
 import com.edu.aitutor.module.auth.entity.AuthLoginLog;
@@ -30,6 +30,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -92,6 +93,11 @@ public class AuthServiceImpl implements AuthService {
                     dto.getDeviceId(), ip, userAgent);
             throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用，请联系管理员");
         }
+        if (user.getStatus() != null && user.getStatus() == 2) {
+            recordLog(user.getId(), dto.getUsername(), passwordLoginType(user.getRole()), 0, "账号未激活",
+                    dto.getDeviceId(), ip, userAgent);
+            throw new BusinessException(ErrorCode.ACCOUNT_NOT_ACTIVATED, "账号尚未激活，请先完成激活");
+        }
         if (user.getPasswordHash() == null
                 || !passwordEncoder.matches(dto.getPassword(), user.getPasswordHash())) {
             antiCrawlerGuard.recordLoginFailure(dto.getUsername(), ip);
@@ -106,29 +112,45 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public TokenVO register(RegisterDTO dto, String ip, String userAgent,
-                            HttpServletResponse response) {
-        if (userMapper.selectByUserNo(dto.getUserNo()) != null) {
-            throw new BusinessException(ErrorCode.NO_PERMISSION, "账号已存在");
+    @Transactional(rollbackFor = Exception.class)
+    public void activate(ActivationDTO dto, String ip, String userAgent) {
+        User user = userMapper.selectByUserNo(dto.getUserNo());
+        if (user == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "账号不存在，请联系管理员");
         }
-        String phone = blankToNull(dto.getPhone());
-        if (phone != null && userMapper.selectByPhone(phone) != null) {
-            throw new BusinessException(ErrorCode.NO_PERMISSION, "手机号已被占用");
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用，请联系管理员");
         }
-        User user = new User();
-        user.setUserNo(dto.getUserNo());
-        user.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
-        user.setRealName(dto.getRealName());
-        user.setRole(dto.getRole() == null ? 1 : dto.getRole());
-        user.setGender(dto.getGender() == null ? 0 : dto.getGender());
-        user.setPhone(phone);
-        user.setPhoneVerified(0);
-        user.setStatus(1);
-        userMapper.insert(user);
+        if (user.getStatus() == null || user.getStatus() != 2) {
+            throw new BusinessException(ErrorCode.NO_PERMISSION, "账号已激活，请直接登录");
+        }
+        if (user.getPasswordHash() == null
+                || !passwordEncoder.matches(dto.getInitialPassword(), user.getPasswordHash())) {
+            log.info("账号激活失败：初始密码不正确 userNo={} ip={}", dto.getUserNo(), ip);
+            throw new BusinessException(ErrorCode.NO_PERMISSION, "初始密码不正确");
+        }
 
-        User saved = userMapper.selectById(user.getId());
-        recordLog(saved.getId(), saved.getUserNo(), passwordLoginType(saved.getRole()), 1, null, null, ip, userAgent);
-        return buildLoginTokenVO(saved, response);
+        String phone = blankToNull(dto.getPhone());
+        String smsCode = blankToNull(dto.getSmsCode());
+        if (phone != null) {
+            if (smsCode == null) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "绑定手机号需要填写短信验证码");
+            }
+            if (userMapper.countPhoneUsedByOther(phone, user.getId()) > 0) {
+                throw new BusinessException(ErrorCode.NO_PERMISSION, "手机号已被其他账号绑定");
+            }
+            if (!smsService.checkVerifyCode(phone, smsCode)) {
+                throw new BusinessException(ErrorCode.SMS_CODE_ERROR, "验证码错误或已过期");
+            }
+        }
+
+        // 未填手机号时保留导入阶段预留的号码，但不标记为已验证
+        String finalPhone = phone != null ? phone : user.getPhone();
+        int phoneVerified = phone != null ? 1 : 0;
+        userMapper.updateActivation(user.getId(), passwordEncoder.encode(dto.getNewPassword()),
+                1, finalPhone, phoneVerified);
+        log.info("账号激活成功 userId={} userNo={} phoneBound={} ip={} ua={}",
+                user.getId(), user.getUserNo(), phone != null, ip, userAgent);
     }
 
     @Override
@@ -146,22 +168,17 @@ public class AuthServiceImpl implements AuthService {
 
         User user = userMapper.selectByPhone(phone);
         if (user == null) {
-            // 手机号不存在：自动注册（user_no=M+手机号，姓名给默认值，登录后引导补全）
-            user = new User();
-            user.setUserNo("M" + phone);
-            user.setPasswordHash(null);
-            user.setRealName("手机用户" + phone.substring(7));
-            user.setRole(1);
-            user.setGender(0);
-            user.setPhone(phone);
-            user.setPhoneVerified(1);
-            user.setStatus(1);
-            userMapper.insert(user);
-            user = userMapper.selectById(user.getId());
+            // 激活制下不再自动注册：手机号必须由已激活账号绑定后才能登录
+            recordLog(null, phone, TYPE_SMS, 0, "手机号未绑定账号", dto.getDeviceId(), ip, userAgent);
+            throw new BusinessException(ErrorCode.NOT_FOUND, "该手机号未绑定账号，请先用学号/工号完成激活");
         }
         if (user.getStatus() != null && user.getStatus() == 0) {
             recordLog(user.getId(), phone, TYPE_SMS, 0, "账号已禁用", dto.getDeviceId(), ip, userAgent);
             throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用，请联系管理员");
+        }
+        if (user.getStatus() != null && user.getStatus() == 2) {
+            recordLog(user.getId(), phone, TYPE_SMS, 0, "账号未激活", dto.getDeviceId(), ip, userAgent);
+            throw new BusinessException(ErrorCode.ACCOUNT_NOT_ACTIVATED, "账号尚未激活，请先完成激活");
         }
         TokenVO token = afterLogin(user, TYPE_SMS, dto.getDeviceId(), ip, userAgent, response);
         antiCrawlerGuard.clearLoginFailure(phone);
