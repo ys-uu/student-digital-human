@@ -25,7 +25,7 @@
         <article v-for="row in rows" v-else :key="row.id" class="hw-question">
           <div class="hw-toolbar">
             <strong>{{ row.course_name }}<template v-if="row.kp_name"> · {{ row.kp_name }}</template></strong>
-            <el-tag :type="row.mastery_status === 2 ? 'success' : 'warning'">{{ masteryLabels[row.mastery_status] }}</el-tag>
+            <el-tag :type="(['warning', 'info', 'success'])[row.mastery_status]">{{ masteryLabels[row.mastery_status] }}</el-tag>
             <span class="hw-muted">答错 {{ row.wrong_count }} 次</span>
           </div>
           <p class="hw-copy">{{ row.question_content }}</p>
@@ -33,8 +33,10 @@
           <p v-if="row.answer" class="hw-copy">参考答案 · {{ row.answer }}</p>
           <p v-if="row.analysis" class="hw-copy">解析 · {{ row.analysis }}</p>
           <div class="hw-toolbar">
-            <el-button size="small" :disabled="busy || !canUpdate || row.mastery_status === 2" @click="resolve(row)">标记已掌握</el-button>
-            <el-button size="small" :disabled="busy" @click="openPractice(row)">同类题练习</el-button>
+            <el-select :model-value="row.mastery_status" aria-label="设置错题复习状态" size="small"
+                       :disabled="busy || !canUpdate" class="mastery-select" @change="changeMastery(row, $event)">
+              <el-option v-for="(label, index) in masteryLabels" :key="index" :label="label" :value="index" />
+            </el-select>
           </div>
         </article>
         <el-pagination v-if="total > pageSize" class="hw-pagination" v-model:current-page="page"
@@ -42,32 +44,15 @@
       </section>
     </div>
 
-    <el-dialog v-model="showPractice" title="同类题练习" width="min(640px, 92vw)">
-      <p v-if="practiceLoading" role="status">正在查找同类题…</p>
-      <el-alert v-else-if="practiceError" :title="practiceError" type="error" show-icon :closable="false" />
-      <el-empty v-else-if="!similar.length" description="暂无可练习的同类题" />
-      <article v-for="question in similar" v-else :key="question.question_id" class="hw-question">
-        <span class="hw-muted">{{ questionTypes[question.question_type - 1] }} · 难度 {{ question.difficulty }}</span>
-        <p class="hw-copy">{{ question.content }}</p>
-        <AnswerField v-model="drafts[question.question_id]" :question="question" :disabled="busy || Boolean(results[question.question_id])" />
-        <p v-if="results[question.question_id]" role="status">
-          {{ results[question.question_id].is_correct ? '回答正确' : '回答错误' }}
-          <template v-if="results[question.question_id].analysis"> · {{ results[question.question_id].analysis }}</template>
-        </p>
-        <el-button v-else size="small" class="practice-submit" type="primary"
-                   :disabled="!canUpdate || busy || !drafts[question.question_id]?.trim()" @click="practice(question)">提交练习</el-button>
-      </article>
-    </el-dialog>
   </main>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { getWrongBook, getWrongStats, getSimilarQuestions, resolveWrong, submitPractice } from '@/api/v1/homework'
+import { getWrongBook, getWrongStats, setWrongMastery } from '@/api/v1/homework'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
-import AnswerField from './AnswerField.vue'
-import { homeworkData, questionTypes } from './shared'
+import { homeworkData } from './shared'
 import './workspace.css'
 
 const user = useUserStore()
@@ -82,15 +67,7 @@ const stats = ref(null)
 const error = ref('')
 const loading = ref(true)
 const busy = ref(false)
-const showPractice = ref(false)
-const practiceLoading = ref(false)
-const practiceError = ref('')
-const active = ref(null)
-const similar = ref([])
-const drafts = ref({})
-const results = ref({})
 let listRequest = 0
-let practiceRequest = 0
 
 async function load() {
   const request = ++listRequest
@@ -121,45 +98,13 @@ function changeFilter() {
   load()
 }
 
-async function resolve(row) {
+async function changeMastery(row, status) {
   busy.value = true
   try {
-    await homeworkData(resolveWrong(row.id))
+    await homeworkData(setWrongMastery(row.id, status))
     await load()
   } catch (cause) {
     error.value = cause.message
-  } finally {
-    busy.value = false
-  }
-}
-
-async function openPractice(row) {
-  const request = ++practiceRequest
-  active.value = row
-  similar.value = []
-  drafts.value = {}
-  results.value = {}
-  practiceError.value = ''
-  practiceLoading.value = true
-  showPractice.value = true
-  try {
-    const items = await homeworkData(getSimilarQuestions(row.id))
-    if (request === practiceRequest) similar.value = items
-  } catch (cause) {
-    if (request === practiceRequest) practiceError.value = cause.message
-  } finally {
-    if (request === practiceRequest) practiceLoading.value = false
-  }
-}
-
-async function practice(question) {
-  busy.value = true
-  try {
-    results.value[question.question_id] = await homeworkData(submitPractice(active.value.id, question.question_id, {
-      answer: drafts.value[question.question_id]
-    }))
-  } catch (cause) {
-    practiceError.value = cause.message
   } finally {
     busy.value = false
   }
@@ -172,5 +117,5 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.practice-submit { margin-top: 10px; }
+.mastery-select { width: 130px; }
 </style>

@@ -9,6 +9,7 @@ import com.edu.aitutor.module.homework.model.HomeworkData;
 import com.edu.aitutor.module.homework.vo.HomeworkViews.AnswerResult;
 import com.edu.aitutor.module.homework.vo.HomeworkViews.Detail;
 import com.edu.aitutor.module.homework.vo.HomeworkViews.Submission;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 
 import static com.edu.aitutor.module.homework.service.HomeworkRules.*;
 
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 public class StudentHomeworkWorkService {
@@ -65,11 +67,16 @@ public class StudentHomeworkWorkService {
         LocalDateTime now = now();
         var row = access.student(homeworkId, student, now);
         var submission = submissions.studentSubmission(homeworkId, student);
-        if (submission != null && submission.submitStatus() > 0) return views.submission(submission);
+        if (submission != null && submission.submitStatus() > 0) {
+            log.info("开始作答复用已有记录 homeworkId={} submissionId={} studentId={}", homeworkId, submission.id(), student);
+            return views.submission(submission);
+        }
         requireOpen(row, now);
         if (homework.items(homeworkId).isEmpty()) throw invalid("这份作业暂无可作答的题目");
         submissions.start(homeworkId, student, now);
-        return views.submission(submissions.studentSubmission(homeworkId, student));
+        Submission started = views.submission(submissions.studentSubmission(homeworkId, student));
+        log.info("开始作答成功 homeworkId={} studentId={}", homeworkId, student);
+        return started;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -83,6 +90,7 @@ public class StudentHomeworkWorkService {
                 .findFirst().orElse(null);
         if (previous != null && previous.isCorrect() != null) {
             if (answer.isFinal() == 1 && Objects.equals(previous.userAnswer(), answer.userAnswer())) {
+                log.info("逐题提交复用已有记录 submissionId={} questionId={} studentId={}", submissionId, item.questionId(), student);
                 return new AnswerResult(id(item.questionId()), previous.isCorrect(), previous.score(),
                         submission.isSubmitted() ? item.analysis() : null);
             }
@@ -91,7 +99,10 @@ public class StudentHomeworkWorkService {
         if (submission.submitStatus() != 1) throw invalid("作业已提交，无法继续修改");
         requireOpen(row, now);
 
-        return saveAnswer(student, submissionId, row.homeworkType(), item, previous, answer, now);
+        AnswerResult result = saveAnswer(student, submissionId, row.homeworkType(), item, previous, answer, now);
+        log.info("记录作答成功 submissionId={} questionId={} studentId={} isFinal={}",
+                submissionId, item.questionId(), student, answer.isFinal());
+        return result;
     }
 
     private AnswerResult saveAnswer(long student, long submissionId, int type, HomeworkData.Item item,
@@ -125,7 +136,10 @@ public class StudentHomeworkWorkService {
         HomeworkData.Submission submission = lockSubmission(student, submissionId);
         LocalDateTime now = now();
         var row = access.student(submission.homeworkId(), student, now);
-        if (submission.isSubmitted()) return views.submission(submission);
+        if (submission.isSubmitted()) {
+            log.info("提交作业复用已有记录 homeworkId={} submissionId={} studentId={}", row.id(), submissionId, student);
+            return views.submission(submission);
+        }
         if (submission.submitStatus() != 1) throw invalid("请先开始作答");
         requireOpen(row, now);
 
@@ -157,7 +171,9 @@ public class StudentHomeworkWorkService {
         int status = row.deadline().isAfter(now) ? 2 : 3;
         submissions.submit(submissionId, status, now, (int) Math.max(0, Math.min(Integer.MAX_VALUE, elapsed)),
                 objective, pending ? null : objective, pending ? 0 : 1);
-        return views.submission(submissions.submission(submissionId));
+        Submission submitted = views.submission(submissions.submission(submissionId));
+        log.info("提交作业成功 homeworkId={} submissionId={} studentId={}", row.id(), submissionId, student);
+        return submitted;
     }
 
     private void saveDrafts(long student, long submissionId, int type, List<HomeworkData.Item> items,

@@ -49,11 +49,10 @@ const student = {
     },
     {
       key: 'homework', title: '作业与习题', icon: 'task', tag: 'FR-04',
-      desc: '作业智能分析、错题本、同类题推荐与完成提醒。',
+      desc: '作业智能分析、错题复习与完成提醒。',
       features: [
         { name: '作业列表', desc: '作业任务、截止提醒与完成状态一览。', icon: 'task', prio: 'P0', tint: tint.amber },
         { name: '错题本', desc: '错题自动收录，按考点筛选与重做。', icon: 'book', prio: 'P0', tint: tint.coral },
-        { name: '同类题推荐', desc: '基于错题推荐变式训练，举一反三。', icon: 'spark', prio: 'P0', tint: tint.mint },
         {
           name: '完成提醒',
           desc: '作业截止与学习计划到点提醒，实时同步。',

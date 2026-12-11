@@ -47,21 +47,21 @@ public class TeacherHomeworkController {
         return Result.success(service.detail(user(), homeworkId));
     }
 
-    @OperationLog(title = "发布作业", businessType = BusinessType.INSERT, requireBizLog = false)
+    @OperationLog(title = "发布作业", businessType = BusinessType.INSERT)
     @PostMapping("/homeworks")
     @PreAuthorize(TEACHER + "'homework:create')")
     public Result<Detail> publish(@Valid @RequestBody Form form) {
         return Result.success(service.publish(user(), form));
     }
 
-    @OperationLog(title = "编辑作业", businessType = BusinessType.UPDATE, requireBizLog = false)
+    @OperationLog(title = "编辑作业", businessType = BusinessType.UPDATE)
     @PutMapping("/teacher/homeworks/{homeworkId}")
     @PreAuthorize(TEACHER + "'homework:update')")
     public Result<Detail> edit(@PathVariable @Positive long homeworkId, @Valid @RequestBody Form form) {
         return Result.success(service.edit(user(), homeworkId, form));
     }
 
-    @OperationLog(title = "删除作业", businessType = BusinessType.DELETE, requireBizLog = false)
+    @OperationLog(title = "删除作业", businessType = BusinessType.DELETE)
     @DeleteMapping("/teacher/homeworks/{homeworkId}")
     @PreAuthorize(TEACHER + "'homework:delete')")
     public Result<Void> archive(@PathVariable @Positive long homeworkId) {
@@ -84,7 +84,7 @@ public class TeacherHomeworkController {
         return Result.success(service.review(user(), submissionId));
     }
 
-    @OperationLog(title = "批改作业", businessType = BusinessType.UPDATE, requireBizLog = false)
+    @OperationLog(title = "批改作业", businessType = BusinessType.UPDATE, saveParam = false)
     @PatchMapping("/homeworks/submissions/{submissionId}/grade")
     @PreAuthorize(TEACHER + "'homework:grade')")
     public Result<Review> grade(@PathVariable @Positive long submissionId, @Valid @RequestBody Grade form) {

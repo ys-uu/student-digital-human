@@ -51,6 +51,7 @@ public class StudentHomeworkController {
         return Result.success(work.detail(SecurityUtils.currentUserId(), homeworkId));
     }
 
+    @OperationLog(title = "开始作答", businessType = BusinessType.INSERT)
     @PostMapping("/{homeworkId}/start")
     @PreAuthorize(SUBMIT)
     public Result<Submission> start(@PathVariable @Positive long homeworkId) {
@@ -63,13 +64,14 @@ public class StudentHomeworkController {
         return Result.success(work.submission(SecurityUtils.currentUserId(), homeworkId));
     }
 
+    @OperationLog(title = "记录作答", businessType = BusinessType.UPDATE, saveParam = false)
     @PostMapping("/submissions/{submissionId}/answers")
     @PreAuthorize(SUBMIT)
     public Result<AnswerResult> answer(@PathVariable @Positive long submissionId, @Valid @RequestBody Answer form) {
         return Result.success(work.answer(SecurityUtils.currentUserId(), submissionId, form));
     }
 
-    @OperationLog(title = "提交作业", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "提交作业", businessType = BusinessType.INSERT, saveParam = false)
     @PostMapping("/submissions/{submissionId}/submit")
     @PreAuthorize(SUBMIT)
     public Result<Submission> submit(@PathVariable @Positive long submissionId, @Valid @RequestBody(required = false) Submit form) {

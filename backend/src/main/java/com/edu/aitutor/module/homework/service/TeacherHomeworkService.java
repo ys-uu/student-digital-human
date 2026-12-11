@@ -9,6 +9,7 @@ import com.edu.aitutor.module.homework.mapper.HomeworkQuestionMapper;
 import com.edu.aitutor.module.homework.mapper.HomeworkSubmissionMapper;
 import com.edu.aitutor.module.homework.model.HomeworkData;
 import com.edu.aitutor.module.homework.vo.HomeworkViews.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import java.util.Objects;
 
 import static com.edu.aitutor.module.homework.service.HomeworkRules.*;
 
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 public class TeacherHomeworkService {
@@ -77,7 +79,9 @@ public class TeacherHomeworkService {
         int type = form.homeworkType() == null ? 1 : form.homeworkType();
         homework.insert(key, teacher, course.classId(), form, type, now, deadline);
         replaceItems(key.getId(), choices);
-        return detail(teacher, key.getId());
+        Detail published = detail(teacher, key.getId());
+        log.info("发布作业成功 homeworkId={} classId={} teacherId={}", key.getId(), course.classId(), teacher);
+        return published;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -106,7 +110,9 @@ public class TeacherHomeworkService {
             replaceItems(homeworkId, validateChoices(form.courseId(), proposed));
         }
         homework.edit(homeworkId, form, type, deadline, status);
-        return detail(teacher, homeworkId);
+        Detail edited = detail(teacher, homeworkId);
+        log.info("编辑作业成功 homeworkId={} teacherId={} status={}", homeworkId, teacher, status);
+        return edited;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -118,6 +124,7 @@ public class TeacherHomeworkService {
             throw invalid("已有学生开始作答，可手动截止作业并保留学生记录");
         }
         homework.archive(homeworkId);
+        log.info("删除作业成功 homeworkId={} teacherId={}", homeworkId, teacher);
     }
 
     public PageResult<Submission> submissions(long teacher, long homeworkId, int page, int size) {
@@ -158,7 +165,9 @@ public class TeacherHomeworkService {
         }
         if (total.compareTo(review.maxScore()) > 0) throw invalid("总分超过作业满分");
         submissions.grade(submissionId, subjective, total, form.teacherComment());
-        return review(teacher, submissionId);
+        Review graded = review(teacher, submissionId);
+        log.info("批改作业成功 submissionId={} score={} teacherId={}", submissionId, total, teacher);
+        return graded;
     }
 
     public Statistics stats(long teacher, long homeworkId) {

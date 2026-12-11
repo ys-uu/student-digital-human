@@ -51,7 +51,10 @@
         <el-table-column label="分值" width="130">
           <template #default="{ row }">
             <span v-if="locked">{{ row.score }}</span>
-            <el-input-number v-else v-model="row.score" :min="0.1" :max="9999.9" :precision="1" :step="0.5" controls-position="right" size="small" />
+            <el-input-number v-else :model-value="row.score" :min="Math.min(minQuestionScore, row.score ?? minQuestionScore)"
+                             :max="Math.max(maxQuestionScore, row.score ?? maxQuestionScore)" :precision="1" :step="questionScoreStep"
+                             :step-strictly="(row.score ?? minQuestionScore) % questionScoreStep === 0"
+                             controls-position="right" size="small" @change="setQuestionScore(row, $event)" />
           </template>
         </el-table-column>
         <el-table-column v-if="!locked" label="操作" width="142">
@@ -76,7 +79,8 @@
         <el-table-column label="题型" width="70"><template #default="{ row }">{{ questionTypes[row.question_type - 1] }}</template></el-table-column>
         <el-table-column label="操作" width="94">
           <template #default="{ row }">
-            <el-button size="small" :disabled="selectedIds.has(row.question_id) || chosen.length >= 100" @click="select(row)">
+            <span v-if="missingOptions(row)" class="hw-muted">缺少选项</span>
+            <el-button v-else size="small" :disabled="selectedIds.has(row.question_id) || chosen.length >= 100" @click="select(row)">
               {{ selectedIds.has(row.question_id) ? '已选择' : '选题' }}
             </el-button>
           </template>
@@ -98,7 +102,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listBankQuestions, publishHomework, updateHomework } from '@/api/v1/homework'
 import { useUserStore } from '@/stores/user'
-import { homeworkData, questionTypes } from '@/views/homework/shared'
+import { homeworkData, questionChoices, questionTypes } from '@/views/homework/shared'
 
 const props = defineProps({
   detail: { type: Object, default: null },
@@ -109,6 +113,9 @@ const user = useUserStore()
 const canReadBank = computed(() => user.hasPermission('question:list'))
 const locked = computed(() => Boolean(props.detail?.questions_locked))
 const detail = props.detail
+const minQuestionScore = 0.5
+const maxQuestionScore = 9999.5
+const questionScoreStep = 0.5
 const form = reactive({
   course_id: detail?.course.id ?? props.courses.find(course => course.class_name)?.id ?? '',
   title: detail?.title ?? '',
@@ -169,7 +176,20 @@ function changeCourse() {
 
 function select(row) {
   if (selectedIds.value.has(row.question_id)) return
-  chosen.value.push({ question_id: row.question_id, content: row.content, score: 10, require_guide: 0 })
+  chosen.value.push({ question_id: row.question_id, content: row.content, score: minQuestionScore, require_guide: 0 })
+}
+
+function missingOptions(question) {
+  return [1, 2].includes(question.question_type) && questionChoices(question.options).length === 0
+}
+
+function setQuestionScore(row, value) {
+  if (value == null) {
+    row.score = null
+    return
+  }
+  const rounded = Math.round(value / questionScoreStep) * questionScoreStep
+  row.score = Math.max(minQuestionScore, Math.min(maxQuestionScore, rounded))
 }
 
 function move(index, delta) {
