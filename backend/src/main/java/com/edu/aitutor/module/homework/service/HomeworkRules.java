@@ -2,6 +2,7 @@ package com.edu.aitutor.module.homework.service;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
+import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
@@ -13,6 +14,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@Slf4j
 final class HomeworkRules {
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final BigDecimal TOLERANCE = new BigDecimal("0.000001");
@@ -85,6 +87,7 @@ final class HomeworkRules {
             if (Math.abs((long) first.scale()) > 1000 || Math.abs((long) second.scale()) > 1000) return false;
             return first.subtract(second).abs().compareTo(TOLERANCE) <= 0;
         } catch (NumberFormatException exception) {
+            log.debug("填空题数值比较未匹配 reason=答案无法按数值解析");
             return false;
         }
     }

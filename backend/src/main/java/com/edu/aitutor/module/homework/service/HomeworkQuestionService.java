@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static com.edu.aitutor.module.homework.service.HomeworkRules.*;
 
@@ -83,22 +84,31 @@ public class HomeworkQuestionService {
         long course = batch.courseId();
         QuestionBankScope scope = QuestionBankScope.of(course, Boolean.TRUE.equals(batch.customCourse()));
         requireBank(teacher, scope, true);
+        int totalCount = batch.questions().size();
+        long start = System.nanoTime();
+        log.info("开始批量导入题目 courseId={} customCourse={} teacherId={} totalCount={}",
+                course, scope.customCourseId() != null, teacher, totalCount);
         List<ImportError> errors = new ArrayList<>();
-        for (int index = 0; index < batch.questions().size(); index++) {
+        for (int index = 0; index < totalCount; index++) {
             QuestionForm form = batch.questions().get(index);
             try {
                 mapper.insert(new GeneratedKey(), scope, teacher, form, check(scope, form));
             } catch (BusinessException exception) {
-                errors.add(new ImportError(index + 1, exception.getMessage()));
+                int row = index + 1;
+                errors.add(new ImportError(row, exception.getMessage()));
+                log.debug("批量导入题目行被拒绝 courseId={} customCourse={} teacherId={} row={} reason=题目未通过校验",
+                        course, scope.customCourseId() != null, teacher, row);
             }
         }
         int failureCount = errors.size();
-        int successCount = batch.questions().size() - failureCount;
-        if (failureCount == 0) {
-            log.info("批量导入题目完成 courseId={} teacherId={} successCount={}", course, teacher, successCount);
-        } else {
-            log.warn("批量导入题目含拒绝项 courseId={} teacherId={} successCount={} failureCount={}",
-                    course, teacher, successCount, failureCount);
+        int successCount = totalCount - failureCount;
+        log.info("批量导入题目完成 courseId={} customCourse={} teacherId={} totalCount={} successCount={} failureCount={} costMs={}",
+                course, scope.customCourseId() != null, teacher, totalCount, successCount, failureCount,
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+        if (!errors.isEmpty()) {
+            List<Integer> rejectedRows = errors.stream().limit(5).map(ImportError::row).toList();
+            log.warn("批量导入题目含拒绝项 courseId={} customCourse={} teacherId={} failureCount={} rejectedRows={} reason={}",
+                    course, scope.customCourseId() != null, teacher, failureCount, rejectedRows, "题目未通过校验");
         }
         return new ImportResult(successCount, failureCount, errors);
     }
@@ -118,7 +128,7 @@ public class HomeworkQuestionService {
         String term = keyword == null || keyword.isBlank() ? null : keyword.strip();
         var rows = shared.list(scope, category, type, term, size, (page - 1L) * size).stream()
                 .map(q -> new SharedQuestionViews.Item(id(q.id()), q.questionType(), q.difficulty(), q.content(),
-                        views.options(q.options()), q.answer(), q.analysis(), q.categoryKey(), q.categoryLabel(),
+                        views.options(q.id(), q.options()), q.answer(), q.analysis(), q.categoryKey(), q.categoryLabel(),
                         q.inCourse())).toList();
         return new PageResult<>(shared.count(category, type, term), rows);
     }
@@ -128,6 +138,7 @@ public class HomeworkQuestionService {
         long course = form.courseId();
         QuestionBankScope scope = QuestionBankScope.of(course, Boolean.TRUE.equals(form.customCourse()));
         requireBank(teacher, scope, true);
+        long start = System.nanoTime();
         var ids = form.questionIds().stream().distinct().toList();
         if (shared.available(ids) != ids.size()) throw notFound("部分题目已从全科题库移除，请刷新后重试");
         int copied = 0;
@@ -137,7 +148,9 @@ public class HomeworkQuestionService {
             copied++;
         }
         int skipped = form.questionIds().size() - copied;
-        log.info("全科题库选题完成 courseId={} teacherId={} copied={} skipped={}", course, teacher, copied, skipped);
+        log.info("全科题库选题完成 courseId={} customCourse={} teacherId={} requestedCount={} copied={} skipped={} costMs={}",
+                course, scope.customCourseId() != null, teacher, form.questionIds().size(), copied, skipped,
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
         return new SharedQuestionViews.CopyResult(copied, skipped);
     }
 

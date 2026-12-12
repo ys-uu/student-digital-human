@@ -75,7 +75,8 @@ public class StudentHomeworkWorkService {
         if (homework.items(homeworkId).isEmpty()) throw invalid("这份作业暂无可作答的题目");
         submissions.start(homeworkId, student, now);
         Submission started = views.submission(submissions.studentSubmission(homeworkId, student));
-        log.info("开始作答成功 homeworkId={} studentId={}", homeworkId, student);
+        log.info("开始作答成功 homeworkId={} submissionId={} studentId={}",
+                homeworkId, started == null ? null : started.submissionId(), student);
         return started;
     }
 

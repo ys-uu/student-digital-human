@@ -47,14 +47,14 @@ public class TeacherHomeworkController {
         return Result.success(service.detail(user(), homeworkId));
     }
 
-    @OperationLog(title = "发布作业", businessType = BusinessType.INSERT)
+    @OperationLog(title = "发布作业", businessType = BusinessType.INSERT, saveParam = false)
     @PostMapping("/homeworks")
     @PreAuthorize(TEACHER + "'homework:create')")
     public Result<Detail> publish(@Valid @RequestBody Form form) {
         return Result.success(service.publish(user(), form));
     }
 
-    @OperationLog(title = "编辑作业", businessType = BusinessType.UPDATE)
+    @OperationLog(title = "编辑作业", businessType = BusinessType.UPDATE, saveParam = false)
     @PutMapping("/teacher/homeworks/{homeworkId}")
     @PreAuthorize(TEACHER + "'homework:update')")
     public Result<Detail> edit(@PathVariable @Positive long homeworkId, @Valid @RequestBody Form form) {
