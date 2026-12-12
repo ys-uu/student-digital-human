@@ -2,7 +2,7 @@
   <configuration default="false" name="AitutorApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
     <module name="aitutor" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.edu.aitutor.AitutorApplication" />
-    <option name="WORKING_DIRECTORY" value="file://$PROJECT_DIR$/backend" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>
