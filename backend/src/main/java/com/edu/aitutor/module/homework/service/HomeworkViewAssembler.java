@@ -2,6 +2,7 @@ package com.edu.aitutor.module.homework.service;
 
 import com.edu.aitutor.module.homework.model.HomeworkData;
 import com.edu.aitutor.module.homework.vo.HomeworkViews.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -16,6 +17,7 @@ import java.util.stream.Collectors;
 
 import static com.edu.aitutor.module.homework.service.HomeworkRules.*;
 
+@Slf4j
 @Component
 class HomeworkViewAssembler {
     private final ObjectMapper json;
@@ -24,11 +26,16 @@ class HomeworkViewAssembler {
         this.json = json;
     }
 
-    Object options(String value) {
+    Object options(long questionId, String value) {
         if (value == null || value.isBlank()) return null;
         try {
             return json.readTree(value);
         } catch (JacksonException exception) {
+            // Jackson 的异常消息可能包含选项原文，日志只保留堆栈帧。
+            var safeException = new IllegalArgumentException("选项 JSON 无法解析");
+            safeException.setStackTrace(exception.getStackTrace());
+            log.warn("题目选项解析失败 questionId={} exceptionType={}",
+                    questionId, exception.getClass().getSimpleName(), safeException);
             return null;
         }
     }
@@ -39,7 +46,7 @@ class HomeworkViewAssembler {
 
     BankQuestion bank(HomeworkData.Question q, boolean reveal, boolean locked) {
         return new BankQuestion(id(q.id()), id(q.courseId()), id(q.kpId()), q.questionType(), q.difficulty(),
-                q.content(), options(q.options()), reveal ? q.answer() : null, reveal ? q.analysis() : null, locked);
+                q.content(), options(q.id(), q.options()), reveal ? q.answer() : null, reveal ? q.analysis() : null, locked);
     }
 
     Detail detail(HomeworkData.Assignment row, List<HomeworkData.Item> questions, List<HomeworkData.Response> responses,
@@ -62,7 +69,7 @@ class HomeworkViewAssembler {
         return questions.stream().map(q -> {
             HomeworkData.Response a = byId.get(q.questionId());
             return new Item(id(q.questionId()), id(q.kpId()), q.questionType(), q.difficulty(), q.content(),
-                    options(q.options()), q.score(), q.sortOrder(), q.requireGuide(), a == null ? null : a.userAnswer(),
+                    options(q.questionId(), q.options()), q.score(), q.sortOrder(), q.requireGuide(), a == null ? null : a.userAnswer(),
                     a == null ? null : a.isCorrect(), a == null ? null : a.score(),
                     reveal ? q.answer() : null, reveal ? q.analysis() : null);
         }).toList();
