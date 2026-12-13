@@ -96,9 +96,9 @@ const student = {
       key: 'report', title: '成长报告', icon: 'chart', tag: 'FR-08',
       desc: '学情统计、掌握度雷达图与周月诊断建议。',
       features: [
-        { name: '学情指标', desc: '学习时长、专注度、完成率等指标。', icon: 'chart', prio: 'P0', tint: tint.blue },
-        { name: '掌握度雷达图', desc: '按知识点维度呈现掌握情况。', icon: 'target', prio: 'P0', tint: tint.cyan },
-        { name: '诊断建议', desc: '周 / 月诊断报告与提升建议。', icon: 'spark', prio: 'P0', tint: tint.mint }
+        { name: '学情指标', desc: '学习时长、专注度、完成率等指标。', icon: 'chart', prio: 'P0', tint: tint.blue, path: '/student/report' },
+        { name: '掌握度雷达图', desc: '按知识点维度呈现掌握情况。', icon: 'target', prio: 'P0', tint: tint.cyan, path: '/student/report' },
+        { name: '诊断建议', desc: '周 / 月诊断报告与提升建议。', icon: 'spark', prio: 'P0', tint: tint.mint, path: '/student/report' }
       ]
     }
   ]
@@ -161,9 +161,9 @@ const teacher = {
       desc: '班级学情监控、异常预警与个体画像。',
       features: [
         { name: '入班审批', desc: '查看并处理学生提交的入班申请。', icon: 'users', tint: tint.mint, path: '/teacher/join-requests', enrollment: true },
-        { name: '班级看板', desc: '班级整体学习进度与掌握度概览。', icon: 'chart', prio: 'P2', tint: tint.blue },
-        { name: '异常预警', desc: '学习停滞、作业缺交等风险自动预警。', icon: 'bell', prio: 'P2', tint: tint.coral },
-        { name: '学生画像', desc: '个体学习行为、薄弱知识点画像。', icon: 'users', prio: 'P2', tint: tint.violet }
+        { name: '班级看板', desc: '班级整体学习进度与掌握度概览。', icon: 'chart', prio: 'P2', tint: tint.blue, path: '/teacher/analytics' },
+        { name: '异常预警', desc: '学习停滞、作业缺交等风险自动预警。', icon: 'bell', prio: 'P2', tint: tint.coral, path: '/teacher/analytics' },
+        { name: '学生画像', desc: '个体学习行为、薄弱知识点画像。', icon: 'users', prio: 'P2', tint: tint.violet, path: '/teacher/analytics' }
       ]
     }
   ]
