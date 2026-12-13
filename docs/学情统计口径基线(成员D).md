@@ -137,6 +137,8 @@ D 的模块不和大屏共享代码、不共享运行时、不共享写入权。
 
 如果大屏要继续读这三张表，前提是接受 D 的字段语义和唯一键，并且不写入；否则它应该改成查事务表，那是它的改造，不是 D 的。
 
+> 落地状态（2026-12-13）：`docs/sql/demo/study-stat.sql` 已创建（seed_key=`studystat_d1`，只写事实表、不写三张统计表，统计表由重算接口生成）。已按第 4 节约束核验：studystat 包内无 `module.dashboard` 引用、不订阅大屏 Topic、不读写 `DASHBOARD_*` 缓存键。
+
 ## 5. 开工约定（鉴权、接口、骨架与 SQL）
 
 ### 5.1 鉴权规则（不新增权限码）
@@ -150,7 +152,8 @@ D 的模块不和大屏共享代码、不共享运行时、不共享写入权。
 
 | 方法 | 路径 | 角色 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/api/v1/study-stats/today` | student | 今日指标 |
+| GET | `/api/v1/study-stats/today` | student | 今日指标，query course_id 按课程过滤 |
+| GET | `/api/v1/study-stats/courses` | student | 学生所属课程下拉（courseId/courseName/className/academicTerm） |
 | GET | `/api/v1/study-stats/daily` | student | 区间每日列表，query start/end/course |
 | GET | `/api/v1/study-stats/total` | student | 累计指标 |
 | GET | `/api/v1/mastery` | student | 掌握度列表（雷达数据源） |
@@ -166,7 +169,7 @@ D 的模块不和大屏共享代码、不共享运行时、不共享写入权。
 
 现有 `TeacherController` 已占用 `/api/v1/teacher` base，但其子路径只有 `/homework/quick`，上表路径不冲突；D 的控制器仍放在 `module/studystat` 包。
 
-> 落地状态（2026-12-12）：上表 13 个接口已全部实现，单测通过；两个 admin 接口是基线外补充，用于不依赖凌晨定时任务即可跑验收样例。
+> 落地状态（2026-12-13）：上表 14 个接口已全部实现（含新增 `/study-stats/courses` 课程下拉），19 个 studystat 单测全绿；两个 admin 接口是基线外补充，用于不依赖凌晨定时任务即可跑验收样例。真实库端到端验收已通过，见《学情模块验收记录(成员D).md》。
 
 ### 5.3 后端包结构（全部落在 module/studystat）
 
@@ -212,7 +215,7 @@ CREATE TABLE IF NOT EXISTS `growth_report_task` (
 - `api/v1`：新增 studyStat.js、mastery.js、growthReport.js、teacherAnalytics.js。
 - `views`：新增 `student/report`（今日指标 / 近 7 天趋势 / 掌握度雷达 / 周报生成与详情）、`teacher/analytics`（工作台 / 班级分析 / 学生画像），复用现有 EChart 组件画雷达图。
 
-> 落地状态（2026-12-12）：以上前端文件已全部创建，`npm run build` 通过。
+> 落地状态（2026-12-13）：以上前端文件已全部创建，`npm run build` 通过；学生页已补齐「按课程切换」下拉（数据源 `/study-stats/courses`，切换后 today/total/daily/mastery 均带 course_id）和「薄弱知识点」列表（按 mastery 的 weakFlag 筛选，随课程过滤）。
 
 ### 5.6 无阻塞结论
 
