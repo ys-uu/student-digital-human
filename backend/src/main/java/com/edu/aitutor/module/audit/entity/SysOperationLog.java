@@ -31,6 +31,15 @@ public class SysOperationLog {
     /** 操作人 ID，未登录场景为空 */
     private Long userId;
 
+    /**
+     * 操作人账号（学号/工号）。
+     * <p>
+     * 与 userId 并存，各司其职：userId 是关联键，用于程序 join 与统计；
+     * 账号是可读标识，排查时一眼能看出是谁，且用户行被删除后仍可追溯。
+     * 登录态由切面从 LoginUser 自动填充；匿名接口（如账号激活）由业务方写入。
+     */
+    private String operatorAccount;
+
     private String ip;
 
     /** 操作结果：0异常 1正常 */

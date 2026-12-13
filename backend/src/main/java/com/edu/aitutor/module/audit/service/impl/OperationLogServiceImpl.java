@@ -45,10 +45,11 @@ public class OperationLogServiceImpl implements OperationLogService {
         int offset = (safePage - 1) * safeSize;
         List<SysOperationLog> list = operationLogMapper.page(
                 query.title(), query.businessType(), query.traceId(), query.userId(),
-                query.status(), query.ip(), query.from(), query.to(), offset, safeSize);
+                query.operatorAccount(), query.status(), query.ip(), query.from(), query.to(),
+                offset, safeSize);
         long total = operationLogMapper.count(
                 query.title(), query.businessType(), query.traceId(), query.userId(),
-                query.status(), query.ip(), query.from(), query.to());
+                query.operatorAccount(), query.status(), query.ip(), query.from(), query.to());
         return new PageResult<>(total, list);
     }
 }
