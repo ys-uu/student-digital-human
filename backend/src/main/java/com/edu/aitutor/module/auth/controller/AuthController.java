@@ -61,7 +61,7 @@ public class AuthController {
     }
 
     /** 账号激活（激活制）：学号/工号 + 初始密码校验通过后设置新密码，可选绑定手机号 */
-    @OperationLog(title = "账号激活", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "账号激活", businessType = BusinessType.UPDATE, saveParam = false)
     @PostMapping("/auth/activate")
     public Result<Void> activate(@Valid @RequestBody ActivationDTO dto, HttpServletRequest request) {
         authService.activate(dto, ClientIpUtil.resolve(request), request.getHeader("User-Agent"));
@@ -118,8 +118,7 @@ public class AuthController {
     }
 
     /** 3.5 更新个人信息 / 改密 */
-    @OperationLog(title = "修改个人信息", businessType = BusinessType.UPDATE, saveParam = false,
-            requireBizLog = false)
+    @OperationLog(title = "修改个人信息", businessType = BusinessType.UPDATE, saveParam = false)
     @PatchMapping("/users/me")
     public Result<UserInfoVO> updateMe(@RequestBody UserUpdateDTO dto, HttpServletRequest request) {
         return Result.success(authService.updateProfile((Long) request.getAttribute("userId"), dto));

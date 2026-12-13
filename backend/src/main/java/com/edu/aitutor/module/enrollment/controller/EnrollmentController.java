@@ -39,11 +39,11 @@ public class EnrollmentController {
         return Result.success(service.classes());
     }
 
-    @OperationLog(title = "创建班级", businessType = BusinessType.INSERT, requireBizLog = false)
+    @OperationLog(title = "创建班级", businessType = BusinessType.INSERT)
     @PostMapping("/admin/classes")
     @PreAuthorize(ADMIN)
     public Result<String> createClass(@Valid @RequestBody NewClass form) {
-        return Result.success(service.createClass(form));
+        return Result.success(service.createClass(form, SecurityUtils.currentUserId()));
     }
 
     @DeleteMapping("/admin/classes/{classId}")
@@ -120,7 +120,7 @@ public class EnrollmentController {
         return Result.success(service.studentClasses(SecurityUtils.currentUserId(), keyword.strip(), page, size));
     }
 
-    @OperationLog(title = "申请入班", businessType = BusinessType.INSERT, requireBizLog = false)
+    @OperationLog(title = "申请入班", businessType = BusinessType.INSERT)
     @PostMapping("/student/classes/{classId}/join-requests")
     @PreAuthorize(STUDENT)
     public Result<RequestStatus> requestJoin(@PathVariable @Positive long classId) {
@@ -141,12 +141,26 @@ public class EnrollmentController {
         return Result.success(service.pending(SecurityUtils.currentUserId(), page, size));
     }
 
-    @OperationLog(title = "审批入班申请", businessType = BusinessType.UPDATE, requireBizLog = false)
+    @OperationLog(title = "审批入班申请", businessType = BusinessType.UPDATE)
     @PutMapping("/teacher/class-join-requests/{requestId}")
     @PreAuthorize(TEACHER)
     public Result<Void> review(@PathVariable @Positive long requestId, @Valid @RequestBody Review form) {
         service.review(requestId, SecurityUtils.currentUserId(), form.decision());
         return Result.success(null);
+    }
+
+    /** 当前教师负责的班级列表（按班级发布学习任务时选择） */
+    @GetMapping("/teacher/classes")
+    @PreAuthorize(TEACHER)
+    public Result<List<TeacherClassView>> teacherClasses() {
+        return Result.success(service.teacherClasses(SecurityUtils.currentUserId()));
+    }
+
+    /** 当前教师查看自己负责班级的学生列表 */
+    @GetMapping("/teacher/classes/{classId}/students")
+    @PreAuthorize(TEACHER)
+    public Result<List<Account>> teacherClassStudents(@PathVariable @Positive long classId) {
+        return Result.success(service.teacherClassStudents(SecurityUtils.currentUserId(), classId));
     }
 
     @ExceptionHandler({HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class,

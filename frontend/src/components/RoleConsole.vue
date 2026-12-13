@@ -132,6 +132,10 @@
         </div>
       </header>
 
+      <!-- 预习与复习：已接入真实数据，替换占位卡片 -->
+      <PreviewReview v-if="showPreviewView" />
+
+      <template v-else>
       <section class="cards" aria-label="功能入口">
         <article v-for="f in current.features" :key="f.name" class="card">
           <div class="card-head">
@@ -156,6 +160,7 @@
       </section>
 
       <footer class="foot">按《需求分析说明书》FR-01 ～ FR-10 规划 · 界面占位</footer>
+      </template>
     </main>
 
     <ThemeSwitcher />
@@ -163,7 +168,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { usePrivateSocket } from '../composables/usePrivateSocket'
@@ -189,6 +194,10 @@ const activeKey = ref(
   groups.value.some((g) => g.key === route.query.group) ? route.query.group : groups.value[0].key
 )
 const current = computed(() => groups.value.find((g) => g.key === activeKey.value) || groups.value[0])
+
+/** 预习与复习（FR-05）已接入真实数据，用专门页面替换通用占位卡片 */
+const PreviewReview = defineAsyncComponent(() => import('../views/student/preview/PreviewReview.vue'))
+const showPreviewView = computed(() => props.role === 'student' && activeKey.value === 'preview')
 
 /** 手机端导航抽屉 */
 const navOpen = ref(false)

@@ -61,7 +61,21 @@ public class EnrollmentService {
         return enrollment.students(classId);
     }
 
-    public String createClass(NewClass form) {
+    /** 当前教师负责（班主任或任课）的班级列表，含班内学生数 */
+    public List<TeacherClassView> teacherClasses(long teacherId) {
+        return enrollment.teacherClasses(teacherId);
+    }
+
+    /** 教师查看自己负责班级的学生列表（越权访问抛 403） */
+    @Transactional(readOnly = true)
+    public List<Account> teacherClassStudents(long teacherId, long classId) {
+        if (!enrollment.teacherHasClass(teacherId, classId)) {
+            throw new AccessDeniedException("无权查看该班级的学生");
+        }
+        return enrollment.students(classId);
+    }
+
+    public String createClass(NewClass form, long adminId) {
         if (form.ownerTeacherId() != null) {
             requireAccount(form.ownerTeacherId(), TEACHER);
         }
@@ -71,6 +85,8 @@ public class EnrollmentService {
         } catch (DuplicateKeyException e) {
             throw invalid("班级编号已存在");
         }
+        log.info("创建班级成功 classId={} classCode={} className={} ownerTeacherId={} operator={}",
+                key.getId(), form.classCode().strip(), form.className().strip(), form.ownerTeacherId(), adminId);
         return key.getId().toString();
     }
 
@@ -192,10 +208,13 @@ public class EnrollmentService {
         lockActiveClass(classId);
         requireAccount(studentId, STUDENT);
         if (enrollment.joined(classId, studentId)) {
+            log.info("申请入班：已是班级成员，直接返回已加入 classId={} studentId={}", classId, studentId);
             return RequestStatus.APPROVED;
         }
         Application latest = joins.latest(classId, studentId);
         if (latest != null && latest.status() == RequestStatus.PENDING) {
+            log.info("申请入班：已有待审批申请，不重复提交 requestId={} classId={} studentId={}",
+                    latest.id(), classId, studentId);
             return RequestStatus.PENDING;
         }
         List<Long> reviewers = joins.reviewers(classId, null);
@@ -205,6 +224,7 @@ public class EnrollmentService {
         GeneratedId key = new GeneratedId();
         joins.insertApplication(key, classId, studentId);
         events.publishEvent(new JoinRequested(key.getId(), reviewers));
+        log.info("提交入班申请成功 requestId={} classId={} studentId={}", key.getId(), classId, studentId);
         return RequestStatus.PENDING;
     }
 
@@ -243,6 +263,8 @@ public class EnrollmentService {
         request = joins.application(requestId);
         RequestStatus status = RequestStatus.valueOf(decision.name());
         if (request.status() == status) {
+            log.info("审批入班申请：决策与当前状态一致，跳过 requestId={} decision={} operator={}",
+                    requestId, status, teacherId);
             return;
         }
         if (request.status() != RequestStatus.PENDING) {
@@ -253,6 +275,8 @@ public class EnrollmentService {
             enrollment.addStudent(request.classId(), request.studentId());
         }
         joins.review(requestId, teacherId, status);
+        log.info("审批入班申请成功 requestId={} classId={} studentId={} decision={} operator={}",
+                requestId, request.classId(), request.studentId(), status, teacherId);
     }
 
     private void lockActiveClass(long classId) {

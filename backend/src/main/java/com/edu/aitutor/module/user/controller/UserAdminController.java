@@ -45,7 +45,7 @@ public class UserAdminController {
     }
 
     /** 手动新增单个账号 */
-    @OperationLog(title = "新增用户", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "新增用户", businessType = BusinessType.INSERT, saveParam = false)
     @PreAuthorize("@ss.hasPerm('system:user:assign')")
     @PostMapping
     public Result<Void> create(@Valid @RequestBody UserCreateDTO dto) {
@@ -54,7 +54,7 @@ public class UserAdminController {
     }
 
     /** Excel 批量导入，返回逐行失败原因 */
-    @OperationLog(title = "批量导入用户", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "批量导入用户", businessType = BusinessType.INSERT, saveParam = false)
     @PreAuthorize("@ss.hasPerm('system:user:assign')")
     @PostMapping("/import")
     public Result<UserImportResultVO> importUsers(@RequestParam("file") MultipartFile file) {
@@ -69,7 +69,7 @@ public class UserAdminController {
     }
 
     /** 启用 / 禁用账号（待激活账号不能直接启用） */
-    @OperationLog(title = "启用或禁用用户", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "启用或禁用用户", businessType = BusinessType.UPDATE, saveParam = false)
     @PreAuthorize("@ss.hasPerm('system:user:assign')")
     @PutMapping("/{id}/status")
     public Result<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody UserStatusDTO dto) {
@@ -78,7 +78,7 @@ public class UserAdminController {
     }
 
     /** 重置密码：留空重置为默认初始密码，账号回到待激活 */
-    @OperationLog(title = "重置用户密码", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "重置用户密码", businessType = BusinessType.UPDATE, saveParam = false)
     @PreAuthorize("@ss.hasPerm('system:user:assign')")
     @PutMapping("/{id}/reset-password")
     public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody(required = false) ResetPasswordDTO dto) {

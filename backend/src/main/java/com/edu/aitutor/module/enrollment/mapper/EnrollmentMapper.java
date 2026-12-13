@@ -53,6 +53,30 @@ public interface EnrollmentMapper {
             """)
     List<Account> students(long classId);
 
+    @Select("""
+            select ci.id, ci.class_code, ci.class_name,
+                   (select count(*) from class_member cm
+                     where cm.class_id = ci.id and cm.member_type = 1 and cm.is_deleted = 0) as student_count
+            from class_info ci
+            where ci.is_deleted = 0
+              and (ci.owner_teacher_id = #{teacherId}
+                   or exists (select 1 from course c
+                              where c.class_id = ci.id and c.teacher_id = #{teacherId} and c.is_deleted = 0))
+            order by ci.class_name, ci.id
+            """)
+    List<TeacherClassView> teacherClasses(long teacherId);
+
+    @Select("""
+            select exists(
+              select 1 from class_info ci
+              where ci.id = #{classId} and ci.is_deleted = 0
+                and (ci.owner_teacher_id = #{teacherId}
+                     or exists (select 1 from course c
+                                where c.class_id = ci.id and c.teacher_id = #{teacherId} and c.is_deleted = 0))
+            )
+            """)
+    boolean teacherHasClass(@Param("teacherId") long teacherId, @Param("classId") long classId);
+
     @Select("select exists(select 1 from sys_user where id = #{id} and role = #{role} and status = 1 and is_deleted = 0)")
     boolean activeAccount(@Param("id") long id, @Param("role") int role);
 

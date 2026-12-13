@@ -19,7 +19,14 @@
         <el-table-column label="开设课程" min-width="180">
           <template #default="{ row }">
             <div v-for="(course, index) in row.courses" :key="index">
-              {{ course.courseName }}{{ course.teacherName ? ` · ${course.teacherName}` : '' }}
+              <el-link
+                v-if="course.courseId"
+                type="primary"
+                :underline="false"
+                @click="openCourse(course.courseId)"
+              >{{ course.courseName }}</el-link>
+              <template v-else>{{ course.courseName }}</template>
+              {{ course.teacherName ? ` · ${course.teacherName}` : '' }}
             </div>
             <span v-if="!row.courses.length">暂无开课</span>
           </template>
@@ -50,6 +57,7 @@
 
 <script setup>
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import EnrollmentWorkspace from '@/components/EnrollmentWorkspace.vue'
 import RecommendedCourses from './RecommendedCourses.vue'
@@ -64,6 +72,11 @@ const submitting = reactive(new Set())
 const total = ref(0)
 const page = ref(1)
 const pageSize = 20
+const router = useRouter()
+
+function openCourse(courseId) {
+  router.push(`/student/course/${courseId}`)
+}
 let loadVersion = 0
 let timer
 

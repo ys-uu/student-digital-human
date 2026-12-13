@@ -178,6 +178,41 @@ const router = createRouter({
       component: () => import('@/views/teacher/homework/QuestionBank.vue'),
       meta: { roles: ['teacher'], permissions: ['question:list'] }
     },
+    {
+      path: '/student/course/:courseId',
+      name: 'student-course-detail',
+      component: () => import('@/views/student/course/Detail.vue'),
+      // 课程详情：章节树 + 知识点标签 + 导学总览（4.2 / 4.4 / 4.5）
+      meta: { roles: ['student'] }
+    },
+    {
+      path: '/student/plans',
+      name: 'student-plans',
+      component: () => import('@/views/student/plan/List.vue'),
+      // 我的学习计划列表（9.1）
+      meta: { roles: ['student'] }
+    },
+    {
+      path: '/student/plans/create',
+      name: 'student-plan-create',
+      component: () => import('@/views/student/plan/Create.vue'),
+      // 创建学习计划：选课程 → 选知识点（9.2 复用）
+      meta: { roles: ['student'] }
+    },
+    {
+      path: '/student/plans/:planId',
+      name: 'student-plan-detail',
+      component: () => import('@/views/student/plan/Detail.vue'),
+      // 学习计划详情（9.3）
+      meta: { roles: ['student'] }
+    },
+    {
+      path: '/student/tasks/today',
+      name: 'student-today-tasks',
+      component: () => import('@/views/student/task/Today.vue'),
+      // 今日任务：到期状态、完成与刷新确认（9.4 / 9.5）
+      meta: { roles: ['student'] }
+    },
     { path: '/', redirect: '/login' }
   ]
 })
