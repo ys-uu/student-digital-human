@@ -2,6 +2,7 @@ package com.edu.aitutor.module.audit.aspect;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.framework.log.BizLogGuard;
+import com.edu.aitutor.framework.log.OperationContext;
 import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.framework.log.annotation.BusinessType;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
@@ -13,7 +14,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -92,6 +96,31 @@ class OperationLogAspectTest {
     @AfterEach
     void clearContext() {
         TraceContext.clear();
+        RequestContextHolder.resetRequestAttributes();
+    }
+
+    @Test
+    void readsAnonymousOperatorAfterBusinessMethodRuns() throws Throwable {
+        // 账号激活等匿名接口：操作人要到业务方法内部才识别出来，切面必须在 proceed 之后再兜底读取
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(new MockHttpServletRequest()));
+        OperationLogService service = mock(OperationLogService.class);
+        ReflectionTestUtils.setField(aspect, "operationLogService", service);
+
+        Signature signature = signature();
+        ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        when(joinPoint.getSignature()).thenReturn(signature);
+        when(joinPoint.proceed()).thenAnswer(invocation -> {
+            OperationContext.putOperator(" S2024001 ");
+            BizLogGuard.mark();
+            return "ok";
+        });
+
+        aspect.around(joinPoint, annotation);
+
+        ArgumentCaptor<SysOperationLog> captor = ArgumentCaptor.forClass(SysOperationLog.class);
+        verify(service).saveAsync(captor.capture());
+        assertEquals("S2024001", captor.getValue().getOperatorAccount());
     }
 
     @Test

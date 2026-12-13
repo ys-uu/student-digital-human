@@ -101,7 +101,7 @@ public class LogController {
         return Result.success(new PageResult<>(total, list));
     }
 
-    /** 操作日志分页：标题、类型、traceId、操作人、结果、IP、时间范围 */
+    /** 操作日志分页：标题、类型、traceId、操作人（ID 或账号）、结果、IP、时间范围 */
     @PreAuthorize("@ss.hasPerm('system:log:list')")
     @GetMapping("/operation")
     public Result<PageResult<SysOperationLog>> pageOperation(
@@ -109,6 +109,7 @@ public class LogController {
             @RequestParam(required = false) Integer businessType,
             @RequestParam(required = false) String traceId,
             @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) String operatorAccount,
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String ip,
             @RequestParam(required = false) String from,
@@ -116,7 +117,8 @@ public class LogController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
         OperationLogQuery query = new OperationLogQuery(
-                blankToNull(title), businessType, blankToNull(traceId), userId, status,
+                blankToNull(title), businessType, blankToNull(traceId), userId,
+                blankToNull(operatorAccount), status,
                 blankToNull(ip), parseDateTime(from, "from"), parseDateTime(to, "to"), page, size);
         return Result.success(operationLogService.page(query));
     }

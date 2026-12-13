@@ -7,6 +7,7 @@ import com.edu.aitutor.framework.log.OperationContext;
 import com.edu.aitutor.framework.log.OperationLogFallback;
 import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
+import com.edu.aitutor.framework.security.LoginUser;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.framework.web.ClientIpUtil;
 import com.edu.aitutor.module.audit.entity.SysOperationLog;
@@ -90,6 +91,9 @@ public class OperationLogAspect {
         } finally {
             /* around, 最终处理 */
             BizLogGuard.clear();
+            // 匿名接口的操作人由业务方法内部写入，必须等业务执行完再兜底读取；
+            // 登录态此时已有值，不会被覆盖
+            fillAnonymousOperator(entity);
             entity.setCostTime(System.currentTimeMillis() - start); // 填充耗时
             entity.setCreateTime(LocalDateTime.now()); // 填充创建时间
             // 仍在请求线程，提前取好 traceId 再交给异步落库；不要在异步线程里再取 MDC
@@ -144,11 +148,29 @@ public class OperationLogAspect {
         }
     }
 
+    /**
+     * 填充操作人：登录态一次取齐 userId 与账号，匿名接口走业务方兜底。
+     *
+     * <p>为什么账号要和 ID 一起记：userId 是关联键，但排查时只看到 41 并不知道是谁；
+     * 账号（学号/工号）可读，且用户行被删除后仍能追溯。{@code LoginUser.username}
+     * 存的正是 user_no，因此登录态无需额外查库。
+     */
     private void fillCurrentUser(SysOperationLog entity) {
-        try {
-            entity.setUserId(SecurityUtils.currentUserId());
-        } catch (Exception ignored) {
-            // 未登录或匿名场景（如登录接口本身），用户 ID 留空
+        LoginUser loginUser = SecurityUtils.currentLoginUserOrNull();
+        if (loginUser != null) {
+            entity.setUserId(loginUser.getUserId());
+            entity.setOperatorAccount(loginUser.getUsername());
+        }
+    }
+
+    /**
+     * 匿名接口兜底：账号激活这类接口发生在登录之前，没有安全上下文，
+     * 只能等业务方法执行后读取 {@code OperationContext.putOperator} 写入的账号。
+     * 登录态已有值时直接跳过，避免覆盖。
+     */
+    private void fillAnonymousOperator(SysOperationLog entity) {
+        if (entity.getOperatorAccount() == null) {
+            entity.setOperatorAccount(OperationContext.operator());
         }
     }
 
