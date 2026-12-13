@@ -6,9 +6,12 @@ import com.edu.aitutor.module.studystat.StudystatRules;
 import com.edu.aitutor.module.studystat.entity.StudyStatDaily;
 import com.edu.aitutor.module.studystat.mapper.HomeworkFactReadMapper;
 import com.edu.aitutor.module.studystat.mapper.StudyStatDailyMapper;
+import com.edu.aitutor.module.studystat.mapper.TeacherRelationMapper;
 import com.edu.aitutor.module.studystat.mapper.model.DailySumRow;
 import com.edu.aitutor.module.studystat.mapper.model.JudgedAggRow;
+import com.edu.aitutor.module.studystat.mapper.model.StudentCourseRow;
 import com.edu.aitutor.module.studystat.mapper.model.UserCourseValueRow;
+import com.edu.aitutor.module.studystat.vo.StudyStatViews.CourseOption;
 import com.edu.aitutor.module.studystat.vo.StudyStatViews.DailyStat;
 import com.edu.aitutor.module.studystat.vo.StudyStatViews.TodayStat;
 import com.edu.aitutor.module.studystat.vo.StudyStatViews.TotalStat;
@@ -49,10 +52,13 @@ public class DailyStatService {
 
     private final StudyStatDailyMapper dailyMapper;
     private final HomeworkFactReadMapper factMapper;
+    private final TeacherRelationMapper relationMapper;
 
-    public DailyStatService(StudyStatDailyMapper dailyMapper, HomeworkFactReadMapper factMapper) {
+    public DailyStatService(StudyStatDailyMapper dailyMapper, HomeworkFactReadMapper factMapper,
+                            TeacherRelationMapper relationMapper) {
         this.dailyMapper = dailyMapper;
         this.factMapper = factMapper;
+        this.relationMapper = relationMapper;
     }
 
     // ==================== 日结 ====================
@@ -129,10 +135,10 @@ public class DailyStatService {
 
     // ==================== 查询 ====================
 
-    /** 今日指标：跨课程合并当天所有课程行 */
-    public TodayStat today(Long userId) {
+    /** 今日指标：缺省跨课程合并，传 courseId 时只看该课程 */
+    public TodayStat today(Long userId, Long courseId) {
         LocalDate today = StudystatRules.today();
-        List<StudyStatDaily> rows = dailyMapper.selectDaily(userId, today, today, null);
+        List<StudyStatDaily> rows = dailyMapper.selectDaily(userId, today, today, courseId);
         long exercise = 0;
         long correct = 0;
         long minutes = 0;
@@ -200,7 +206,19 @@ public class DailyStatService {
                 exercise,
                 correct,
                 correctRate(correct, exercise),
+                // 连续学习天数按基线定义跨课程去重，切换课程后仍展示全站连续天数
                 currentStreak(userId));
+    }
+
+    /** 学生所属课程列表（学情页「按课程切换」下拉数据源） */
+    public List<CourseOption> studentCourses(Long userId) {
+        return relationMapper.selectStudentCourses(userId).stream()
+                .map(DailyStatService::toOption)
+                .toList();
+    }
+
+    private static CourseOption toOption(StudentCourseRow row) {
+        return new CourseOption(row.courseId(), row.courseName(), row.className(), row.academicTerm());
     }
 
     // ==================== 内部工具 ====================

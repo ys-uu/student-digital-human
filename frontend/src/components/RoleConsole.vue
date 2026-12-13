@@ -136,14 +136,6 @@
       <PreviewReview v-if="showPreviewView" />
 
       <template v-else>
-      <section class="stats" aria-label="概览统计">
-        <article class="stat" v-for="s in meta.stats" :key="s.label">
-          <span class="stat-label">{{ s.label }}</span>
-          <strong class="stat-value">{{ s.value }}</strong>
-          <em class="stat-hint">{{ s.hint }}</em>
-        </article>
-      </section>
-
       <section class="cards" aria-label="功能入口">
         <article v-for="f in current.features" :key="f.name" class="card">
           <div class="card-head">
@@ -593,47 +585,6 @@ const handleLogout = async () => {
   vertical-align: 2px;
 }
 
-/* ===== 概览统计：桌面 4 列 → 平板 2 列 → 手机 1 列 ===== */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.stat {
-  padding: var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
-  min-width: 0;
-}
-
-.stat-label {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--color-muted);
-  margin-bottom: var(--space-1);
-}
-
-/* 数值用主色纯色，不用渐变文字（坑 2：颜色写进 token，不做花哨渐变） */
-.stat-value {
-  display: block;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  color: var(--color-text-strong);
-  letter-spacing: 0;
-}
-
-.stat-hint {
-  display: block;
-  margin-top: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-muted);
-  font-style: normal;
-}
-
 /* ===== 功能卡片：auto-fill 响应式栅格 ===== */
 .cards {
   display: grid;
@@ -775,10 +726,6 @@ const handleLogout = async () => {
     grid-template-columns: 200px minmax(0, 1fr);
   }
 
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .main {
     padding: var(--space-3) var(--space-4);
   }
@@ -820,10 +767,6 @@ const handleLogout = async () => {
 
   .main {
     padding: calc(var(--hit-target) + var(--space-2)) var(--space-3) var(--space-4);
-  }
-
-  .stats {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .topbar {

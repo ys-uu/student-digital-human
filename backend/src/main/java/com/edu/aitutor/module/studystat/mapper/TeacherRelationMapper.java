@@ -3,6 +3,7 @@ package com.edu.aitutor.module.studystat.mapper;
 import com.edu.aitutor.module.studystat.mapper.model.ClassRow;
 import com.edu.aitutor.module.studystat.mapper.model.RosterRow;
 import com.edu.aitutor.module.studystat.mapper.model.StudentClassRow;
+import com.edu.aitutor.module.studystat.mapper.model.StudentCourseRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -72,6 +73,18 @@ public interface TeacherRelationMapper {
             order by ci.class_name
             """)
     List<StudentClassRow> selectStudentClasses(@Param("userId") Long userId);
+
+    /** 学生所属课程（开课记录维度），学情页「按课程切换」下拉数据源，只读 */
+    @Select("""
+            select c.id as course_id, cc.course_name, ci.class_name, c.academic_term
+            from class_member cm
+            join course c on c.class_id = cm.class_id and c.is_deleted = 0 and c.status = 1
+            join course_catalog cc on cc.id = c.catalog_id and cc.is_deleted = 0
+            left join class_info ci on ci.id = c.class_id and ci.is_deleted = 0
+            where cm.user_id = #{userId} and cm.member_type = 1 and cm.is_deleted = 0
+            order by cc.course_name, ci.class_name, c.academic_term
+            """)
+    List<StudentCourseRow> selectStudentCourses(@Param("userId") Long userId);
 
     /** 学生个人基本信息（教师端学生画像头部） */
     @Select("""

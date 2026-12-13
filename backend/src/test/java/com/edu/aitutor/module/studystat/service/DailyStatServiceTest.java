@@ -2,6 +2,7 @@ package com.edu.aitutor.module.studystat.service;
 
 import com.edu.aitutor.module.studystat.mapper.HomeworkFactReadMapper;
 import com.edu.aitutor.module.studystat.mapper.StudyStatDailyMapper;
+import com.edu.aitutor.module.studystat.mapper.TeacherRelationMapper;
 import com.edu.aitutor.module.studystat.mapper.model.JudgedAggRow;
 import com.edu.aitutor.module.studystat.mapper.model.UserCourseValueRow;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,8 @@ class DailyStatServiceTest {
 
     private final StudyStatDailyMapper dailyMapper = mock(StudyStatDailyMapper.class);
     private final HomeworkFactReadMapper factMapper = mock(HomeworkFactReadMapper.class);
-    private final DailyStatService service = new DailyStatService(dailyMapper, factMapper);
+    private final TeacherRelationMapper relationMapper = mock(TeacherRelationMapper.class);
+    private final DailyStatService service = new DailyStatService(dailyMapper, factMapper, relationMapper);
 
     @Test
     void correctRateIsNullWhenDenominatorIsZero() {

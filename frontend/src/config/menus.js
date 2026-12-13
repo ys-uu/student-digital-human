@@ -10,13 +10,7 @@ const tint = {
 
 const student = {
   meta: {
-    label: '学生',
-    stats: [
-      { label: '今日学习', value: '42 min', hint: '较昨日 +12 分钟' },
-      { label: '待完成作业', value: '3 项', hint: '最近截止 明天 22:00' },
-      { label: '连续打卡', value: '7 天', hint: '本周目标 5/7' },
-      { label: '知识掌握度', value: '76%', hint: '较上周 +4%' }
-    ]
+    label: '学生'
   },
   groups: [
     {
@@ -105,9 +99,14 @@ const student = {
       key: 'report', title: '成长报告', icon: 'chart', tag: 'FR-08',
       desc: '学情统计、掌握度雷达图与周月诊断建议。',
       features: [
-        { name: '学情指标', desc: '学习时长、专注度、完成率等指标。', icon: 'chart', prio: 'P0', tint: tint.blue, path: '/student/report' },
-        { name: '掌握度雷达图', desc: '按知识点维度呈现掌握情况。', icon: 'target', prio: 'P0', tint: tint.cyan, path: '/student/report' },
-        { name: '诊断建议', desc: '周 / 月诊断报告与提升建议。', icon: 'spark', prio: 'P0', tint: tint.mint, path: '/student/report' }
+        {
+          name: '学情与成长报告',
+          desc: '今日与累计指标、近 7 天趋势、掌握度雷达、薄弱知识点与周报诊断，同一页面内查看。',
+          icon: 'chart',
+          prio: 'P0',
+          tint: tint.blue,
+          path: '/student/report'
+        }
       ]
     }
   ]
@@ -123,13 +122,7 @@ if (wrongBookEntry) wrongBookEntry.path = '/wrongbook'
 
 const teacher = {
   meta: {
-    label: '教师',
-    stats: [
-      { label: '待批阅作业', value: '18 份', hint: '最近提交 10 分钟前' },
-      { label: '班级人数', value: '46 人', hint: '计算机 2401 班' },
-      { label: '本周作业', value: '2 次', hint: '1 次已截止' },
-      { label: '预警学生', value: '3 人', hint: '连续两周未完成' }
-    ]
+    label: '教师'
   },
   groups: [
     {
@@ -170,9 +163,14 @@ const teacher = {
       desc: '班级学情监控、异常预警与个体画像。',
       features: [
         { name: '入班审批', desc: '查看并处理学生提交的入班申请。', icon: 'users', tint: tint.mint, path: '/teacher/join-requests', enrollment: true },
-        { name: '班级看板', desc: '班级整体学习进度与掌握度概览。', icon: 'chart', prio: 'P2', tint: tint.blue, path: '/teacher/analytics' },
-        { name: '异常预警', desc: '学习停滞、作业缺交等风险自动预警。', icon: 'bell', prio: 'P2', tint: tint.coral, path: '/teacher/analytics' },
-        { name: '学生画像', desc: '个体学习行为、薄弱知识点画像。', icon: 'users', prio: 'P2', tint: tint.violet, path: '/teacher/analytics' }
+        {
+          name: '班级学情',
+          desc: '教师工作台、班级分析与学生个人画像，同一页面内三栏切换。',
+          icon: 'chart',
+          prio: 'P0',
+          tint: tint.blue,
+          path: '/teacher/analytics'
+        }
       ]
     }
   ]
@@ -187,13 +185,7 @@ if (questionBankEntry) questionBankEntry.path = '/teacher/questions'
 
 const admin = {
   meta: {
-    label: '管理员',
-    stats: [
-      { label: '课程总数', value: '12 门', hint: '本学期 8 门开课' },
-      { label: '班级数量', value: '8 个', hint: '覆盖 3 个院系' },
-      { label: '教师账号', value: '24 个', hint: '本月新增 2 个' },
-      { label: '学生账号', value: '356 个', hint: '活跃 289 人' }
-    ]
+    label: '管理员'
   },
   groups: [
     {
