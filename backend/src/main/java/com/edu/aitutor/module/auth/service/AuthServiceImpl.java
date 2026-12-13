@@ -287,6 +287,9 @@ public class AuthServiceImpl implements AuthService {
             user.setEmail(dto.getEmail());
         }
         userMapper.updateProfile(user);
+        log.info("修改个人信息成功 userId={} passwordChanged={} nameChanged={} avatarChanged={} phoneChanged={} emailChanged={}",
+                userId, dto.getNewPassword() != null, dto.getRealName() != null, dto.getAvatarUrl() != null,
+                dto.getPhone() != null, dto.getEmail() != null);
         return UserInfoVO.from(userMapper.selectById(userId));
     }
 
