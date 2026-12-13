@@ -149,6 +149,20 @@ public class EnrollmentController {
         return Result.success(null);
     }
 
+    /** 当前教师负责的班级列表（按班级发布学习任务时选择） */
+    @GetMapping("/teacher/classes")
+    @PreAuthorize(TEACHER)
+    public Result<List<TeacherClassView>> teacherClasses() {
+        return Result.success(service.teacherClasses(SecurityUtils.currentUserId()));
+    }
+
+    /** 当前教师查看自己负责班级的学生列表 */
+    @GetMapping("/teacher/classes/{classId}/students")
+    @PreAuthorize(TEACHER)
+    public Result<List<Account>> teacherClassStudents(@PathVariable @Positive long classId) {
+        return Result.success(service.teacherClassStudents(SecurityUtils.currentUserId(), classId));
+    }
+
     @ExceptionHandler({HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class,
             HttpMessageNotReadableException.class})
     public Result<Void> invalidInput() {

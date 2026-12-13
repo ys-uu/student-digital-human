@@ -61,6 +61,20 @@ public class EnrollmentService {
         return enrollment.students(classId);
     }
 
+    /** 当前教师负责（班主任或任课）的班级列表，含班内学生数 */
+    public List<TeacherClassView> teacherClasses(long teacherId) {
+        return enrollment.teacherClasses(teacherId);
+    }
+
+    /** 教师查看自己负责班级的学生列表（越权访问抛 403） */
+    @Transactional(readOnly = true)
+    public List<Account> teacherClassStudents(long teacherId, long classId) {
+        if (!enrollment.teacherHasClass(teacherId, classId)) {
+            throw new AccessDeniedException("无权查看该班级的学生");
+        }
+        return enrollment.students(classId);
+    }
+
     public String createClass(NewClass form) {
         if (form.ownerTeacherId() != null) {
             requireAccount(form.ownerTeacherId(), TEACHER);

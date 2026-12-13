@@ -58,6 +58,7 @@ public final class EnrollmentData {
 
     public record Account(String id, String userNo, String realName) {}
     public record ClassInfo(String id, String classCode, String className, int status, String ownerTeacherName) {}
+    public record TeacherClassView(String id, String classCode, String className, int studentCount) {}
     public record CourseCatalogView(String id, String courseCode, String courseName, String college, BigDecimal credit,
                                     int courseCategory, Integer subjectType, String coverUrl, String intro, int status) {}
     public record Course(Long classId, Long teacherId, int status) {}
@@ -66,7 +67,7 @@ public final class EnrollmentData {
                              String teacherId, String teacherName, int status) {}
     public record ClassState(String id, String classCode, String className, boolean joined, RequestStatus requestStatus,
                              boolean openForApplications) {}
-    public record ClassCourse(String classId, String courseName, String teacherName) {}
+    public record ClassCourse(String classId, Long courseId, String courseName, String teacherName) {}
     public record StudentClass(String id, String classCode, String className, boolean joined, RequestStatus requestStatus,
                                boolean openForApplications, List<ClassCourse> courses) {}
     public record Application(long id, long classId, long studentId, RequestStatus status) {}

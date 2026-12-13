@@ -2,6 +2,9 @@ package com.edu.aitutor.module.studyplan.service;
 
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
+import com.edu.aitutor.common.PageResult;
+import com.edu.aitutor.framework.security.SecurityUtils;
+import com.edu.aitutor.module.studyplan.dto.PlanViewData;
 import com.edu.aitutor.module.reminder.entity.ReviewReminder;
 import com.edu.aitutor.module.reminder.mapper.ReviewReminderMapper;
 import com.edu.aitutor.module.studyplan.dto.KpTaskItem;
@@ -9,6 +12,7 @@ import com.edu.aitutor.module.studyplan.dto.StudentOption;
 import com.edu.aitutor.module.studyplan.dto.StudyPlanCreateRequest;
 import com.edu.aitutor.module.studyplan.entity.StudyPlan;
 import com.edu.aitutor.module.studyplan.mapper.StudyPlanMapper;
+import com.edu.aitutor.module.enrollment.mapper.EnrollmentMapper;
 import com.edu.aitutor.module.user.entity.User;
 import com.edu.aitutor.module.user.mapper.UserMapper;
 import jakarta.annotation.Resource;
@@ -49,12 +53,20 @@ public class StudyPlanService {
     /** 默认提醒内容 */
     private static final String DEFAULT_CONTENT = "考点抽背";
 
+    /** 记忆曲线阶段展示名，供计划详情 / 今日任务共用 */
+    public static String stageLabel(int stage) {
+        int idx = stage - 1;
+        return (idx >= 0 && idx < STAGE_LABELS.length) ? STAGE_LABELS[idx] : ("阶段" + stage);
+    }
+
     @Resource
     private StudyPlanMapper studyPlanMapper;
     @Resource
     private ReviewReminderMapper reviewReminderMapper;
     @Resource
     private UserMapper userMapper;
+    @Resource
+    private EnrollmentMapper enrollmentMapper;
 
     /**
      * 可接收学习任务的学生列表（发布页下拉）。
@@ -65,8 +77,35 @@ public class StudyPlanService {
                 .toList();
     }
 
+    /** 9.1 当前学生的计划列表 */
+    @Transactional(readOnly = true)
+    public PageResult<PlanViewData.PlanListItem> listMyPlans(Long userId, Long courseId, Integer planType,
+                                                             Integer status, int page, int size) {
+        long offset = (page - 1L) * size;
+        List<PlanViewData.PlanListItem> list = studyPlanMapper.listByUser(userId, courseId, planType, status, offset, size);
+        long total = studyPlanMapper.countByUser(userId, courseId, planType, status);
+        return new PageResult<>(total, list);
+    }
+
+    /** 9.3 计划详情（含任务项），校验归属 */
+    @Transactional(readOnly = true)
+    public PlanViewData.PlanDetail getPlanDetail(Long planId, Long userId) {
+        StudyPlan plan = studyPlanMapper.findByIdAndUser(planId, userId);
+        if (plan == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学习计划不存在或无权查看");
+        }
+        String courseName = plan.getCourseId() == null ? null : studyPlanMapper.selectCourseName(plan.getCourseId());
+        List<PlanViewData.PlanTaskItem> tasks = reviewReminderMapper.findByPlanId(planId).stream()
+                .map(t -> new PlanViewData.PlanTaskItem(t.taskId(), t.kpId(), t.kpName(), t.stage(),
+                        stageLabel(t.stage()), t.remindAt(), t.remindContent(), t.status(), t.finishedAt()))
+                .toList();
+        return new PlanViewData.PlanDetail(plan.getId(), plan.getCourseId(), courseName, plan.getPlanType(),
+                plan.getTitle(), plan.getSourceType(), plan.getStartDate(), plan.getEndDate(), plan.getStatus(),
+                plan.getProgress(), plan.getItemCount(), plan.getFinishedCount(), plan.getCreateTime(), tasks);
+    }
+
     /**
-     * 发布学习任务：写计划 + 生成记忆曲线提醒。
+     * 发布学习任务：写计划 + 生成记忆曲线提醒（单个学生）。
      *
      * @param userId 接收任务的学生 user_id
      * @param req    发布参数
@@ -75,11 +114,65 @@ public class StudyPlanService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> publish(Long userId, StudyPlanCreateRequest req) {
         requireStudent(userId);
+        StudyPlan plan = createPlanForStudent(userId, req);
+        int kpCount = req.getKpTasks().size();
+        int reminderCount = kpCount * STAGE_OFFSET_DAYS.length;
 
+        log.info("学习计划发布成功 planId={} userId={} kpCount={} reminderCount={} operator={}",
+                plan.getId(), userId, kpCount, reminderCount, operator());
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("planId", plan.getId());
+        data.put("kpCount", kpCount);
+        data.put("reminderCount", reminderCount);
+        data.put("tip", "已发布计划并为 " + kpCount + " 个知识点生成 " + reminderCount + " 条记忆曲线提醒");
+        return data;
+    }
+
+    /**
+     * 按班级发布：给班内每名在籍学生各建一份计划 + 记忆曲线提醒。
+     * 提醒写入各学生的 user_id 下，因此会出现在对应学生的「今日任务」中。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> publishToClass(Long classId, StudyPlanCreateRequest req) {
+        Long teacherId = operator();
+        if (teacherId == null || !enrollmentMapper.teacherHasClass(teacherId, classId)) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "无权给该班级发布任务，请选择自己负责的班级");
+        }
+        List<Long> studentIds = enrollmentMapper.students(classId).stream()
+                .map(account -> Long.valueOf(account.id()))
+                .toList();
+        if (studentIds.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "该班级暂无在籍学生，无法发布任务");
+        }
+        for (Long studentId : studentIds) {
+            requireStudent(studentId);
+        }
+        int kpCount = req.getKpTasks().size();
+        int reminderCount = kpCount * STAGE_OFFSET_DAYS.length;
+        for (Long studentId : studentIds) {
+            createPlanForStudent(studentId, req);
+        }
+        int total = reminderCount * studentIds.size();
+        log.info("班级学习任务发布成功 classId={} studentCount={} kpCount={} reminderTotal={} operator={}",
+                classId, studentIds.size(), kpCount, total, teacherId);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("classId", classId);
+        data.put("studentCount", studentIds.size());
+        data.put("kpCount", kpCount);
+        data.put("reminderCountPerStudent", reminderCount);
+        data.put("reminderTotal", total);
+        data.put("tip", "已向班级 " + classId + " 的 " + studentIds.size()
+                + " 名学生各发布 1 份计划，共生成 " + total + " 条记忆曲线提醒");
+        return data;
+    }
+
+    /** 写一条 study_plan + 按知识点生成 6 条记忆曲线提醒（不做学生归属校验） */
+    private StudyPlan createPlanForStudent(Long userId, StudyPlanCreateRequest req) {
         if (req.getEndDate() != null && req.getEndDate().isBefore(req.getStartDate())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "结束日期不能早于开始日期");
         }
-
         int kpCount = req.getKpTasks().size();
         int reminderCount = kpCount * STAGE_OFFSET_DAYS.length;
 
@@ -118,16 +211,7 @@ public class StudyPlanService {
                 reviewReminderMapper.insert(reminder);
             }
         }
-
-        log.info("[学习计划] 发布完成 planId={} userId={} 知识点 {} 个，生成提醒 {} 条",
-                plan.getId(), userId, kpCount, reminderCount);
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("planId", plan.getId());
-        data.put("kpCount", kpCount);
-        data.put("reminderCount", reminderCount);
-        data.put("tip", "已发布计划并为 " + kpCount + " 个知识点生成 " + reminderCount + " 条记忆曲线提醒");
-        return data;
+        return plan;
     }
 
     /**
@@ -147,6 +231,15 @@ public class StudyPlanService {
         if (!Integer.valueOf(1).equals(user.getStatus())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR,
                     "学生账号 " + user.getUserNo() + " 已被禁用，无法发布学习任务");
+        }
+    }
+
+    /** 当前请求的操作人；无登录上下文场景返回 null */
+    private Long operator() {
+        try {
+            return SecurityUtils.currentUserId();
+        } catch (Exception e) {
+            return null;
         }
     }
 }
