@@ -7,7 +7,7 @@
 ## 0. 现状盘点
 
 - 表已建齐：`study_stat_daily`、`knowledge_mastery`、`growth_report`，唯一键都已定好。
-- 作业侧的事实读取和汇总已经写好：`HomeworkStudyService.read` + `HomeworkStudyStatisticsService.summarize`，有单测、有真实库验收记录，但**只到 Service 层，没有 Controller**。
+- 作业侧的事实读取和汇总已经写好：`HomeworkStudyService.read` + `HomeworkStudyStatisticsService.summarize`，有单测、有真实库验收记录，但**只到 Service 层，没有 Controller**。这套是 C 的代码，D 只把它当口径依据，实际不注入、不复用（见第 5.6 节与第 6 节）。
 - 统计表目前只有演示数据在写：`docs/sql/v1.4_dashboard_demo.sql`（30 天）、`v1.5_dashboard_daily.sql`（当天）、`DashboardDemoSimulator`（默认关闭）。
 - **已经存在的耦合**：`dashboard` 模块的模拟器会直接写 `study_stat_daily`（`ensureTodayStudyStat` / `increaseTodayStudyStat`），演示脚本也写 30 天数据。这是 D 要切断的第一条耦合。
 - 学生学情页、周报、教师班级学情、日结任务、掌握度计算、报告生成：**全部为空**。前端菜单里 `成长报告`（FR-08）和 `班级学情`（FR-10）只有占位项，没有路由。
@@ -21,7 +21,7 @@
 | 项 | 口径 | 依据 |
 | --- | --- | --- |
 | 业务时区 | `Asia/Shanghai` | `HomeworkRules` 显式定义 `ZONE`；MySQL 容器 `TZ: Asia/Shanghai` |
-| 区间 | 左闭右开 `[from, until)`，日统计 = `[当日 00:00, 次日 00:00)` | `HomeworkStudyService.read` 的区间校验；`HomeworkStudyStatisticsService` 注释“半开区间的北京时间” |
+| 区间 | 左闭右开 `[from, until)`，日统计 = `[当日 00:00, 次日 00:00)` | `HomeworkStudyService.read` 的区间校验；`HomeworkStudyStatisticsService` 注释“半开区间的北京时间”（口径参照，D 不依赖这两个类） |
 | 日期字段 | 日粒度用 `stat_date DATE`，不做时分秒 | `study_stat_daily.stat_date` |
 | 日期归属 | 由应用层按 `Asia/Shanghai` 算，SQL 不依赖 `curdate()` | `HomeworkRules.now()` 的做法；大屏 mapper 用 `curdate()` 只适合演示 |
 
@@ -219,13 +219,14 @@ CREATE TABLE IF NOT EXISTS `growth_report_task` (
 
 ### 5.6 无阻塞结论
 
-- 第一步（日结 + 今日/趋势/累计）只依赖 D 自己的默认值和已存在的 C 只读服务，**现在就能开工**，不需要等任何人回话。
-- C 已确认可读不写：学生的单人读取注入 `HomeworkStudyService.read`，教师批量聚合在 `module/studystat` 下自建只读 Mapper 直接查事务表，不向 C 要批量接口。
+- 第一步（日结 + 今日/趋势/累计）只依赖 D 自己的默认值，**现在就能开工**，不需要等任何人回话。
+- C 已确认可读不写。**实际落地（2026-12-13 复核代码）**：D 没有注入 C 的 `HomeworkStudyService`，学生单人读取与教师批量聚合都走 `module/studystat` 下自建的只读 `HomeworkFactReadMapper` 直接 `SELECT` 事务表，两边**零代码依赖**，只有表级只读。
 - B 的答疑口径、A 的任务明细、教务的课程唯一键都不阻塞第一步；按第 3 节默认值先实现，回话后再调整。
 
 ## 6. 需要对方回一句话的最小清单
 
-- **C**：已确认（2026-12-12）——**可以读，不写就行**。落地方式：学生单人的读取继续同进程注入 `HomeworkStudyService.read`；教师班级聚合需要的“学生集合 + 课程 + 区间”批量版不由 C 提供，D 在 `module/studystat` 下自建只读 Mapper 直接 `SELECT answer_record` / `homework_submission`。D 对这两张表**只读**，不 `insert` / `update`（包括不回写 `used_seconds`、`submit_status`）。
+- **C**：已确认（2026-12-12）——**可以读，不写就行**。实际落地（2026-12-13 复核）：D 统一在 `module/studystat` 下用自建只读 `HomeworkFactReadMapper` 直接 `SELECT answer_record` / `homework_submission` / `homework`，学生单人和教师班级聚合走同一套只读语句，**不注入 C 的 `HomeworkStudyService`、也不复用 `HomeworkStudyStatisticsService`**，双方零代码依赖。D 对这几张表**只读**，不 `insert` / `update`（包括不回写 `used_seconds`、`submit_status`）。
+- **C（顺手项，非阻塞）**：`HomeworkStudyStatisticsService` 是 C 的单作业汇总类，代码归属 C，但当前物理落在 `module/studystat/service` 包下，D 未引用。建议 C 迁回 `module/homework/service`，避免包边界混淆。
 - **A**：① “今日任务完成”以 `study_plan.finished_count` 为准，还是要建任务明细表？② 课程维度确认只用 `course.id`，没有入口传 `course_catalog.id`。
 - **B**：答疑次数用 `chat_message` 学生消息数，还是沿用 `chat_session` 会话数？
 - **大屏负责人**：模拟器不要写 `study_stat_daily`（改独立演示表或默认关闭）；如果继续读这三张表，按只读消费者对待，字段语义以本基线为准。
