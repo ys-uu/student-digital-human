@@ -33,6 +33,7 @@ const student = {
       desc: '按专业、课程、章节自动生成学习路径，拆解重点难点考点。',
       features: [
         { name: '课程与班级', desc: '查看热门课程、选择自建课或申请加入班级。', icon: 'book', tint: tint.blue, path: '/courses', enrollment: true },
+        { name: '我的学习计划', desc: '查看自建与教师发布的学习计划及完成进度，可新建计划。', icon: 'task', prio: 'P0', tint: tint.mint, path: '/student/plans' },
         { name: '学习路径', desc: '依据课程与章节生成个性化学习路径与进度。', icon: 'route', prio: 'P0', tint: tint.cyan },
         { name: '知识点拆解', desc: '重点、难点、考点、易错点逐层拆解。', icon: 'target', prio: 'P0', tint: tint.mint },
         { name: '数字人讲解', desc: '数字人逐段讲解，支持暂停、重讲与举例。', icon: 'mic', prio: 'P0', tint: tint.violet }
@@ -54,6 +55,14 @@ const student = {
         { name: '作业列表', desc: '作业任务、截止提醒与完成状态一览。', icon: 'task', prio: 'P0', tint: tint.amber },
         { name: '错题本', desc: '错题自动收录，按考点筛选与重做。', icon: 'book', prio: 'P0', tint: tint.coral },
         {
+          name: '今日任务',
+          desc: '今日到期与逾期复习任务，完成并刷新确认状态。',
+          icon: 'clock',
+          prio: 'P0',
+          tint: tint.amber,
+          path: '/student/tasks/today'
+        },
+        {
           name: '完成提醒',
           desc: '作业截止与学习计划到点提醒，实时同步。',
           icon: 'bell',
@@ -68,8 +77,8 @@ const student = {
       key: 'preview', title: '预习与复习', icon: 'calendar', tag: 'FR-05',
       desc: '预习清单、复习计划、记忆曲线与抽背默写速记。',
       features: [
-        { name: '预习清单', desc: '课前预习任务与导学材料自动生成。', icon: 'calendar', prio: 'P0', tint: tint.cyan },
-        { name: '复习计划', desc: '按遗忘曲线安排复习节奏。', icon: 'clock', prio: 'P0', tint: tint.blue },
+        { name: '预习清单', desc: '课前预习任务与导学材料自动生成。', icon: 'calendar', prio: 'P0', tint: tint.cyan, path: '/student/plans?type=1' },
+        { name: '复习计划', desc: '按遗忘曲线安排复习节奏。', icon: 'clock', prio: 'P0', tint: tint.blue, path: '/student/plans?type=2' },
         { name: '记忆曲线', desc: '可视化记忆保持率与最佳复习时点。', icon: 'chart', prio: 'P0', tint: tint.violet },
         { name: '抽背默写', desc: '考点抽背、公式速记与默写批改。', icon: 'doc', prio: 'P0', tint: tint.mint }
       ]

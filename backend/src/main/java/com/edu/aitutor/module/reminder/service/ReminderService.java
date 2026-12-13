@@ -1,5 +1,6 @@
 package com.edu.aitutor.module.reminder.service;
 
+import com.edu.aitutor.module.dashboard.mq.DashboardRefreshPublisher;
 import com.edu.aitutor.module.reminder.entity.Notification;
 import com.edu.aitutor.module.reminder.entity.ReviewReminder;
 import com.edu.aitutor.module.reminder.mapper.NotificationMapper;
@@ -9,7 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 学习提醒服务：扫描到期复习提醒 → 幂等生成通知（前端按轮询刷新通知中心）。
@@ -30,6 +33,8 @@ public class ReminderService {
     private ReviewReminderMapper reviewReminderMapper;
     @Resource
     private NotificationMapper notificationMapper;
+    @Resource
+    private DashboardRefreshPublisher dashboardRefreshPublisher;
 
     /**
      * 扫描到期提醒，为每条生成通知并推送给在线用户。
@@ -52,6 +57,11 @@ public class ReminderService {
             generated++;
         }
         log.info("[提醒扫描] 到期 {} 条，新生成通知 {} 条", dueList.size(), generated);
+        if (generated > 0) {
+            Map<String, Object> extra = new LinkedHashMap<>();
+            extra.put("generated", generated);
+            dashboardRefreshPublisher.publish("reminder.generated", extra);
+        }
         return generated;
     }
 

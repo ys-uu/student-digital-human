@@ -1,0 +1,248 @@
+<template>
+  <div class="guide-page">
+    <header class="page-header">
+      <div>
+        <h2>{{ detail.courseName || '课程详情' }}</h2>
+        <p class="hint" v-if="detail.courseId">
+          {{ detail.academicTerm || '—' }} · 任课教师 {{ detail.teacherName || '—' }}
+          <template v-if="detail.className">· 班级 {{ detail.className }}</template>
+        </p>
+      </div>
+      <div class="header-actions">
+        <el-button @click="router.push('/student')">返回</el-button>
+        <el-button
+          type="primary"
+          :disabled="!detail.courseId"
+          @click="router.push(`/student/plans/create?courseId=${detail.courseId}`)"
+        >
+          为此课创建学习计划
+        </el-button>
+      </div>
+    </header>
+
+    <el-alert
+      v-if="membership.classId !== undefined"
+      :title="membership.joined ? '你已在该课程的开课班级中' : '你尚未加入该课程的开课班级'"
+      :type="membership.joined ? 'success' : 'info'"
+      :closable="false"
+      class="membership-banner"
+      show-icon
+    />
+
+    <el-row :gutter="16" class="stats-row">
+      <el-col :span="6" v-for="s in stats" :key="s.label">
+        <el-card shadow="never" class="stat-card">
+          <div class="stat-value">{{ s.value }}</div>
+          <div class="stat-label">{{ s.label }}</div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="16">
+      <el-col :span="10">
+        <el-card shadow="never">
+          <template #header><b>章节树</b></template>
+          <el-empty v-if="!tree.length" description="暂无章节" :image-size="80" />
+          <el-tree
+            v-else
+            :data="tree"
+            node-key="id"
+            :props="{ label: 'chapterName', children: 'children' }"
+            default-expand-all
+            highlight-current
+            @node-click="onChapterClick"
+          >
+            <template #default="{ data }">
+              <span>{{ data.chapterName }}</span>
+              <el-tag v-if="data.suggestMinutes" size="small" type="info" class="chapter-minutes">
+                建议 {{ data.suggestMinutes }} 分钟
+              </el-tag>
+            </template>
+          </el-tree>
+        </el-card>
+      </el-col>
+
+      <el-col :span="14">
+        <el-card shadow="never">
+          <template #header>
+            <div class="kp-header">
+              <b>{{ activeChapterId ? '该章节知识点' : '全部知识点' }}</b>
+              <el-button v-if="activeChapterId" link size="small" @click="activeChapterId = null; loadKnowledgePoints()">
+                查看全部
+              </el-button>
+            </div>
+          </template>
+          <el-empty v-if="!knowledgePoints.length" description="暂无知识点" :image-size="80" />
+          <div v-else class="kp-list">
+            <div v-for="kp in knowledgePoints" :key="kp.id" class="kp-item">
+              <div class="kp-name">{{ kp.kpName }}</div>
+              <div class="kp-tags">
+                <el-tag v-if="kp.isKey" size="small" type="danger">重点</el-tag>
+                <el-tag v-if="kp.isHard" size="small" type="warning">难点</el-tag>
+                <el-tag v-if="kp.isExamPoint" size="small" type="success">考点</el-tag>
+                <el-tag v-if="kp.isErrorProne" size="small" type="info">易错</el-tag>
+                <el-tag v-if="kp.importance != null" size="small" effect="plain">重要度 {{ kp.importance }}</el-tag>
+              </div>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { getCourseDetail, listChapters, listKnowledgePoints, getCourseMembership } from '@/api/v1/courseGuide'
+
+const route = useRoute()
+const router = useRouter()
+const courseId = Number(route.params.courseId)
+
+const detail = reactive({})
+const tree = ref([])
+const knowledgePoints = ref([])
+const activeChapterId = ref(null)
+const membership = reactive({})
+
+const stats = computed(() => [
+  { label: '章节数', value: detail.chapterCount ?? 0 },
+  { label: '知识点数', value: detail.knowledgePointCount ?? 0 },
+  { label: '重点数', value: detail.keyPointCount ?? 0 },
+  { label: '考点数', value: detail.examPointCount ?? 0 }
+])
+
+async function loadDetail() {
+  try {
+    const res = await getCourseDetail(courseId)
+    if (res.code === 200) {
+      Object.assign(detail, res.data || {})
+    } else {
+      ElMessage.error(res.msg || '加载课程详情失败')
+    }
+  } catch (e) {
+    ElMessage.error('加载课程详情失败：' + (e.response?.data?.msg || e.message))
+  }
+}
+
+async function loadChapters() {
+  try {
+    const res = await listChapters(courseId)
+    if (res.code === 200) {
+      tree.value = res.data || []
+    }
+  } catch (e) {
+    ElMessage.error('加载章节失败：' + (e.response?.data?.msg || e.message))
+  }
+}
+
+async function loadKnowledgePoints() {
+  try {
+    const res = await listKnowledgePoints(courseId, activeChapterId.value)
+    if (res.code === 200) {
+      knowledgePoints.value = res.data || []
+    }
+  } catch (e) {
+    ElMessage.error('加载知识点失败：' + (e.response?.data?.msg || e.message))
+  }
+}
+
+async function loadMembership() {
+  try {
+    const res = await getCourseMembership(courseId)
+    if (res.code === 200) {
+      Object.assign(membership, res.data || {})
+    }
+  } catch (e) {
+    // 归属查询失败不阻塞详情展示
+  }
+}
+
+function onChapterClick(data) {
+  activeChapterId.value = data.id
+  loadKnowledgePoints()
+}
+
+onMounted(() => {
+  loadDetail()
+  loadChapters()
+  loadKnowledgePoints()
+  loadMembership()
+})
+</script>
+
+<style scoped>
+.guide-page {
+  padding: 20px 24px 32px;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.page-header h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.hint {
+  margin: 0;
+  color: #909399;
+  font-size: 13px;
+}
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+.membership-banner {
+  margin-bottom: 16px;
+}
+.stats-row {
+  margin-bottom: 16px;
+}
+.stat-card {
+  text-align: center;
+}
+.stat-value {
+  font-size: 26px;
+  font-weight: 600;
+  color: #409eff;
+}
+.stat-label {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #909399;
+}
+.kp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.kp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kp-item {
+  padding: 10px 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  background: #fafafa;
+}
+.kp-name {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+.kp-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chapter-minutes {
+  margin-left: 8px;
+}
+</style>

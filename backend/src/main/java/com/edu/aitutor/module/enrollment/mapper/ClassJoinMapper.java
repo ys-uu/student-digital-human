@@ -63,7 +63,7 @@ public interface ClassJoinMapper {
 
     @Select("""
             <script>
-            select c.class_id, cc.course_name, u.real_name as teacher_name
+            select c.class_id, c.id as course_id, cc.course_name, u.real_name as teacher_name
             from course c join course_catalog cc on cc.id = c.catalog_id
             left join sys_user u on u.id = c.teacher_id and u.role = 2 and u.status = 1 and u.is_deleted = 0
             where c.status = 1 and c.is_deleted = 0 and c.class_id in
