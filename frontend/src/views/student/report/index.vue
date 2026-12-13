@@ -11,6 +11,15 @@
       </div>
     </header>
 
+    <!-- 课程切换 -->
+    <div class="toolbar">
+      <span class="toolbar-label">课程</span>
+      <el-select v-model="selectedCourseId" clearable placeholder="全部课程" style="width: 280px" @change="loadStats">
+        <el-option label="全部课程" :value="null" />
+        <el-option v-for="c in courses" :key="c.courseId" :label="courseLabel(c)" :value="c.courseId" />
+      </el-select>
+    </div>
+
     <!-- 今日指标 -->
     <section class="cards">
       <div class="stat-card" v-for="item in todayCards" :key="item.label">
@@ -38,6 +47,20 @@
         <el-empty v-else description="暂无掌握度数据，先完成一次练习或作业" :image-size="72" />
       </el-card>
     </div>
+
+    <!-- 薄弱知识点 -->
+    <el-card shadow="never" class="weak-card">
+      <template #header>
+        <span>薄弱知识点</span>
+        <span class="muted">（掌握度低于知识点阈值）</span>
+      </template>
+      <div v-if="weakKps.length" class="weak-tags">
+        <el-tag v-for="kp in weakKps" :key="kp.kpId" type="danger" class="tag">
+          {{ kp.kpName }} · {{ kp.masteryScore }}
+        </el-tag>
+      </div>
+      <el-empty v-else description="暂无薄弱知识点" :image-size="64" />
+    </el-card>
 
     <!-- 周报 -->
     <el-card shadow="never" v-loading="loading">
@@ -93,7 +116,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import EChart from '@/views/admin/dashboard/components/EChart.vue'
-import { getTodayStat, getDailyStat, getTotalStat } from '@/api/v1/studyStat'
+import { getTodayStat, getDailyStat, getTotalStat, getMyCourses } from '@/api/v1/studyStat'
 import { listMastery } from '@/api/v1/mastery'
 import { listGrowthReports, getGrowthReport, generateGrowthReport, getReportTask } from '@/api/v1/growthReport'
 
@@ -104,12 +127,15 @@ const total = ref(null)
 const daily = ref([])
 const mastery = ref([])
 const reports = ref([])
+const courses = ref([])
+const selectedCourseId = ref(null)
 const detailVisible = ref(false)
 const detail = ref(null)
 let pollTimer = null
 
 const fmt = value => (value === null || value === undefined ? '—' : value)
 const pct = value => (value === null || value === undefined ? '—' : `${value}%`)
+const courseLabel = c => [c.courseName, c.className, c.academicTerm].filter(Boolean).join(' · ')
 
 const todayCards = computed(() => [
   { label: '今日学习（分钟）', value: today.value ? fmt(today.value.effectiveMinutes) : '—' },
@@ -158,6 +184,8 @@ const radarOption = computed(() => {
   }
 })
 
+const weakKps = computed(() => mastery.value.filter(m => m.weakFlag === 1))
+
 const detailRadarOption = computed(() => {
   if (!detail.value?.radarData) return {}
   const keys = Object.keys(detail.value.radarData)
@@ -173,26 +201,48 @@ const detailRadarOption = computed(() => {
 
 const fmtTime = time => (time ? time.replace('T', ' ').slice(0, 19) : '—')
 
-async function loadAll() {
+async function loadCourses() {
+  try {
+    const res = await getMyCourses()
+    courses.value = res.data || []
+  } catch (e) {
+    // 拦截器已统一提示
+  }
+}
+
+async function loadStats() {
   loading.value = true
   try {
-    const [t, s, d, m, r] = await Promise.all([
-      getTodayStat(),
-      getTotalStat(),
-      getDailyStat(),
-      listMastery(),
-      listGrowthReports()
+    const courseId = selectedCourseId.value || null
+    const params = courseId ? { course_id: courseId } : {}
+    const [t, s, d, m] = await Promise.all([
+      getTodayStat(params),
+      getTotalStat(params),
+      getDailyStat(params),
+      listMastery(params)
     ])
     today.value = t.data
     total.value = s.data
     daily.value = d.data || []
     mastery.value = m.data || []
-    reports.value = r.data || []
   } catch (e) {
     // 拦截器已统一提示
   } finally {
     loading.value = false
   }
+}
+
+async function loadReports() {
+  try {
+    const res = await listGrowthReports()
+    reports.value = res.data || []
+  } catch (e) {
+    // 拦截器已统一提示
+  }
+}
+
+async function loadAll() {
+  await Promise.all([loadCourses(), loadStats(), loadReports()])
 }
 
 async function handleGenerate() {
@@ -260,11 +310,15 @@ onUnmounted(() => clearInterval(pollTimer))
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .page-header h2 { margin: 0 0 4px; }
 .hint { color: #909399; font-size: 13px; margin: 0; }
+.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.toolbar-label { color: #606266; font-size: 14px; }
 .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
 .stat-card { background: #fff; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .stat-card .label { color: #909399; font-size: 13px; }
 .stat-card .value { font-size: 22px; font-weight: 600; margin-top: 6px; }
 .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.weak-card { margin-bottom: 12px; }
+.weak-tags .tag { margin: 0 8px 8px 0; }
 .muted { color: #c0c4cc; font-size: 12px; margin-left: 8px; }
 .empty { color: #909399; text-align: center; padding: 24px 0; margin: 0; }
 .detail-period { font-weight: 600; margin-bottom: 8px; }

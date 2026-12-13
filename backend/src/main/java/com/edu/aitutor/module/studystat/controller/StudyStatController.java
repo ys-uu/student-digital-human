@@ -3,6 +3,7 @@ package com.edu.aitutor.module.studystat.controller;
 import com.edu.aitutor.common.Result;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.studystat.service.DailyStatService;
+import com.edu.aitutor.module.studystat.vo.StudyStatViews.CourseOption;
 import com.edu.aitutor.module.studystat.vo.StudyStatViews.DailyStat;
 import com.edu.aitutor.module.studystat.vo.StudyStatViews.TodayStat;
 import com.edu.aitutor.module.studystat.vo.StudyStatViews.TotalStat;
@@ -35,11 +36,19 @@ public class StudyStatController {
         this.service = service;
     }
 
-    /** 10.1 今日学习指标 */
+    /** 10.1 今日学习指标（缺省跨课程，可按课程过滤） */
     @GetMapping("/study-stats/today")
     @PreAuthorize(STUDENT)
-    public Result<TodayStat> today() {
-        return Result.success(service.today(SecurityUtils.currentUserId()));
+    public Result<TodayStat> today(
+            @RequestParam(name = "course_id", required = false) @Positive Long courseId) {
+        return Result.success(service.today(SecurityUtils.currentUserId(), courseId));
+    }
+
+    /** 学生所属课程列表（学情页课程切换下拉） */
+    @GetMapping("/study-stats/courses")
+    @PreAuthorize(STUDENT)
+    public Result<List<CourseOption>> courses() {
+        return Result.success(service.studentCourses(SecurityUtils.currentUserId()));
     }
 
     /** 10.2 每日学习趋势：start/end 缺省近 7 天 */

@@ -50,4 +50,13 @@ public final class StudyStatViews {
             Integer currentStreakDays
     ) {
     }
+
+    /** 学生所属课程选项（学情页「按课程切换」下拉） */
+    public record CourseOption(
+            Long courseId,
+            String courseName,
+            String className,
+            String academicTerm
+    ) {
+    }
 }
