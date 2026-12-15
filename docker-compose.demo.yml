@@ -31,6 +31,8 @@ services:
       - ./docs/sql/v2.4_shared_question_bank.sql:/docker-entrypoint-initdb.d/91-shared-question-bank.sql:ro
       - ./docs/sql/demo/shared-bank-questions.sql:/docker-entrypoint-initdb.d/92-shared-bank-samples.sql:ro
       - ./docs/sql/v2.7_catalog_teacher.sql:/docker-entrypoint-initdb.d/93-catalog-teacher.sql:ro
+      - ./docs/sql/v2.7_kb_ingest_task.sql:/docker-entrypoint-initdb.d/94-kb-ingest-task.sql:ro
+      - ./docs/sql/demo/kb-demo.sql:/docker-entrypoint-initdb.d/95-kb-demo.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" ai_tutor -e 'SELECT id FROM private_conversation LIMIT 1; SELECT id FROM user_portrait_tag LIMIT 1' >/dev/null"]
       interval: 3s
