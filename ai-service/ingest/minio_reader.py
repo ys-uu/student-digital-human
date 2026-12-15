@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import hmac
 import urllib.parse
+import urllib.request
 from urllib.parse import urlparse
 
 from . import http_utils
@@ -81,8 +82,6 @@ class MinioReader:
         )
 
         url = f"{self.scheme}://{self.netloc}{canonical_uri}"
-        import urllib.request
-
         req = urllib.request.Request(url, method="GET")
         req.add_header("User-Agent", http_utils.USER_AGENT)
         req.add_header("Host", self.netloc)

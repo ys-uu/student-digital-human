@@ -186,6 +186,32 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(EmbeddingClient("http://localhost:8081", "m").dimensions, 512)
         self.assertEqual(QdrantClient("http://localhost:6333", "c").collection, "c")
 
+    def test_minio_reader_signs_get_request_and_reads_bytes(self):
+        from unittest import mock
+
+        class FakeResponse:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, *args):
+                return b"# demo"
+
+        reader = MinioReader("http://localhost:9000", "ak", "sk", allowed_buckets={"documents"})
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse()) as mocked:
+            data = reader.get_object("documents", "kb/2026/demo doc.md")
+        self.assertEqual(data, b"# demo")
+        req = mocked.call_args[0][0]
+        self.assertEqual(req.full_url, "http://localhost:9000/documents/kb/2026/demo%20doc.md")
+        self.assertTrue(req.get_header("Authorization").startswith("AWS4-HMAC-SHA256 Credential=ak/"))
+        self.assertTrue(req.get_header("X-amz-date"))
+        with self.assertRaises(ValueError):
+            reader.get_object("chat-media", "kb/demo.md")
+
 
 if __name__ == "__main__":
     unittest.main()
