@@ -27,6 +27,7 @@ const student = {
       desc: '按专业、课程、章节自动生成学习路径，拆解重点难点考点。',
       features: [
         { name: '课程与班级', desc: '查看热门课程、选择自建课或申请加入班级。', icon: 'book', tint: tint.blue, path: '/courses', enrollment: true },
+        { name: '知识库', desc: '查看公共与课程知识库，浏览已入库的学习资料。', icon: 'book', prio: 'P1', tint: tint.cyan, path: '/kb' },
         { name: '我的学习计划', desc: '查看自建与教师发布的学习计划及完成进度，可新建计划。', icon: 'task', prio: 'P0', tint: tint.mint, path: '/student/plans' },
         { name: '学习路径', desc: '依据课程与章节生成个性化学习路径与进度。', icon: 'route', prio: 'P0', tint: tint.cyan },
         { name: '知识点拆解', desc: '重点、难点、考点、易错点逐层拆解。', icon: 'target', prio: 'P0', tint: tint.mint },
@@ -130,7 +131,7 @@ const teacher = {
       desc: '创建自建课，维护课程课件与题库。',
       features: [
         { name: '我教的课', desc: '查看任教班级和学生人数，创建与发布自建课程。', icon: 'book', tint: tint.blue, path: '/teacher/custom-courses' },
-        { name: '课件管理', desc: '上传、解析与更新课程课件资料。', icon: 'doc', prio: 'P2', tint: tint.violet },
+        { name: '课件管理', desc: '上传、解析与更新课程课件资料。', icon: 'doc', prio: 'P2', tint: tint.violet, path: '/kb' },
         { name: '题库维护', desc: '题目录入、标签标注与难度分级。', icon: 'book', prio: 'P2', tint: tint.blue },
         { name: '版本管理', desc: '知识库版本对比、回滚与发布。', icon: 'clock', prio: 'P2', tint: tint.cyan }
       ]

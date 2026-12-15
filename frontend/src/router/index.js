@@ -213,6 +213,20 @@ const router = createRouter({
       // 今日任务：到期状态、完成与刷新确认（9.4 / 9.5）
       meta: { roles: ['student'] }
     },
+    {
+      path: '/kb',
+      name: 'kb-list',
+      component: () => import('@/views/kb/KnowledgeBaseList.vue'),
+      // 知识库管理：教师 / 学生 / 教务均可访问，后端按可见范围过滤（17.2.2）
+      meta: { roles: ['student', 'teacher', 'admin'] }
+    },
+    {
+      path: '/kb/:id',
+      name: 'kb-detail',
+      component: () => import('@/views/kb/KnowledgeBaseDetail.vue'),
+      // 知识库详情：文档上传挂载、触发入库、进度与失败原因（17.4）
+      meta: { roles: ['student', 'teacher', 'admin'] }
+    },
     { path: '/', redirect: '/login' }
   ]
 })
