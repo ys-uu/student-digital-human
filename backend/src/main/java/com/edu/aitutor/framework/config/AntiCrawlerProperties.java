@@ -40,7 +40,7 @@ public class AntiCrawlerProperties {
 
     /** 不参与频控的路径：健康检查、错误页、robots 等 */
     private List<String> whitelistPaths = new ArrayList<>(List.of(
-            "/api/v1/health", "/error", "/robots.txt", "/favicon.ico"));
+            "/api/v1/health", "/error", "/robots.txt", "/favicon.ico", "/internal/**"));
 
     /**
      * 蜜罐路径：正常用户和前端不会访问，命中即临时封禁。
