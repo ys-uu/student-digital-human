@@ -1,9 +1,9 @@
 # 知识库与资料入库验收记录（成员E）
 
 > 对应《知识库与资料入库开发文档(成员E).md》阶段 7 交付项。
-> 验收环境：本机 Docker（`aitutor-team-demo-mysql-1:13306` 演示库 MySQL 8、`aitutor-minio:9000`、`aitutor-qdrant:6333`、`aitutor-embedding:8081`）；
+> 验收环境：本机 Docker（`aitutor-team-demo-mysql-1:13306` 演示库 MySQL 8、`aitutor-minio:9000`、`aitutor-qdrant:6333`、`aitutor-embedding:8081`、`aitutor-ai-service` 容器 8000 → 宿主 `127.0.0.1:8010`）；
 > 后端 `feature/knowledge-ingest` 分支，Spring Boot 4.1.1 / Java 17，`dev,demo-db` 配置，验证端口 `8089`（本机 8080 被占用）；
-> Python 入库服务 `ai-service/ingest`（`INGEST_PORT=8010`）；验收日期 2026-12-15。
+> Python 入库服务 `ai-service/ingest` 已容器化，通过 `docker compose up -d ai-service` 启动（依赖 MinIO / Qdrant / Embedding 健康检查，镜像内 `python:3.12-alpine`、非 root、仅标准库）；验收日期 2026-12-15。
 
 ## 1. 版本与角色
 
@@ -85,12 +85,15 @@
 | 后端全量单测 | `cd backend && mvn -o -B test` | BUILD SUCCESS；242 个用例，0 失败 0 错误，2 跳过（含本模块 `Knowledge*Test`、`InternalTokenFilterTest`） |
 | 前端构建 | `cd frontend && npm run build` | 成功（仅 Vite 大 chunk 体积提示，无错误） |
 | Python 入库单测 | `cd ai-service && python -m unittest discover -s tests` | 11 个用例全部通过 |
-| 端到端验收 | `python scripts/kb_e2e_verify.py --base-url http://localhost:8000`（本次验证用 `:8089`） | 29/29 项 PASS |
+| 端到端验收 | `python scripts/kb_e2e_verify.py --base-url http://localhost:8089` | 29/29 项 PASS（容器化入库服务复测同样 29/29） |
+| Docker 镜像构建 | `docker compose build ai-service` | 成功，镜像 `aitutor-ai-service:local`（`python:3.12-alpine`，仅拷贝 `ingest/`） |
+| 容器启动与健康 | `docker compose up -d ai-service` | `aitutor-ai-service` 状态 `healthy`，`GET /health` 返回 `{"status":"ok"}` |
+| 容器化端到端复测 | 后端 8089 + `AITUTOR_JAVA_INTERNAL_BASE_URL=http://host.docker.internal:8089`，`docker compose up -d ai-service` 后运行验收脚本 | 29/29 项 PASS：MinIO 读取、Embedding、Qdrant 写入/删除与回调 Java 全部走容器网络 |
 | 启动审计 | 启动日志检索 `WriteEndpointLogAudit` | 本模块 0 条未埋点 WARN |
 
 ## 6. 3～5 分钟演示脚本
 
-1. **准备（30 秒）**：确认 MinIO、Qdrant、Embedding 与 MySQL 容器运行；启动后端（演示库 profile `dev,demo-db`）与 `ai-service` 入库服务（内部 Token 一致）。
+1. **准备（30 秒）**：`docker compose up -d` 启动 MinIO、Qdrant、Embedding 与 `ai-service` 容器（其中 `ai-service` 通过 `AITUTOR_JAVA_INTERNAL_BASE_URL` 指向宿主机后端端口，演示时默认 8080 即可）；启动后端（演示库 profile `dev,demo-db`）。页面入口教师 `T20001`、学生 `S2024001` 密码均为 `12345678`。
 2. **入口与可见范围（40 秒）**：教师 `T20001` 登录进入「知识库维护 → 课件管理」，展示 3 个演示库（公共/课程/私有）；学生 `S2024001` 登录进入「知识库」，仅见公共库与课程库，看不到私有库。
 3. **上传挂载（60 秒）**：在「数据结构课程资料」点击上传文档，选择 `docs/sql/demo/kb-demo-sample.md`，页面依次完成预签名申请、直传 MinIO、确认上传、挂载，列表出现 `ingestStatus=待处理` 文档。
 4. **触发入库与进度（60 秒）**：点击「触发入库」，页面展示任务卡片与进度条并轮询 4.9；约 2 秒后变为成功，提示切片数；打开文档详情展示切片数与源文件下载。

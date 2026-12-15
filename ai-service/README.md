@@ -9,6 +9,33 @@
 
 ## 启动
 
+### 方式一：Docker Compose（推荐，与项目验收环境一致）
+
+`ai-service` 已作为服务写入根目录 `docker-compose.yml`，随项目中间件一起编排，镜像内仅拷贝 `ingest/`、无第三方依赖、非 root 运行，并内置健康检查（`/health`）。
+
+```bash
+# 在仓库根目录执行
+docker compose up -d ai-service          # 依赖 minio / qdrant / embedding 健康后启动
+docker compose logs -f ai-service        # 查看入库日志
+docker compose ps ai-service             # 查看容器健康状态
+```
+
+- 容器内监听 `0.0.0.0:8000`（与 Nginx 预留上游 `ai-service:8000` 一致），宿主仅回环映射 `127.0.0.1:8010:8000`；修改宿主端口时用 `AI_SERVICE_PORT=8010` 并同步后端 `ai-service-base-url`。
+- 容器网络内访问 `minio:9000`、`embedding:7997`、`qdrant:6333`，无需本机环境变量。以上变量在 compose 中已固定，脱离 compose 单独 `docker run` 时需要自行注入。
+- 回调 Java 地址默认 `http://host.docker.internal:8080`（后端运行在宿主机）；后端换端口或容器化后启动前覆盖：
+  `AITUTOR_JAVA_INTERNAL_BASE_URL=http://host.docker.internal:<端口>` 或 `http://backend:8080`。
+- 内部令牌默认 `local-dev-internal-token-2026`（与 `application-dev.yaml` 本地默认一致），生产/联调通过环境变量 `AITUTOR_INTERNAL_TOKEN` 覆盖；MinIO 凭证可用 `MINIO_INGEST_ACCESS_KEY/SECRET_KEY` 覆盖。
+
+PowerShell 示例（后端改用 8089 端口时）：
+
+```powershell
+$env:AITUTOR_INTERNAL_TOKEN='local-dev-internal-token-2026'
+$env:AITUTOR_JAVA_INTERNAL_BASE_URL='http://host.docker.internal:8089'
+docker compose up -d ai-service
+```
+
+### 方式二：本机直接运行（无 Docker 环境时）
+
 在 `ai-service` 目录下执行：
 
 ```bash
