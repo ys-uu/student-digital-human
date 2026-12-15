@@ -64,6 +64,8 @@ minio:
   secret-key: ${MINIO_SECRET_KEY:minioadmin}
   default-bucket: documents
   presign-expiry: 600
+# 入库 Python 服务使用独立只读凭证（进程环境变量注入，不写入本文件）：
+#   MINIO_INGEST_ACCESS_KEY / MINIO_INGEST_SECRET_KEY 仅授予 documents 桶只读权限
 
 # 短信验证码：aliyun=阿里云号码认证（需填写下方真实凭证）；mock 类已停用
 sms:
@@ -133,6 +135,15 @@ aitutor:
     kafka:
       topic: ${AITUTOR_COURSE_SEARCH_KAFKA_TOPIC:course.search.changes}
       group-id: ${AITUTOR_COURSE_SEARCH_KAFKA_GROUP_ID:course-search-sync}
+  # ===== 知识库与内部接口（成员E） =====
+  internal:
+    # 服务间内部令牌：Java 与 Python 入库服务共用，必须通过环境变量注入，禁止写入已跟踪配置
+    token: ${AITUTOR_INTERNAL_TOKEN:}
+  knowledge:
+    # Python 入库服务地址（docker compose 默认把容器 8000 映射到宿主 127.0.0.1:8010；
+    # 后端也容器化后改为 Docker 内部地址 http://ai-service:8000）
+    ai-service-base-url: ${AITUTOR_KNOWLEDGE_AI_SERVICE_URL:http://localhost:8010}
+    ingest-estimated-seconds: 60
 
 # ========= 反爬虫 / 接口频控（可选，不配置时使用代码内置默认值） =========
 # 修改后重启后端生效；阈值需结合校园 NAT、实际并发量调整。

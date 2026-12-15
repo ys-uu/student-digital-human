@@ -18,6 +18,8 @@ public final class ErrorCode {
     public static final int NO_PERMISSION = 1004;
     public static final int NOT_FOUND = 1005;
     public static final int TOO_FREQUENT = 1006;
+    /** 资源冲突（如知识库内仍有文档时删除），对齐接口文档 2.5 的 409（知识库模块补充） */
+    public static final int CONFLICT = 409;
 
     /** 短信验证码错误或已过期（补充） */
     public static final int SMS_CODE_ERROR = 1011;
