@@ -75,7 +75,8 @@
 | 教务数据大屏 | 已有概览接口及 WebSocket 推送代码 | 16.7 补充清单 |
 | 健康检查 | 已有 `/api/v1/health`；旧 `/api/v1/user/login` 已废弃删除 | 16 |
 | 课程班级分配与入班审批 | 已有教务建课建班和分配、学生申请、教师审批及弹窗提醒 | 20 |
-| 知识库、数字人、AI 会话、学习计划、统计报告、课堂备考、通用通知、教师学情、AI 能力 | 当前未找到对应业务 Controller，统一按待开发接口管理 | 4～15、17.2、17.4～17.6 |
+| 知识库与资料入库 | 已有一期（txt/md）知识库、文档挂载、触发入库、任务进度与内部接口，以及前端知识库管理页面与 Python 入库流水线 | 17.2～17.4、17.6.3～17.6.5 |
+| 数字人、AI 会话、学习计划、统计报告、课堂备考、通用通知、教师学情、AI 能力 | 当前未找到对应业务 Controller，统一按待开发接口管理 | 4～15、17.5、17.6.1～17.6.2 |
 
 > 文档中的数据库表、字段和返回结构仍需在开发时与增量 SQL、DTO/VO 同步复核。历史规划内容保留用于开发，不再以“✅”表示尚未编码的接口。
 
@@ -493,10 +494,12 @@ MySQL 保留行为流水，Spring 每 2 秒检查新事件，按事件时间将�
 
 ### 4.8 触发文档解析（RAG 入库）  🔒
 
-- **接口**：`POST /api/v1/documents/{document_id}/parse`
-- **说明**：OCR/解析 + 切片 + 向量入库，异步任务。
+> **口径调整**：不再实现旧的 `POST /api/v1/documents/{document_id}/parse`，统一走 17.4.2 `POST /api/v1/kb/documents/{document_id}/ingest`，进度查询复用 4.9。
 
-**响应 data**：`{ "task_id": "TASK20260922001", "estimated_seconds": 60 }`
+- **原接口**：`POST /api/v1/documents/{document_id}/parse`
+- **原说明**：OCR/解析 + 切片 + 向量入库，异步任务。
+
+**响应 data**（原规划，新链路见 17.4.2）：`{ "task_id": "TASK20260922001", "estimated_seconds": 60 }`
 
 ### 4.9 异步任务进度查询（通用）  🔒
 
@@ -506,8 +509,10 @@ MySQL 保留行为流水，Spring 每 2 秒检查新事件，按事件时间将�
 
 ### 4.10 文档列表  🔒
 
-- **接口**：`GET /api/v1/courses/{course_id}/documents`
-- **Query**：`doc_type`、`audit_status`、`keyword`
+> **口径调整**：不再实现旧的 `GET /api/v1/courses/{course_id}/documents`，知识库文档列表统一走 17.4.3 `GET /api/v1/kb/{kb_id}/documents`（支持 `ingestStatus/docType/keyword/page/page_size`）。
+
+- **原接口**：`GET /api/v1/courses/{course_id}/documents`
+- **原 Query**：`doc_type`、`audit_status`、`keyword`
 
 ---
 
@@ -1219,6 +1224,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 ### 12.4 上传课堂资料  🔒 🟡
 
+> **二期范围（不阻塞一期验收）**：课堂资料（课件目录、PPT/教材/录音上传）进入二期实现；一期知识库资料入库走 17.2～17.4 链路。
+
 - **接口**：`POST /api/v1/courses/{course_id}/courseware`
 - **覆盖需求**：FR-06 课件解析 —— 上传 PPT / 教材 / 课堂录音。
 
@@ -1234,11 +1241,15 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 ### 12.5 触发课件解析（ASR 转写 + 重点提取）  🔒 🟡 📌
 
+> **二期范围（不阻塞一期验收）**：课件解析与录音 ASR 转写二期实现。
+
 - **接口**：`POST /api/v1/courseware/{ware_id}/parse`
 - **覆盖需求**：FR-06 课件解析、录音转写。
 - **响应 data**：`{ "task_id": "...", "estimated_seconds": 90 }`
 
 ### 12.6 课件列表与解析结果  🔒 🟡
+
+> **二期范围（不阻塞一期验收）**：课件列表与转写/重点提取结果展示二期实现。
 
 - **接口**：`GET /api/v1/courses/{course_id}/courseware`
 - **Query**：`ware_type`、`chapter_id`
@@ -1615,6 +1626,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 ### 17.2 知识库管理（Java 主服务）
 
+> **实现状态**：已实现（源码 `backend/src/main/java/com/edu/aitutor/module/knowledge/**`）。运行期验证：`scripts/kb_e2e_verify.py` 覆盖可见范围、越权、参数异常与 CRUD，操作日志与业务日志已落库，见 `docs/知识库模块验收记录(成员E).md`。
+
 #### 17.2.1 创建知识库  🔒
 
 - **接口**：`POST /api/v1/kb`
@@ -1653,6 +1666,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 - **说明**：逻辑删除；库内仍有文档时返回 409，需先清空文档。删除流程由应用级联清理 Qdrant 向量与文档记录。
 
 ### 17.3 文件存储（MinIO，Java 主服务签发）
+
+> **实现状态**：基线已有 `module/file`，一期复用并完成运行期验证（预签名上传 → MinIO 直传 → 确认 → 下载地址），未改动接口契约。
 
 #### 17.3.1 申请预签名上传 URL  🔒
 
@@ -1697,6 +1712,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 - **Query**：`bizType`、`keyword`、`page`、`page_size`；仅返回本人上传或有权限的记录。
 
 ### 17.4 知识库文档（Java 主服务）
+
+> **实现状态**：已实现（`KnowledgeDocumentController` / `KnowledgeDocumentServiceImpl` / `KnowledgeTaskController`，任务表 `kb_ingest_task` 见 `docs/sql/v2.7_kb_ingest_task.sql`）。运行期验证：挂载、触发入库、4.9 任务进度、重复回调幂等、失败重试、移除文档后 Qdrant 向量清理均通过，见 `docs/知识库模块验收记录(成员E).md`。
 
 #### 17.4.1 挂载文档到知识库  🔒
 
@@ -1793,15 +1810,21 @@ data: {"messageId": 9101, "promptTokens": 320, "completionTokens": 580,
 
 #### 17.6.3 知识库访问校验（Python → Java）
 
+> **实现状态**：已实现 `GET /internal/kb/{kbId}/access?userId=`（`KnowledgeInternalController`），运行期验证返回 `{allowed, visibility}` 并与 17.2.2 可见范围口径一致。
+
 - **接口**：`GET /internal/kb/{kb_id}/access?userId={user_id}`
 - **响应 data**：`{ "allowed": true, "visibility": 2 }`；`allowed=false` 时 Python 终止检索。
 
 #### 17.6.4 触发文档入库（Java → Python）
 
+> **实现状态**：已实现 `POST /internal/ingest`（`ai-service/ingest/server.py`），校验 `X-Internal-Token` 后异步执行并立即返回，运行期验证触发后任务状态可轮询至成功。
+
 - **接口**：`POST /internal/ingest`
-- **参数**：`documentId`、`kbId`、`bucketName`、`objectKey`、`fileType`；Python 异步执行入库流水线。
+- **参数**：`documentId`、`kbId`、`bucketName`、`objectKey`、`fileType`、`taskNo`；Python 异步执行入库流水线。
 
 #### 17.6.5 入库结果回调（Python → Java）
+
+> **实现状态**：已实现 `PUT /internal/documents/{documentId}/ingest-callback`（`KnowledgeInternalController` + `IngestCallbackDTO`），成功/失败回调、重复回调幂等、移除后迟到回调忽略均已运行期验证。
 
 - **接口**：`PUT /internal/documents/{document_id}/ingest-callback`
 - **参数**：`ingestStatus`（2 成功 / 3 失败）、`ingestError`、`chunks`（每项含 `chunkIndex`、`content`、`contentSummary`、`sourcePage`、`tokenCount`、`vectorId`）
