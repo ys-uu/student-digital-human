@@ -38,6 +38,14 @@ public interface ClassJoinMapper {
               and (cm.id is not null or r.id is not null or
             """ + OPEN_CLASS + """
               )
+              and (#{college} = '' or trim(ci.college) = #{college}
+                or exists (select 1 from course c join course_catalog cc on cc.id = c.catalog_id
+                    where c.class_id = ci.id and c.status = 1 and c.is_deleted = 0 and trim(cc.college) = #{college}))
+              and (#{scope} = 'ALL' or (#{scope} = 'JOINED' and cm.id is not null)
+                or (#{scope} = 'PENDING' and cm.id is null and r.status = 'PENDING')
+                or (#{scope} = 'AVAILABLE' and cm.id is null and coalesce(r.status, '') <> 'PENDING' and
+            """ + OPEN_CLASS + """
+              ))
               and (#{keyword} = '' or locate(#{keyword}, ci.class_code) > 0 or locate(#{keyword}, ci.class_name) > 0
                 or exists (select 1 from course c join course_catalog cc on cc.id = c.catalog_id
                     where c.class_id = ci.id and c.status = 1 and c.is_deleted = 0
@@ -53,17 +61,19 @@ public interface ClassJoinMapper {
             """ + REVIEWER;
 
     @Select("select ci.id, ci.class_code, ci.class_name, cm.id is not null as joined, r.status as request_status, "
-            + OPEN_CLASS + " as open_for_applications "
+            + OPEN_CLASS + " as open_for_applications, ci.college "
             + STUDENT_CLASSES + " order by ci.class_name, ci.id limit #{size} offset #{offset}")
     List<ClassState> studentClasses(@Param("studentId") long studentId, @Param("keyword") String keyword,
+                                    @Param("college") String college, @Param("scope") String scope,
                                     @Param("offset") long offset, @Param("size") int size);
 
     @Select("select count(*) " + STUDENT_CLASSES)
-    long countStudentClasses(@Param("studentId") long studentId, @Param("keyword") String keyword);
+    long countStudentClasses(@Param("studentId") long studentId, @Param("keyword") String keyword,
+                                    @Param("college") String college, @Param("scope") String scope);
 
     @Select("""
             <script>
-            select c.class_id, c.id as course_id, cc.course_name, u.real_name as teacher_name
+            select c.class_id, c.id as course_id, cc.course_name, u.real_name as teacher_name, cc.college, cc.credit, c.academic_term
             from course c join course_catalog cc on cc.id = c.catalog_id
             left join sys_user u on u.id = c.teacher_id and u.role = 2 and u.status = 1 and u.is_deleted = 0
             where c.status = 1 and c.is_deleted = 0 and c.class_id in

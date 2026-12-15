@@ -33,6 +33,37 @@ public class EnrollmentController {
         this.service = service;
     }
 
+    @GetMapping("/enrollment/colleges")
+    @PreAuthorize(ADMIN + " or " + TEACHER + " or " + STUDENT)
+    public Result<List<String>> colleges() {
+        return Result.success(service.colleges());
+    }
+
+    @GetMapping("/admin/catalog-teachers")
+    @PreAuthorize(ADMIN)
+    public Result<List<CatalogTeacher>> catalogTeachers() {
+        return Result.success(service.catalogTeachers());
+    }
+
+    @PutMapping("/admin/course-catalog/{catalogId}/teachers")
+    @PreAuthorize(ADMIN)
+    public Result<Void> setTeachers(@PathVariable @Positive long catalogId, @Valid @RequestBody TeachingStaff staff) {
+        service.setTeachers(catalogId, staff);
+        return Result.success(null);
+    }
+
+    @GetMapping("/teacher/course-templates")
+    @PreAuthorize(TEACHER)
+    public Result<List<CourseCatalogView>> templates() {
+        return Result.success(service.templates(SecurityUtils.currentUserId()));
+    }
+
+    @GetMapping("/teacher/teaching-courses")
+    @PreAuthorize(TEACHER)
+    public Result<List<TeachingCourse>> teachingCourses() {
+        return Result.success(service.teachingCourses(SecurityUtils.currentUserId()));
+    }
+
     @GetMapping("/admin/classes")
     @PreAuthorize(ADMIN)
     public Result<List<ClassInfo>> classes() {
@@ -114,10 +145,12 @@ public class EnrollmentController {
     @GetMapping("/student/classes")
     @PreAuthorize(STUDENT)
     public Result<PageResult<StudentClass>> studentClasses(
+            @RequestParam(defaultValue = "") @Size(max = 100) String college,
+            @RequestParam(defaultValue = "ALL") @jakarta.validation.constraints.Pattern(regexp = "ALL|JOINED|PENDING|AVAILABLE") String scope,
             @RequestParam(defaultValue = "") @Size(max = 100) String keyword,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) int size) {
-        return Result.success(service.studentClasses(SecurityUtils.currentUserId(), keyword.strip(), page, size));
+        return Result.success(service.studentClasses(SecurityUtils.currentUserId(), keyword.strip(), college.strip(), scope, page, size));
     }
 
     @OperationLog(title = "申请入班", businessType = BusinessType.INSERT)

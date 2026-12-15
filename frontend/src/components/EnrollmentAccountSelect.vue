@@ -15,7 +15,7 @@ import { enrollmentError, findAccounts } from '@/api/v1/enrollment'
 const props = defineProps({
   teachers: Boolean,
   multiple: Boolean,
-  initialAccount: { type: Object, default: null }
+  initialAccounts: { type: Array, default: () => [] }
 })
 const selection = defineModel()
 const results = ref([])
@@ -24,11 +24,8 @@ const error = ref('')
 let searchVersion = 0
 
 const options = computed(() => {
-  const initial = props.initialAccount
-  if (initial && !results.value.some((account) => account.id === initial.id)) {
-    return [initial, ...results.value]
-  }
-  return results.value
+  const accounts = [...props.initialAccounts, ...results.value]
+  return [...new Map(accounts.map(account => [account.id, account])).values()]
 })
 
 async function search(keyword) {

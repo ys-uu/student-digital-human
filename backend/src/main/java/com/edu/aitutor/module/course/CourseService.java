@@ -78,7 +78,10 @@ public class CourseService {
     public CustomCourse create(long teacherId, NewCourse form) {
         CustomCourse previous = courses.customCourse(teacherId, form.requestId());
         if (previous != null) return previous;
-        if (form.sourceCatalogId() != null) requireActiveTemplate(form.sourceCatalogId());
+        if (form.college() != null && !form.college().isBlank() && !enrollment.colleges().contains(form.college())) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择已有学院");
+        }
+        if (form.sourceCatalogId() != null) requireActiveTemplate(form.sourceCatalogId(), teacherId);
         courses.insertCustomCourse(teacherId, form);
         return courses.lockCustomCourse(teacherId, form.requestId());
     }
@@ -112,9 +115,9 @@ public class CourseService {
         return publishedCourse(studentId, courseId);
     }
 
-    private void requireActiveTemplate(long catalogId) {
-        if (enrollment.lockActiveCatalog(catalogId) == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "课程模板不存在或已停用");
+    private void requireActiveTemplate(long catalogId, long teacherId) {
+        if (enrollment.lockActiveCatalog(catalogId) == null || enrollment.lockTeacherBinding(catalogId, teacherId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "课程模板不可用或未授权");
         }
     }
 }

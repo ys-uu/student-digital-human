@@ -129,7 +129,7 @@ const teacher = {
       key: 'kb', title: '知识库维护', icon: 'book', tag: 'FR-10',
       desc: '创建自建课，维护课程课件与题库。',
       features: [
-        { name: '自建课程', desc: '创建课程并发布给学生选择。', icon: 'book', tint: tint.blue, path: '/teacher/custom-courses' },
+        { name: '我教的课', desc: '查看任教班级和学生人数，创建与发布自建课程。', icon: 'book', tint: tint.blue, path: '/teacher/custom-courses' },
         { name: '课件管理', desc: '上传、解析与更新课程课件资料。', icon: 'doc', prio: 'P2', tint: tint.violet },
         { name: '题库维护', desc: '题目录入、标签标注与难度分级。', icon: 'book', prio: 'P2', tint: tint.blue },
         { name: '版本管理', desc: '知识库版本对比、回滚与发布。', icon: 'clock', prio: 'P2', tint: tint.cyan }
