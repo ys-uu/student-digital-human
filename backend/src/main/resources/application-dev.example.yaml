@@ -140,8 +140,9 @@ aitutor:
     # 服务间内部令牌：Java 与 Python 入库服务共用，必须通过环境变量注入，禁止写入已跟踪配置
     token: ${AITUTOR_INTERNAL_TOKEN:}
   knowledge:
-    # Python 入库服务地址（Docker 内部网络为 http://ai-service:8000）
-    ai-service-base-url: ${AITUTOR_KNOWLEDGE_AI_SERVICE_URL:http://localhost:8000}
+    # Python 入库服务地址（docker compose 默认把容器 8000 映射到宿主 127.0.0.1:8010；
+    # 后端也容器化后改为 Docker 内部地址 http://ai-service:8000）
+    ai-service-base-url: ${AITUTOR_KNOWLEDGE_AI_SERVICE_URL:http://localhost:8010}
     ingest-estimated-seconds: 60
 
 # ========= 反爬虫 / 接口频控（可选，不配置时使用代码内置默认值） =========

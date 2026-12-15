@@ -28,7 +28,7 @@ public class KnowledgeIngestClient {
     private static final String TOKEN_HEADER = "X-Internal-Token";
     private static final String USER_AGENT = "aitutor-knowledge-service/1.0";
 
-    @Value("${aitutor.knowledge.ai-service-base-url:http://localhost:8000}")
+    @Value("${aitutor.knowledge.ai-service-base-url:http://localhost:8010}")
     private String aiServiceBaseUrl;
 
     @Value("${aitutor.internal.token:}")
@@ -110,7 +110,7 @@ public class KnowledgeIngestClient {
 
     private URI uri(String path) {
         String base = aiServiceBaseUrl == null || aiServiceBaseUrl.isBlank()
-                ? "http://localhost:8000" : aiServiceBaseUrl.trim();
+                ? "http://localhost:8010" : aiServiceBaseUrl.trim();
         if (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
