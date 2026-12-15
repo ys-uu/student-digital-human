@@ -27,6 +27,7 @@
           </template>
           <template v-else>{{ result.course.courseName }}</template>
         </strong>
+        <span v-if="result.course.college">{{ result.course.college }}</span>
         <span>{{ result.course.teacherName }} · {{ courseSubjects[result.course.subjectType - 1] }} ·
           {{ result.course.selectedCount }} 人已选</span>
         <span v-if="fieldHighlights(result, 'intro').length" class="course-match">
@@ -56,6 +57,9 @@
   <section class="enrollment-panel course-section">
     <div class="section-heading">
       <h2>热门课程推荐</h2>
+      <el-select v-model="recommendCollege" clearable filterable placeholder="全部学院" aria-label="推荐课程学院" style="width:170px">
+        <el-option v-for="item in collegesOf(courses)" :key="item" :value="item" />
+      </el-select>
       <div class="course-actions">
         <el-select v-model="subjectType" clearable placeholder="全部学科" aria-label="按学科筛选">
           <el-option v-for="(subject, index) in courseSubjects" :key="subject" :label="subject" :value="index + 1" />
@@ -64,11 +68,12 @@
       </div>
     </div>
     <p v-if="recommendationError" role="status">{{ recommendationError }}</p>
-    <p v-else-if="!courses.length && !loading">暂无已发布的推荐课程</p>
+    <p v-else-if="!visibleCourses.length && !loading">暂无符合条件的推荐课程</p>
     <div ref="courseList" v-loading="loading" class="course-grid" :aria-busy="loading">
-      <button v-for="course in courses" :key="course.id" type="button" class="course-card"
+      <button v-for="course in visibleCourses" :key="course.id" type="button" class="course-card"
         :data-course-id="course.id" @click="openCourse(course.id)">
         <strong>{{ course.courseName }}</strong>
+        <span v-if="course.college || course.credit != null">{{ [course.college, course.credit != null ? course.credit + ' 学分' : ''].filter(Boolean).join(' · ') }}</span>
         <span>{{ course.teacherName }} · {{ courseSubjects[course.subjectType - 1] }}</span>
         <span>{{ course.selectedCount }} 人已选<span v-if="course.selected"> · 已选择</span></span>
       </button>
@@ -76,16 +81,22 @@
   </section>
 
   <section class="enrollment-panel course-section">
-    <h2>我选择的课程</h2>
+    <div class="section-heading">
+      <h2>我选择的课程</h2>
+      <el-select v-model="selectedCollege" clearable filterable placeholder="全部学院" aria-label="已选课程学院" style="width:170px">
+        <el-option v-for="item in collegesOf(selectedCourses)" :key="item" :value="item" />
+      </el-select>
+    </div>
     <div v-if="selectedError" class="course-actions" role="status">
       <span>{{ selectedError }}</span>
       <el-button size="small" @click="loadSelected">重试</el-button>
     </div>
-    <p v-else-if="!selectedCourses.length && !loadingSelected">暂无已选择的课程</p>
+    <p v-else-if="!visibleSelected.length && !loadingSelected">暂无符合条件的已选课程</p>
     <div v-loading="loadingSelected" class="course-grid" :aria-busy="loadingSelected">
-      <button v-for="course in selectedCourses" :key="course.id" type="button" class="course-card"
+      <button v-for="course in visibleSelected" :key="course.id" type="button" class="course-card"
         @click="openCourse(course.id)">
         <strong>{{ course.courseName }}</strong>
+        <span v-if="course.college || course.credit != null">{{ [course.college, course.credit != null ? course.credit + ' 学分' : ''].filter(Boolean).join(' · ') }}</span>
         <span>{{ course.teacherName }} · {{ courseSubjects[course.subjectType - 1] }}</span>
       </button>
     </div>
@@ -97,6 +108,7 @@
       <p class="course-meta">
         {{ preview.teacherName }} · {{ courseSubjects[preview.subjectType - 1] }}
         <template v-if="preview.college"> · {{ preview.college }}</template>
+        <template v-if="preview.credit != null"> · {{ preview.credit }} 学分</template>
       </p>
       <p v-if="preview.intro" class="course-intro">{{ preview.intro }}</p>
       <p>{{ preview.selectedCount }} 人已选</p>
@@ -131,6 +143,12 @@ const router = useRouter()
 const subjectType = ref(null)
 const courses = ref([])
 const selectedCourses = ref([])
+const recommendCollege = ref('')
+const selectedCollege = ref('')
+const collegesOf = rows => [...new Set(rows.map(row => row.college?.trim()).filter(Boolean))]
+const byCollege = (rows, college) => college ? rows.filter(row => row.college?.trim() === college) : rows
+const visibleCourses = computed(() => byCollege(courses.value, recommendCollege.value))
+const visibleSelected = computed(() => byCollege(selectedCourses.value, selectedCollege.value))
 const searchKeyword = ref('')
 const searchSubjectType = ref(null)
 const searchResults = ref([])
@@ -384,7 +402,7 @@ async function shareCourse() {
 }
 
 watch(subjectType, refreshRecommendations)
-watch([courses, courseList], observeCourses, { flush: 'post' })
+watch([visibleCourses, courseList], observeCourses, { flush: 'post' })
 watch(open, (visible) => {
   if (visible) return
   previewVersion++

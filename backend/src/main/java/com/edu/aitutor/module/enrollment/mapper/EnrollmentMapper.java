@@ -1,6 +1,7 @@
 package com.edu.aitutor.module.enrollment.mapper;
 
 import com.edu.aitutor.module.enrollment.model.EnrollmentData.*;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -13,7 +14,7 @@ import java.util.List;
 @Mapper
 public interface EnrollmentMapper {
     @Select("""
-            select ci.id, ci.class_code, ci.class_name, ci.status, u.real_name as owner_teacher_name
+            select ci.id, ci.class_code, ci.class_name, ci.status, u.real_name as owner_teacher_name, ci.college
             from class_info ci left join sys_user u on u.id = ci.owner_teacher_id and u.is_deleted = 0
             where ci.is_deleted = 0 order by ci.class_name, ci.id
             """)
@@ -21,7 +22,7 @@ public interface EnrollmentMapper {
 
     @Select("""
             select c.id, c.catalog_id, cc.course_code, cc.course_name, c.academic_term, c.class_id, ci.class_name,
-                   c.teacher_id, u.real_name as teacher_name, c.status
+                   c.teacher_id, u.real_name as teacher_name, c.status, cc.college
             from course c
             join course_catalog cc on cc.id = c.catalog_id
             left join class_info ci on ci.id = c.class_id and ci.is_deleted = 0
@@ -81,12 +82,12 @@ public interface EnrollmentMapper {
     boolean activeAccount(@Param("id") long id, @Param("role") int role);
 
     @Insert("""
-            insert into class_info (class_code, class_name, owner_teacher_id)
-            values (#{code}, #{name}, #{ownerId})
+            insert into class_info (class_code, class_name, owner_teacher_id, college)
+            values (#{code}, #{name}, #{ownerId}, #{college})
             """)
     @Options(useGeneratedKeys = true, keyProperty = "key.id", keyColumn = "id")
     int insertClass(@Param("key") GeneratedId key, @Param("code") String code,
-                    @Param("name") String name, @Param("ownerId") Long ownerId);
+                    @Param("name") String name, @Param("ownerId") Long ownerId, @Param("college") String college);
 
     @Insert("""
             insert into course_catalog (course_code, course_name, college, credit, course_category, subject_type, cover_url, intro)
@@ -108,8 +109,61 @@ public interface EnrollmentMapper {
     int insertCourseOffering(@Param("key") GeneratedId key, @Param("form") NewCourseOffering form,
                              @Param("term") String term);
 
-    @Select("select class_id, teacher_id, status from course where id = #{id} and is_deleted = 0 for update")
+    @Select("select catalog_id, class_id, teacher_id, status from course where id = #{id} and is_deleted = 0 for update")
     Course lockCourse(long id);
+
+    @Select("""
+            select distinct trim(college) as name from (
+                select college from student_profile where is_deleted = 0
+                union all select college from teacher_profile where is_deleted = 0
+                union all select college from course_catalog where is_deleted = 0
+                union all select college from class_info where is_deleted = 0
+                union all select college from teacher_custom_course
+            ) colleges where trim(college) <> '' order by name
+            """)
+    List<String> colleges();
+
+    @Select("""
+            select ct.catalog_id, u.id, u.user_no, u.real_name from course_catalog_teacher ct
+            join sys_user u on ct.teacher_id = u.id and u.role = 2 and u.status = 1 and u.is_deleted = 0
+            order by u.user_no
+            """)
+    List<CatalogTeacher> catalogTeachers();
+
+    @Select("select id from course_catalog where id = #{id} and is_deleted = 0 for update")
+    Long lockCatalog(long id);
+
+    @Select("select distinct teacher_id from course where catalog_id = #{id} and is_deleted = 0 and teacher_id is not null")
+    List<Long> assignedTeachers(long id);
+
+    @Delete("delete from course_catalog_teacher where catalog_id = #{id}")
+    void clearTeachers(long id);
+
+    @Insert("insert into course_catalog_teacher (catalog_id, teacher_id) values (#{catalogId}, #{teacherId})")
+    void addTeacher(@Param("catalogId") long catalogId, @Param("teacherId") long teacherId);
+
+    @Select("select teacher_id from course_catalog_teacher where catalog_id = #{catalogId} and teacher_id = #{teacherId} for share")
+    Long lockTeacherBinding(@Param("catalogId") long catalogId, @Param("teacherId") long teacherId);
+
+    @Select("""
+            select cc.id, cc.course_code, cc.course_name, cc.college, cc.credit, cc.course_category,
+                   cc.subject_type, cc.cover_url, cc.intro, cc.status
+            from course_catalog cc join course_catalog_teacher ct on ct.catalog_id = cc.id
+            where ct.teacher_id = #{teacherId} and cc.status = 1 and cc.is_deleted = 0 order by cc.course_name
+            """)
+    List<CourseCatalogView> templates(long teacherId);
+
+    @Select("""
+            select c.id, cc.course_code, cc.course_name, cc.college, cc.credit, c.academic_term, ci.class_name,
+                   (select count(*) from class_member cm join sys_user u on u.id = cm.user_id
+                    where cm.class_id = ci.id and cm.member_type = 1 and cm.is_deleted = 0
+                      and u.role = 1 and u.is_deleted = 0) as student_count
+            from course c join course_catalog cc on cc.id = c.catalog_id and cc.is_deleted = 0
+            join class_info ci on ci.id = c.class_id and ci.is_deleted = 0 and ci.status = 1
+            where c.teacher_id = #{teacherId} and c.status = 1 and c.is_deleted = 0
+            order by cc.college, cc.course_name, c.id desc
+            """)
+    List<TeachingCourse> teachingCourses(long teacherId);
 
     @Select("select exists(select 1 from homework where course_id = #{id})")
     boolean hasHomework(long id);

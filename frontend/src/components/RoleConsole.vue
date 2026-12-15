@@ -89,8 +89,8 @@
           <button
             class="icon-btn es-hit"
             type="button"
-            :aria-label="role === 'teacher' ? '自建课程' : '课程中心'"
-            :title="role === 'teacher' ? '自建课程' : '课程中心'"
+            :aria-label="role === 'teacher' ? '我教的课' : '课程中心'"
+            :title="role === 'teacher' ? '我教的课' : '课程中心'"
             @click="$router.push(role === 'teacher' ? '/teacher/custom-courses' : '/courses')">
             <Icon name="graduation" />
           </button>

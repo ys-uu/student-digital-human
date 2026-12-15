@@ -1,5 +1,22 @@
 <template>
-  <EnrollmentWorkspace title="自建课程" back="/admin">
+  <EnrollmentWorkspace title="教学课程" back="/admin">
+    <section class="enrollment-panel" style="margin-bottom: 20px">
+      <div class="course-heading">
+        <h2>我教的课</h2>
+        <el-select v-model="college" filterable clearable placeholder="全部学院" aria-label="开课学院" style="width:180px">
+          <el-option v-for="item in colleges" :key="item" :value="item" />
+        </el-select>
+      </div>
+      <el-alert v-if="setupError" type="error" :title="setupError" :closable="false" />
+      <el-table :data="teaching.filter(row => !college || row.college?.trim() === college)" row-key="id" empty-text="暂无任教班级">
+        <el-table-column prop="courseName" label="课程名称" min-width="140" />
+        <el-table-column prop="college" label="开课学院" min-width="120" />
+        <el-table-column prop="credit" label="学分" width="65" />
+        <el-table-column prop="className" label="教学班" min-width="140" />
+        <el-table-column prop="academicTerm" label="学期" min-width="110" />
+        <el-table-column prop="studentCount" label="学生人数" width="90" />
+      </el-table>
+    </section>
     <section class="enrollment-panel">
       <div class="course-heading">
         <h2>我的自建课</h2>
@@ -8,6 +25,8 @@
       <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
       <el-table v-loading="loading" :data="courses" row-key="id" empty-text="暂无自建课">
         <el-table-column prop="courseName" label="课程名称" min-width="150" />
+        <el-table-column prop="college" label="学院" min-width="110" />
+        <el-table-column prop="credit" label="学分" width="65" />
         <el-table-column label="学科" min-width="80">
           <template #default="{ row }">{{ courseSubjects[row.subjectType - 1] }}</template>
         </el-table-column>
@@ -34,16 +53,12 @@
     <el-dialog v-model="open" title="创建自建课" width="min(500px, 94vw)" destroy-on-close
       :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving">
       <el-form :model="form" label-position="top" :disabled="saving" @submit.prevent="save">
-        <el-form-item label="课程名称" required>
-          <el-input v-model="form.courseName" maxlength="100" />
-        </el-form-item>
+        <CourseFields v-model:name="form.courseName" v-model:college="form.college" v-model:credit="form.credit"
+          v-model:source="form.sourceCatalogId" :templates="templates" :colleges="colleges" @template="fillTemplate" />
         <el-form-item label="学科" required>
           <el-select v-model="form.subjectType" placeholder="选择学科">
             <el-option v-for="(subject, index) in courseSubjects" :key="subject" :label="subject" :value="index + 1" />
           </el-select>
-        </el-form-item>
-        <el-form-item label="学院">
-          <el-input v-model="form.college" maxlength="100" />
         </el-form-item>
         <el-form-item label="课程简介">
           <el-input v-model="form.intro" type="textarea" :rows="4" maxlength="2000" />
@@ -60,9 +75,21 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import EnrollmentWorkspace from '@/components/EnrollmentWorkspace.vue'
 import { courseSubjects, createCustomCourse, listCustomCourses, setCoursePublication } from '@/api/v1/courses'
-import { enrollmentError } from '@/api/v1/enrollment'
+import CourseFields from '@/components/CourseFields.vue'
+import { enrollmentError, listColleges, listTeachingCourses, listCourseTemplates } from '@/api/v1/enrollment'
 
-const blankForm = () => ({ courseName: '', subjectType: null, college: '', intro: '' })
+const teaching = ref([])
+const templates = ref([])
+const colleges = ref([])
+const college = ref('')
+const setupError = ref('')
+
+function fillTemplate(item) {
+  form.subjectType = item.subjectType || 6
+  form.intro = (item.intro || '').slice(0, 2000)
+}
+
+const blankForm = () => ({ sourceCatalogId: null, credit: null, courseName: '', subjectType: null, college: '', intro: '' })
 const form = reactive(blankForm())
 const courses = ref([])
 const open = ref(false)
@@ -105,8 +132,8 @@ async function save() {
   if (saving.value) return
   formError.value = ''
   const courseName = form.courseName.trim()
-  if (!courseName || !form.subjectType) {
-    formError.value = '请填写课程名称并选择学科。'
+  if (!courseName || !form.subjectType || !form.college || form.credit == null) {
+    formError.value = '请填写课程名称并选择学院、学分和学科。'
     return
   }
   saving.value = true
@@ -140,7 +167,12 @@ async function updatePublication(course, published) {
   }
 }
 
-onMounted(loadCourses)
+onMounted(() => {
+  loadCourses()
+  for (const [target, fetchRows] of [[teaching, listTeachingCourses], [templates, listCourseTemplates], [colleges, listColleges]]) {
+    fetchRows().then(rows => { target.value = rows }).catch(error => { setupError.value = enrollmentError(error) })
+  }
+})
 </script>
 
 <style scoped>

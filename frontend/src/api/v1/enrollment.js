@@ -6,6 +6,13 @@ async function enrollmentRequest(config) {
   return result.data
 }
 
+export const listColleges = () => enrollmentRequest({ url: '/api/v1/enrollment/colleges' })
+export const listCatalogTeachers = () => enrollmentRequest({ url: '/api/v1/admin/catalog-teachers' })
+export const setCatalogTeachers = (id, teacherIds) => enrollmentRequest({
+  url: '/api/v1/admin/course-catalog/' + id + '/teachers', method: 'put', data: { teacherIds }
+})
+export const listTeachingCourses = () => enrollmentRequest({ url: '/api/v1/teacher/teaching-courses' })
+export const listCourseTemplates = () => enrollmentRequest({ url: '/api/v1/teacher/course-templates' })
 export const listAdminClasses = () => enrollmentRequest({ url: '/api/v1/admin/classes' })
 export const listCourseCatalog = () => enrollmentRequest({ url: '/api/v1/admin/course-catalog' })
 export const listAdminCourses = () => enrollmentRequest({ url: '/api/v1/admin/courses' })
