@@ -2,7 +2,7 @@
   <main class="homework-page">
     <div class="homework-content">
       <div class="homework-navigation">
-        <RouterLink class="back" to="/student">← 返回学生工作台</RouterLink>
+        <RouterLink class="back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
         <RouterLink v-if="canView" class="back" to="/wrongbook">错题本</RouterLink>
       </div>
 
@@ -80,10 +80,12 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { listStudentHomework } from '@/api/v1/homework'
 import Icon from '@/components/Icon.vue'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { useUserStore } from '@/stores/user'
+import { backToConsole } from '@/utils/consoleNav'
 
 const types = { 1: '普通作业', 2: '模拟卷' }
 const submissionLabels = ['未开始', '作答中', '已提交', '已迟交']
@@ -107,6 +109,8 @@ const loading = ref(true)
 const error = ref('')
 const pageCount = computed(() => Math.ceil(total.value / pageSize))
 const user = useUserStore()
+// 「返回学生工作台」带回来源分组（作业与习题组），避免落到默认分组
+const route = useRoute()
 const canView = computed(() => user.hasPermission('homework:view'))
 let latestRequest = 0
 
