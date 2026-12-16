@@ -54,7 +54,8 @@ defineProps({
   description: { type: String, default: '' },
   /** [{ text: '工作台', to: '/admin' }, { text: '日志管理' }] —— 最后一项无 to 即为当前页 */
   breadcrumb: { type: Array, default: () => [] },
-  backTo: { type: String, default: '' },
+  /** 可以是路径字符串，也可以是带 query 的 router location 对象 */
+  backTo: { type: [String, Object], default: '' },
   backText: { type: String, default: '返回上一级' }
 })
 </script>

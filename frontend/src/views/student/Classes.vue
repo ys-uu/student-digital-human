@@ -1,5 +1,6 @@
 <template>
-  <EnrollmentWorkspace title="课程与班级" back="/student">
+  <!-- back：从工作台某个分组点进来时回到该分组，直接访问 /courses 则回工作台默认页 -->
+  <EnrollmentWorkspace title="课程与班级" :back="backTarget">
     <el-tabs v-model="section">
       <el-tab-pane label="课程中心" name="courses" />
       <el-tab-pane label="班级与入班申请" name="classes" />
@@ -57,12 +58,14 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import EnrollmentWorkspace from '@/components/EnrollmentWorkspace.vue'
 import RecommendedCourses from './RecommendedCourses.vue'
+import { studentCoursesBack } from '@/utils/consoleNav'
 import { enrollmentError, listColleges, listStudentClasses, requestJoin } from '@/api/v1/enrollment'
+import { useUserStore } from '@/stores/user'
 
 const section = ref('courses')
 const scope = ref('ALL')
@@ -78,9 +81,25 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = 20
 const router = useRouter()
+const route = useRoute()
+const userStore = useUserStore()
+
+/**
+ * 「返回工作台」的目标。
+ *
+ * 工作台（/student）按 ?group= 记录当前分组：数字人陪伴 / 课程智能导学 / …
+ * RoleConsole 点「进入」时会带上来源分组，这里把它原样带回，
+ * 否则一律跳 /student 会落到默认的第一组（数字人陪伴），用户会以为"退多了"。
+ * 分组白名单与兜底逻辑统一收在 utils/consoleNav.js。
+ */
+const backTarget = computed(() => studentCoursesBack(userStore.roleName, route.query))
 
 function openCourse(courseId) {
-  router.push(`/student/course/${courseId}`)
+  // 带上 group，课程详情页的「返回」才能回到「课程智能导学」
+  router.push({
+    path: `/student/course/${courseId}`,
+    query: route.query.group ? { group: String(route.query.group) } : {}
+  })
 }
 let loadVersion = 0
 let timer

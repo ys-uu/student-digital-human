@@ -131,6 +131,21 @@ const router = createRouter({
       meta: { roles: ['student', 'teacher'] }
     },
     {
+      // 数字人 AI 答疑：与 /chat（师生私信）是两条独立链路，
+      // 流式对话走 Python 服务 /api/v1/ai/chat/sessions/{id}/stream（接口文档 17.5.1）
+      path: '/ai-chat',
+      name: 'ai-chat',
+      component: () => import('@/views/ai-chat/index.vue'),
+      meta: { roles: ['student', 'teacher'] }
+    },
+    {
+      // 快捷提问：常用问题一键发起，点选后自动建会话并跳转对话页作答
+      path: '/quick-ask',
+      name: 'quick-ask',
+      component: () => import('@/views/quick-ask/index.vue'),
+      meta: { roles: ['student', 'teacher'] }
+    },
+    {
       path: '/homework',
       name: 'student-homework',
       component: () => import('@/views/homework/index.vue'),
@@ -225,6 +240,13 @@ const router = createRouter({
       name: 'kb-detail',
       component: () => import('@/views/kb/KnowledgeBaseDetail.vue'),
       // 知识库详情：文档上传挂载、触发入库、进度与失败原因（17.4）
+      meta: { roles: ['student', 'teacher', 'admin'] }
+    },
+    {
+      path: '/digital-human',
+      name: 'digital-human',
+      component: () => import('@/views/digital-human/index.vue'),
+      // 形象与情绪（FR-01 形象自定义）：形象风格、音色、语气、语速与表情规则
       meta: { roles: ['student', 'teacher', 'admin'] }
     },
     { path: '/', redirect: '/login' }

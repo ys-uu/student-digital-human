@@ -17,9 +17,9 @@ const student = {
       key: 'companion', title: '数字人陪伴', icon: 'chat', tag: 'FR-01',
       desc: '以拟人化数字人为统一入口，支持语音、文字、动作与情绪反馈。',
       features: [
-        { name: '数字人对话', desc: '语音 / 文字 / 动作与数字人实时对话，学习统一入口。', icon: 'chat', prio: 'P0', tint: tint.blue },
-        { name: '快捷提问', desc: '常用问题一键发起，结合学习状态智能推荐。', icon: 'spark', prio: 'P0', tint: tint.cyan },
-        { name: '形象与情绪', desc: '数字人形象、表情与情绪反馈，陪伴式学习体验。', icon: 'users', prio: 'P1', tint: tint.violet }
+        { name: '数字人对话', desc: '语音 / 文字 / 动作与数字人实时对话，学习统一入口。', icon: 'chat', prio: 'P0', tint: tint.blue, path: '/ai-chat' },
+        { name: '快捷提问', desc: '常用问题一键发起，结合学习状态智能推荐。', icon: 'spark', prio: 'P0', tint: tint.cyan, path: '/quick-ask' },
+        { name: '形象与情绪', desc: '数字人形象、表情与情绪反馈，陪伴式学习体验。', icon: 'users', prio: 'P1', tint: tint.violet, path: '/digital-human' }
       ]
     },
     {

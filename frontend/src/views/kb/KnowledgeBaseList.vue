@@ -158,7 +158,8 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { backToConsole } from '@/utils/consoleNav'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
 import FilterBar from '@/components/FilterBar.vue'
@@ -170,6 +171,8 @@ import { useUserStore } from '@/stores/user'
 import { createKb, deleteKb, ensureOk, listKb, updateKb } from '@/api/v1/kb'
 
 const router = useRouter()
+const route = useRoute()
+// 返回工作台时带上来源分组（工具函数内部做白名单校验，见 utils/consoleNav.js）
 const userStore = useUserStore()
 
 const loading = ref(false)
@@ -184,11 +187,10 @@ const formError = reactive({ kbName: '', description: '', visibility: '', course
 
 const roleName = computed(() => userStore.roleName || '')
 const isTeacherOrAdmin = computed(() => ['teacher', 'admin'].includes(roleName.value))
-const homePath = computed(() => {
-  if (roleName.value === 'admin') return '/admin'
-  if (roleName.value === 'teacher') return '/teacher'
-  return '/student'
-})
+const homePath = computed(() => backToConsole({
+  role: roleName.value,
+  route: { query: route.query }
+}))
 const backText = computed(() => (roleName.value === 'student' ? '返回学生工作台' : '返回工作台'))
 const breadcrumb = computed(() => [
   { text: roleName.value === 'admin' ? '工作台' : '工作台', to: homePath.value },
@@ -359,7 +361,11 @@ async function handleDelete(row) {
 }
 
 function goDetail(row) {
-  router.push(`/kb/${row.id}`)
+  // 带上 group，详情页「返回知识库列表」再带回来，最终回到原工作台分组
+  router.push({
+    path: `/kb/${row.id}`,
+    query: route.query.group ? { group: String(route.query.group) } : {}
+  })
 }
 
 onMounted(fetchList)
