@@ -1,7 +1,7 @@
 <template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="hw-back" to="/student">← 返回学生工作台</RouterLink>
+      <RouterLink class="hw-back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
       <header class="hw-header">
         <p class="hw-muted">备考冲刺</p>
         <h1>试卷与题解</h1>
@@ -76,6 +76,7 @@ import { listExamCourses, listExamPapers } from '@/api/v1/examPapers'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { useUserStore } from '@/stores/user'
 import { examPaperTypes, homeworkData } from './shared'
+import { backToConsole } from '@/utils/consoleNav'
 import './workspace.css'
 
 const route = useRoute()

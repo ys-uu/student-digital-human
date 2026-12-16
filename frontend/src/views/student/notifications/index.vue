@@ -9,7 +9,7 @@
       </div>
       <div class="actions">
         <el-tag v-if="unread > 0" type="danger">未读 {{ unread }}</el-tag>
-        <el-button @click="router.push('/student')">返回工作台</el-button>
+        <el-button @click="router.push(backTarget)">返回工作台</el-button>
       </div>
     </header>
 
@@ -46,11 +46,15 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listNotifications, markNotificationRead, deleteMyNotification } from '@/api/v1/notification'
+import { backToConsole } from '@/utils/consoleNav'
 
 const router = useRouter()
+const route = useRoute()
+// 从工作台某个分组进来就回该分组，直接访问则回工作台首页
+const backTarget = computed(() => backToConsole({ role: 'student', route }))
 const loading = ref(false)
 const list = ref([])
 let timer = null

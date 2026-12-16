@@ -62,6 +62,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // /internal/** 为服务间接口（接口文档 17.6）：不走用户 JWT，
+                        // 改由 InternalTokenInterceptor 校验 X-Internal-Token；
+                        // 同时在 Nginx 侧对 /internal/** 一律返回 404，外部无法到达。
+                        .requestMatchers("/internal/**").permitAll()
                         .requestMatchers(WHITE_LIST).permitAll()
                         // 内部接口不做用户 JWT 校验，由 InternalTokenFilter 强制校验 X-Internal-Token
                         .requestMatchers("/internal/**").permitAll()

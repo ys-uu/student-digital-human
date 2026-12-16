@@ -1,4 +1,4 @@
-package com.edu.aitutor.module.privatechat.job;
+    package com.edu.aitutor.module.privatechat.job;
 
 import com.edu.aitutor.framework.config.SchedulingProperties;
 import com.edu.aitutor.framework.schedule.ScheduledTaskGuard;

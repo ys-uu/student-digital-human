@@ -181,7 +181,8 @@ class ContractTest(unittest.TestCase):
     def test_clients_require_credentials_and_validate(self):
         with self.assertRaises(ValueError):
             MinioReader("http://localhost:9000", "", "", "us-east-1")
-        self.assertEqual(Config().qdrant_collection, "chunks_bge_small_zh")
+        # 默认 collection 必须与答疑服务（app/config.py）一致，否则入库写入的向量检索不到
+        self.assertEqual(Config().qdrant_collection, "knowledge_chunks")
         self.assertTrue(JavaCallbackClient("http://localhost:8080", "t").java_base_url.startswith("http"))
         self.assertEqual(EmbeddingClient("http://localhost:8081", "m").dimensions, 512)
         self.assertEqual(QdrantClient("http://localhost:6333", "c").collection, "c")

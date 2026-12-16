@@ -83,7 +83,7 @@
           <RouterLink
             v-if="role === 'teacher'"
             class="enrollment-shortcut"
-            :to="{ name: 'teacher-enrollment' }">
+            :to="consoleEntry({ role, group: activeKey, path: '/teacher/join-requests' })">
             加入班级申请
           </RouterLink>
           <button
@@ -91,7 +91,7 @@
             type="button"
             :aria-label="role === 'teacher' ? '我教的课' : '课程中心'"
             :title="role === 'teacher' ? '我教的课' : '课程中心'"
-            @click="$router.push(role === 'teacher' ? '/teacher/custom-courses' : '/courses')">
+            @click="goEntry({ path: role === 'teacher' ? '/teacher/custom-courses' : '/courses' })">
             <Icon name="graduation" />
           </button>
           <!-- 私信入口：学生与教师可用，管理员不参与私信故不展示 -->
@@ -112,7 +112,7 @@
             type="button"
             title="入班审批"
             :aria-label="`入班审批，${pendingJoinCount} 条待处理`"
-            @click="$router.push('/teacher/join-requests')">
+            @click="goEntry({ path: '/teacher/join-requests' })">
             <Icon name="users" />
             <em v-if="pendingJoinCount" class="chat-badge" aria-hidden="true">{{ pendingJoinCount > 99 ? '99+' : pendingJoinCount }}</em>
           </button>
@@ -179,6 +179,7 @@ import ThemeSwitcher from './ThemeSwitcher.vue'
 import { applyTheme, currentTheme } from '../config/themes.js'
 import menus from '../config/menus.js'
 import { getUnreadCount } from '../api/v1/notification'
+import { consoleEntry } from '../utils/consoleNav'
 
 const props = defineProps({ role: { type: String, required: true } })
 const route = useRoute()
@@ -251,10 +252,33 @@ onUnmounted(() => {
   if (noticeTimer) clearInterval(noticeTimer)
 })
 
+/**
+ * 顶部快捷入口：同样要带上来源分组。
+ * 模板里不要直接写 consoleEntry(...)：<script setup> 的绑定在模板里要通过 $setup/直接引用，
+ * 早期写成 $router.push(consoleEntry(...)) 会因为拿不到函数而报 ReferenceError，
+ * 表现就是「点击按钮毫无反应」。这里用普通方法包一层，模板只调这个方法。
+ */
+function goEntry({ path, query = {} }) {
+  router.push(consoleEntry({
+    role: props.role,
+    group: activeKey.value,
+    path,
+    query,
+    existingQuery: route.query
+  }))
+}
+
 /** 入口点击：有 path 直接跳；占位功能统一 toast，避免「点了没反应」（原则五） */
 function open(item) {
   if (item && typeof item === 'object' && item.path) {
-    router.push(item.path)
+    // 带上来源分组：内页的「返回工作台」据此回到用户点进来的那个分组，
+    // 而不是一律回落到默认的第一组（统一走 utils/consoleNav.js）。
+    router.push(consoleEntry({
+      role: props.role,
+      group: activeKey.value,
+      path: item.path,
+      existingQuery: route.query
+    }))
     return
   }
   const name = typeof item === 'string' ? item : item.name

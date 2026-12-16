@@ -24,12 +24,12 @@ docker compose ps ai-service             # 查看容器健康状态
 - 容器网络内访问 `minio:9000`、`embedding:7997`、`qdrant:6333`，无需本机环境变量。以上变量在 compose 中已固定，脱离 compose 单独 `docker run` 时需要自行注入。
 - 回调 Java 地址默认 `http://host.docker.internal:8080`（后端运行在宿主机）；后端换端口或容器化后启动前覆盖：
   `AITUTOR_JAVA_INTERNAL_BASE_URL=http://host.docker.internal:<端口>` 或 `http://backend:8080`。
-- 内部令牌默认 `local-dev-internal-token-2026`（与 `application-dev.yaml` 本地默认一致），生产/联调通过环境变量 `AITUTOR_INTERNAL_TOKEN` 覆盖；MinIO 凭证可用 `MINIO_INGEST_ACCESS_KEY/SECRET_KEY` 覆盖。
+- 内部令牌：容器变量名是 `AITUTOR_INTERNAL_TOKEN`，但 **compose 里它映射自工程根 `.env` 的 `INTERNAL_TOKEN`**（与 Java 端同源），只需维护一个变量。生产/联调覆盖 `.env` 的 `INTERNAL_TOKEN` 即可；MinIO 凭证可用 `MINIO_INGEST_ACCESS_KEY/SECRET_KEY` 覆盖。
 
 PowerShell 示例（后端改用 8089 端口时）：
 
 ```powershell
-$env:AITUTOR_INTERNAL_TOKEN='local-dev-internal-token-2026'
+$env:AITUTOR_INTERNAL_TOKEN='你的 INTERNAL_TOKEN（与工程根 .env 一致）'
 $env:AITUTOR_JAVA_INTERNAL_BASE_URL='http://host.docker.internal:8089'
 docker compose up -d ai-service
 ```
@@ -39,8 +39,8 @@ docker compose up -d ai-service
 在 `ai-service` 目录下执行：
 
 ```bash
-# 必填：与 Java 端 aitutor.internal.token 保持一致
-export AITUTOR_INTERNAL_TOKEN=local-dev-internal-token-2026
+# 必填：与 Java 端 aitutor.internal.token 保持一致（两边都来自 .env 的 INTERNAL_TOKEN）
+export AITUTOR_INTERNAL_TOKEN=你的 INTERNAL_TOKEN
 # 按需覆盖以下配置；括号内为默认值
 export INGEST_PORT=8000                                # (8000；若本机端口被占用可改为 8010，并同步配置 Java 的 ai-service-base-url)
 export AITUTOR_JAVA_INTERNAL_BASE_URL=http://localhost:8080   # (http://localhost:8080)
@@ -64,7 +64,7 @@ python -m ingest.server
 | --- | --- | --- |
 | `INGEST_HOST` | `0.0.0.0` | 监听地址 |
 | `INGEST_PORT` | `8000` | 监听端口 |
-| `AITUTOR_INTERNAL_TOKEN` | 空 | 内部接口令牌，需与 Java 端 `aitutor.internal.token` 一致；为空时拒绝所有业务请求 |
+| `AITUTOR_INTERNAL_TOKEN` | 空 | 内部接口令牌，需与 Java 端 `aitutor.internal.token`（即 `.env` 的 `INTERNAL_TOKEN`）一致；为空时拒绝所有业务请求 |
 | `AITUTOR_JAVA_INTERNAL_BASE_URL` | `http://localhost:8080` | Java 后端地址（用于回调与内部访问校验） |
 | `MINIO_ENDPOINT` | `http://localhost:9000` | MinIO 地址 |
 | `MINIO_INGEST_ACCESS_KEY` | 回退 `MINIO_ACCESS_KEY` | MinIO 只读凭证 Access Key |
