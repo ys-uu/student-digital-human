@@ -41,7 +41,7 @@ class Config:
         # Qdrant：collection 名携带 embedding 模型标识
         self.qdrant_endpoint = _env("AITUTOR_QDRANT_ENDPOINT", "http://localhost:6333").rstrip("/")
         self.qdrant_collection = _env(
-            "AITUTOR_KNOWLEDGE_QDRANT_COLLECTION", "chunks_bge_small_zh"
+            "AITUTOR_KNOWLEDGE_QDRANT_COLLECTION", "knowledge_chunks"
         )
 
         # 切片参数：500~800 字符、50~100 重叠（架构设计文档 5.5 基线）
