@@ -19,18 +19,3 @@ export function markNotificationRead(id) {
 export function deleteMyNotification(id) {
   return request.delete(`/api/v1/notification/${id}`)
 }
-
-// 【admin】查看指定学生的通知列表与未读数（演示控制台用）
-export function listUserNotifications(userId) {
-  return request.get('/api/v1/notification/admin/list', { params: { userId } })
-}
-
-// 【admin】删除指定学生的一条通知
-export function deleteUserNotification(id, userId) {
-  return request.delete(`/api/v1/notification/admin/${id}`, { params: { userId } })
-}
-
-// 【admin】清空指定学生的全部通知
-export function clearUserNotifications(userId) {
-  return request.delete('/api/v1/notification/admin/clear', { params: { userId } })
-}

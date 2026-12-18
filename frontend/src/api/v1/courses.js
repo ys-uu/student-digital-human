@@ -39,5 +39,8 @@ export const listCustomCourses = () => courseRequest({ url: teacherCoursesUrl })
 
 export const createCustomCourse = (data) => courseRequest({ url: '/api/v1/courses', method: 'post', data })
 
+export const updateCustomCourse = (id, data) =>
+  courseRequest({ url: teacherCoursesUrl + '/' + id, method: 'put', data })
+
 export const setCoursePublication = (id, published) =>
   courseRequest({ url: teacherCoursesUrl + '/' + id + '/publication', method: 'put', data: { published } })

@@ -11,6 +11,9 @@ import com.edu.aitutor.module.course.CourseData.Publication;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import com.edu.aitutor.module.course.CourseData.Reaction;
 import com.edu.aitutor.module.course.CourseData.ReactionType;
+import com.edu.aitutor.module.course.CourseData.UpdateCourse;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -114,6 +117,14 @@ public class CourseController {
     @PreAuthorize(TEACHER)
     public Result<List<CustomCourse>> recentCustomCourses() {
         return Result.success(courses.recentCustomCourses(SecurityUtils.currentUserId()));
+    }
+
+    @OperationLog(title = "编辑自建课程", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @PutMapping("/teacher/custom-courses/{courseId}")
+    @PreAuthorize(TEACHER)
+    public Result<CustomCourse> updateCustomCourse(@PathVariable @Positive long courseId,
+                                                    @Valid @RequestBody UpdateCourse form) {
+        return Result.success(courses.updateCustomCourse(SecurityUtils.currentUserId(), courseId, form));
     }
 
     @PutMapping("/teacher/custom-courses/{courseId}/publication")

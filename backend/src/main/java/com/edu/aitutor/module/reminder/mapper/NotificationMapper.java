@@ -49,8 +49,4 @@ public interface NotificationMapper {
     /** 删除某学生的一条通知，返回受影响行数 */
     @Delete("delete from notification where id = #{id} and user_id = #{userId}")
     int deleteById(@Param("id") Long id, @Param("userId") Long userId);
-
-    /** 清空某学生的全部通知，返回受影响行数 */
-    @Delete("delete from notification where user_id = #{userId}")
-    int deleteByUser(@Param("userId") Long userId);
 }

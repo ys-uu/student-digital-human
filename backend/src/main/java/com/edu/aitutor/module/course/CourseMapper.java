@@ -5,6 +5,7 @@ import com.edu.aitutor.module.course.CourseData.CourseIndexDocument;
 import com.edu.aitutor.module.course.CourseData.NewCourse;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import com.edu.aitutor.module.course.CourseData.ReactionType;
+import com.edu.aitutor.module.course.CourseData.UpdateCourse;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -147,4 +148,16 @@ public interface CourseMapper {
 
     @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where id = #{courseId} and teacher_id = #{teacherId} for update")
     CustomCourse ownedCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId);
+
+    @Update("""
+            update teacher_custom_course
+            set course_name = trim(#{form.courseName}),
+                subject_type = #{form.subjectType},
+                college = nullif(trim(#{form.college}), ''),
+                credit = #{form.credit},
+                intro = nullif(trim(#{form.intro}), '')
+            where id = #{courseId} and teacher_id = #{teacherId}
+            """)
+    int updateCustomCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId,
+                           @Param("form") UpdateCourse form);
 }

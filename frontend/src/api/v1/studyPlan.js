@@ -10,9 +10,11 @@ export function publishStudyPlan(userId, data) {
   return request.post('/api/v1/study-plans/admin/publish', data, { params: { userId } })
 }
 
-// 【教师】按班级发布学习任务：给班内每名在籍学生各建一份计划+提醒，同步到学生今日任务
-export function publishToClass(classId, data) {
-  return request.post('/api/v1/study-plans/admin/publish-to-class', data, { params: { classId } })
+// 【教师】按班级发布学习任务：可传 studentIds 只发给选中的学生，每人生成一份计划+提醒
+export function publishToClass(classId, data, studentIds) {
+  return request.post('/api/v1/study-plans/admin/publish-to-class', data, {
+    params: { classId, studentIds: studentIds?.length ? studentIds.join(',') : undefined }
+  })
 }
 
 // 【学生】我的学习计划列表（9.1，分页，可按 courseId/planType/status 过滤）

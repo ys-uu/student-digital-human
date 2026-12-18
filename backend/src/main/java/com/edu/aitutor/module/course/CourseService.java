@@ -8,9 +8,11 @@ import com.edu.aitutor.module.course.CourseData.NewCourse;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import com.edu.aitutor.module.course.CourseData.Reaction;
 import com.edu.aitutor.module.course.CourseData.ReactionType;
+import com.edu.aitutor.module.course.CourseData.UpdateCourse;
 import com.edu.aitutor.module.enrollment.mapper.EnrollmentMapper;
 import com.edu.aitutor.module.track.dto.TrackEventItem;
 import com.edu.aitutor.module.track.service.TrackService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Locale;
 
+@Slf4j
 @Service
 public class CourseService {
     private final CourseMapper courses;
@@ -84,6 +87,17 @@ public class CourseService {
         if (form.sourceCatalogId() != null) requireActiveTemplate(form.sourceCatalogId(), teacherId);
         courses.insertCustomCourse(teacherId, form);
         return courses.lockCustomCourse(teacherId, form.requestId());
+    }
+
+    @Transactional
+    public CustomCourse updateCustomCourse(long teacherId, long courseId, UpdateCourse form) {
+        courses.updateCustomCourse(teacherId, courseId, form);
+        CustomCourse course = courses.ownedCourse(teacherId, courseId);
+        if (course == null) throw new BusinessException(ErrorCode.NOT_FOUND, "未找到你的自建课程");
+        // 已发布课程修改后同步搜索索引；未发布课程由同步逻辑删除不存在文档
+        events.publishEvent(new CoursePublicationChanged(courseId));
+        log.info("编辑自建课程 courseId={} teacherId={} courseName={}", courseId, teacherId, course.courseName());
+        return course;
     }
 
     @Transactional

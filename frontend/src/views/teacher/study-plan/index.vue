@@ -25,7 +25,7 @@
               <el-select
                 v-model="form.userId"
                 filterable
-                placeholder="请选择接收任务的学生"
+                :placeholder="isTeacher ? '仅显示你负责班级的学生' : '请选择接收任务的学生'"
                 style="width: 100%"
                 :loading="studentsLoading"
               >
@@ -36,6 +36,7 @@
                   :label="`${student.realName}（${student.userNo}，ID ${student.id}）`"
                 />
               </el-select>
+              <p v-if="isTeacher" class="field-hint">教师仅可选择自己负责班级（班主任或任课）内的学生</p>
             </el-form-item>
             <el-form-item v-if="form.target === 'class'" label="班级">
               <el-select
@@ -54,13 +55,28 @@
                 />
               </el-select>
             </el-form-item>
-            <el-form-item v-if="form.target === 'class' && form.classId" label="班内学生">
-              <div class="student-preview">
-                <el-tag v-for="s in classStudents" :key="s.id" size="small" effect="plain" style="margin: 2px">
-                  {{ s.realName }}（{{ s.userNo }}）
-                </el-tag>
-                <span v-if="!classStudents.length" class="muted">该班级暂无在籍学生，无法发布</span>
-              </div>
+            <el-form-item v-if="form.target === 'class' && form.classId" label="发布名单">
+              <el-select
+                v-model="selectedStudentIds"
+                multiple
+                filterable
+                collapse-tags
+                collapse-tags-tooltip
+                placeholder="该班级暂无在籍学生，无法发布"
+                style="width: 100%"
+                :loading="classStudentsLoading"
+              >
+                <el-option
+                  v-for="s in classStudents"
+                  :key="s.id"
+                  :value="s.id"
+                  :label="`${s.realName}（${s.userNo}）`"
+                />
+              </el-select>
+              <p v-if="classStudents.length" class="field-hint">
+                已选 {{ selectedStudentIds.length }} / {{ classStudents.length }} 名学生，点击学生可取消对其发布
+              </p>
+              <p v-else-if="!classStudentsLoading" class="field-hint">该班级暂无在籍学生，无法发布</p>
             </el-form-item>
             <el-form-item label="计划标题">
               <el-input v-model="form.title" maxlength="100" placeholder="如 高数第三章复习" />
@@ -131,14 +147,6 @@
             </el-descriptions-item>
           </el-descriptions>
           <el-alert type="success" :closable="false" class="result-tip" :title="result.tip" />
-          <div class="result-actions">
-            <el-button type="success" size="small" :loading="scanning" @click="handleScan">
-              立即执行扫描（演示）
-            </el-button>
-            <el-button v-if="isAdmin" type="primary" link size="small" @click="router.push('/admin/reminder')">
-              去提醒演示控制台 →
-            </el-button>
-          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -146,27 +154,27 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listPublishableStudents, publishStudyPlan, publishToClass } from '@/api/v1/studyPlan'
-import { listTeacherClasses, listTeacherClassStudents } from '@/api/v1/enrollment'
-import { scanRemindersNow } from '@/api/v1/reminder'
+import { listTeacherClasses, listTeacherClassStudents, enrollmentError } from '@/api/v1/enrollment'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const userStore = useUserStore()
-const isAdmin = computed(() => userStore.roleName === 'admin')
 const isTeacher = computed(() => userStore.roleName === 'teacher')
 
 const submitting = ref(false)
-const scanning = ref(false)
 const result = ref(null)
 const students = ref([])
 const studentsLoading = ref(false)
 const teacherClasses = ref([])
 const classesLoading = ref(false)
 const classStudents = ref([])
+const classStudentsLoading = ref(false)
+// 发布名单：默认全班选中，点击学生即可取消对其发布
+const selectedStudentIds = ref([])
 
 const resultDisplay = computed(() => {
   if (!result.value) return []
@@ -238,11 +246,13 @@ async function loadStudents() {
     const res = await listPublishableStudents()
     if (res.code === 200) {
       students.value = res.data || []
-      if (!form.userId && students.value.length) {
-        form.userId = students.value[0].id
+      if (!students.value.some((s) => s.id === form.userId)) {
+        form.userId = students.value[0]?.id ?? null
       }
       if (!students.value.length) {
-        ElMessage.warning('暂无可发布的学生账号，请先在系统中创建学生')
+        ElMessage.warning(isTeacher.value
+          ? '你负责的班级中暂无学生，请先将学生加入你的班级'
+          : '暂无可发布的学生账号，请先在系统中创建学生')
       }
     } else {
       ElMessage.error(res.msg || '加载学生列表失败')
@@ -254,18 +264,21 @@ async function loadStudents() {
   }
 }
 
+function selectDefaultClass() {
+  if (form.target !== 'class' || form.classId || !teacherClasses.value.length) return
+  form.classId = teacherClasses.value[0].id
+  loadClassStudents(form.classId)
+}
+
 async function loadTeacherClasses() {
   if (!isTeacher.value) return
   classesLoading.value = true
   try {
-    const res = await listTeacherClasses()
-    if (res.code === 200) {
-      teacherClasses.value = res.data || []
-    } else {
-      ElMessage.error(res.msg || '加载班级列表失败')
-    }
+    // listTeacherClasses 已解包，直接返回班级数组
+    teacherClasses.value = (await listTeacherClasses()) || []
+    selectDefaultClass()
   } catch (e) {
-    // 非教师角色不展示班级选项，静默忽略
+    ElMessage.error('加载班级列表失败：' + enrollmentError(e))
   } finally {
     classesLoading.value = false
   }
@@ -273,18 +286,25 @@ async function loadTeacherClasses() {
 
 async function loadClassStudents(classId) {
   classStudents.value = []
+  selectedStudentIds.value = []
   if (!classId) return
+  classStudentsLoading.value = true
   try {
-    const res = await listTeacherClassStudents(classId)
-    if (res.code === 200) {
-      classStudents.value = res.data || []
-    } else {
-      ElMessage.error(res.msg || '加载班级学生失败')
-    }
+    // listTeacherClassStudents 已解包，直接返回学生数组
+    classStudents.value = (await listTeacherClassStudents(classId)) || []
+    // 默认选中全班，教师可点击学生取消
+    selectedStudentIds.value = classStudents.value.map((s) => s.id)
   } catch (e) {
-    ElMessage.error('加载班级学生失败：' + (e.response?.data?.msg || e.message))
+    ElMessage.error('加载班级学生失败：' + enrollmentError(e))
+  } finally {
+    classStudentsLoading.value = false
   }
 }
+
+// 切到「整个班级」时默认选中第一个负责班级并展示发布名单
+watch(() => form.target, (target) => {
+  if (target === 'class') selectDefaultClass()
+})
 
 function parseKpIds(text) {
   const ids = String(text || '')
@@ -313,6 +333,14 @@ async function handleSubmit() {
       ElMessage.warning('请选择班级')
       return
     }
+    if (!classStudents.value.length) {
+      ElMessage.warning('该班级暂无在籍学生，无法发布')
+      return
+    }
+    if (!selectedStudentIds.value.length) {
+      ElMessage.warning('请至少保留一名学生再发布')
+      return
+    }
   } else if (!form.userId) {
     ElMessage.warning('请选择学生')
     return
@@ -333,7 +361,7 @@ async function handleSubmit() {
   submitting.value = true
   try {
     const res = form.target === 'class'
-      ? await publishToClass(form.classId, body)
+      ? await publishToClass(form.classId, body, selectedStudentIds.value)
       : await publishStudyPlan(form.userId, body)
     if (res.code === 200) {
       result.value = res.data
@@ -345,22 +373,6 @@ async function handleSubmit() {
     ElMessage.error('发布失败：' + (e.response?.data?.msg || e.message))
   } finally {
     submitting.value = false
-  }
-}
-
-async function handleScan() {
-  scanning.value = true
-  try {
-    const res = await scanRemindersNow()
-    if (res.code === 200) {
-      ElMessage.success(res.data.tip || '扫描完成')
-    } else {
-      ElMessage.error(res.msg || '扫描失败')
-    }
-  } catch (e) {
-    ElMessage.error('扫描失败：' + (e.response?.data?.msg || e.message))
-  } finally {
-    scanning.value = false
   }
 }
 
@@ -397,19 +409,10 @@ onMounted(() => {
 .result-tip {
   margin: 12px 0 4px;
 }
-.result-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-.student-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.muted {
+.field-hint {
+  margin: 4px 0 0;
+  line-height: 1.4;
+  font-size: 12px;
   color: #909399;
-  font-size: 13px;
 }
 </style>

@@ -36,6 +36,7 @@
           :value="item.value"
           :unit="item.unit"
           :decimals="item.decimals || 0"
+          :hint="item.hint || ''"
         />
       </div>
 
@@ -81,8 +82,8 @@
 
       <section class="panel cell-live">
         <div class="panel-head">
-          <span>实时动态</span>
-          <em>事件驱动推送</em>
+          <span>运营动态</span>
+          <em>注册 / 作业 / 通知</em>
         </div>
         <div class="panel-body scroll">
           <LiveFeed :events="overview.liveEvents" />
@@ -200,13 +201,41 @@ const masteryColors = {
 const metrics = computed(() => {
   const s = overview.value.summary || {}
   return [
-    { label: '今日活跃学生', value: Number(s.activeStudents || 0), unit: '人' },
-    { label: '今日学习时长', value: Number(s.studyMinutes || 0), unit: '分钟' },
-    { label: '今日答疑', value: Number(s.qaCount || 0), unit: '次' },
-    { label: '今日正确率', value: Number(s.correctRate || 0), unit: '%', decimals: 1 },
-    { label: '平均掌握度', value: Number(s.averageMastery || 0), unit: '分', decimals: 1 },
-    { label: '今日 AI 调用', value: Number(s.aiCallCount || 0), unit: '次' },
-    { label: '今日布置作业', value: Number(s.todayHomework || 0), unit: '份' }
+    {
+      label: '注册学生',
+      value: Number(s.registeredStudents || 0),
+      unit: '人',
+      hint: `本月新增 ${Number(s.studentNewThisMonth || 0)}`
+    },
+    {
+      label: '注册教师',
+      value: Number(s.registeredTeachers || 0),
+      unit: '人',
+      hint: `本月新增 ${Number(s.teacherNewThisMonth || 0)}`
+    },
+    { label: '课程数', value: Number(s.courseCount || 0), unit: '门' },
+    { label: '班级数', value: Number(s.classCount || 0), unit: '个' },
+    {
+      label: '今日活跃学生',
+      value: Number(s.activeStudents || 0),
+      unit: '人',
+      hint: `注册学生 ${Number(s.registeredStudents || 0)}`
+    },
+    {
+      label: '今日作业提交率',
+      value: Number(s.homeworkSubmitRate || 0),
+      unit: '%',
+      decimals: 1,
+      hint: Number(s.homeworkExpectedToday || 0) > 0
+        ? `已交 ${Number(s.homeworkSubmittedToday || 0)} / 应交 ${Number(s.homeworkExpectedToday || 0)}`
+        : '今日暂无作业'
+    },
+    {
+      label: '待处理预警',
+      value: Number(s.pendingWarnings || 0),
+      unit: '人',
+      hint: '需跟进学情'
+    }
   ]
 })
 
@@ -572,7 +601,7 @@ onUnmounted(stopPolling)
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: 88px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-rows: 104px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.9fr);
   gap: 14px;
   padding: 14px;
 }

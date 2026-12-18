@@ -69,20 +69,21 @@ public class StudyPlanController {
         return Result.success(studyPlanService.listStudents());
     }
 
-    /** 教师 / 教务给指定学生发布学习任务（9.2 复用，既有，保持不变） */
+    /** 教师 / 教务给指定学生发布学习任务（教师仅限自己班级的学生） */
     @PostMapping("/admin/publish")
     @PreAuthorize("@ss.hasRole('admin') or @ss.hasRole('teacher')")
     public Result<Map<String, Object>> publish(@RequestParam @Positive(message = "userId 必须为正整数") Long userId,
                                                @Valid @RequestBody StudyPlanCreateRequest request) {
-        return Result.success(studyPlanService.publish(userId, request));
+        return Result.success(studyPlanService.publishToStudent(userId, request));
     }
 
-    /** 教师按班级发布学习任务：给班内每名在籍学生各建一份计划 + 记忆曲线提醒 */
+    /** 教师按班级发布学习任务：可指定班内学生子集（不传则全班），每人各建一份计划 + 记忆曲线提醒 */
     @PostMapping("/admin/publish-to-class")
     @PreAuthorize("@ss.hasRole('teacher')")
     public Result<Map<String, Object>> publishToClass(
             @RequestParam @Positive(message = "classId 必须为正整数") Long classId,
+            @RequestParam(required = false) List<@Positive Long> studentIds,
             @Valid @RequestBody StudyPlanCreateRequest request) {
-        return Result.success(studyPlanService.publishToClass(classId, request));
+        return Result.success(studyPlanService.publishToClass(classId, studentIds, request));
     }
 }

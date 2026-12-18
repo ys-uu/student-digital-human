@@ -144,20 +144,68 @@ public interface DashboardMapper {
     List<DashboardOverviewVO.NameValue> selectAiSceneDistribution(@Param("start") LocalDate start);
 
     @Select("select * from (" +
-            "  (select 'ai' as `type`, coalesce(u.real_name, '未知用户') as user_name, " +
-            "          '发起一次 AI 答疑' as content, date_format(a.create_time, '%m-%d %H:%i') as time " +
-            "   from ai_usage_log a left join sys_user u on u.id = a.user_id order by a.id desc limit 10) " +
+            "  (select 'user' as `type`, u.real_name as user_name, " +
+            "          concat('注册为', case u.role when 1 then '学生' when 2 then '教师' else '管理员' end) as content, " +
+            "          date_format(u.create_time, '%m-%d %H:%i') as time " +
+            "   from sys_user u where u.is_deleted = 0 order by u.id desc limit 8) " +
             "  union all " +
-            "  (select 'session', coalesce(u.real_name, '未知用户'), '开始一次答疑会话', " +
-            "          date_format(s.create_time, '%m-%d %H:%i') " +
-            "   from chat_session s left join sys_user u on u.id = s.user_id order by s.id desc limit 6) " +
-            "  union all " +
-            "  (select 'homework', coalesce(u.real_name, '未知用户'), concat('布置了作业《', h.title, '》'), " +
+            "  (select 'homework', coalesce(u.real_name, '未知教师'), concat('发布了作业《', h.title, '》'), " +
             "          date_format(h.publish_at, '%m-%d %H:%i') " +
             "   from homework h left join sys_user u on u.id = h.teacher_id " +
             "   where h.is_deleted = 0 order by h.id desc limit 6) " +
+            "  union all " +
+            "  (select 'notice', coalesce(u.real_name, '系统'), n.title, " +
+            "          date_format(n.send_at, '%m-%d %H:%i') " +
+            "   from notification n left join sys_user u on u.id = n.user_id " +
+            "   order by n.id desc limit 6) " +
             ") t order by t.time desc limit 14")
     List<DashboardOverviewVO.LiveEvent> selectLiveEvents();
+
+    /** 用户/课程/班级规模：教务管理员关注的注册量与本月新增 */
+    @Select("select " +
+            "(select count(*) from sys_user where is_deleted = 0 and role = 1) as students, " +
+            "(select count(*) from sys_user where is_deleted = 0 and role = 1 and create_time >= #{monthStart}) as students_new, " +
+            "(select count(*) from sys_user where is_deleted = 0 and role = 2) as teachers, " +
+            "(select count(*) from sys_user where is_deleted = 0 and role = 2 and create_time >= #{monthStart}) as teachers_new, " +
+            "(select count(*) from course where is_deleted = 0) as courses, " +
+            "(select count(*) from class_info where is_deleted = 0) as classes")
+    Map<String, Object> selectScaleSummary(@Param("monthStart") LocalDate monthStart);
+
+    /** 今日作业提交情况：应交份数按已发布作业覆盖的班级人数统计 */
+    @Select("select " +
+            "(select count(*) from homework h where h.is_deleted = 0 and h.status = 1 and h.publish_at >= #{start}) as published, " +
+            "(select count(*) from homework_submission s join homework h on h.id = s.homework_id " +
+            "  where s.is_deleted = 0 and h.is_deleted = 0 and h.status in (1, 2, 3) " +
+            "    and h.publish_at >= #{start} and s.submit_status in (2, 3)) as submitted, " +
+            "(select count(*) from homework h join class_member cm on cm.class_id = h.class_id and cm.member_type = 1 " +
+            "  where h.is_deleted = 0 and h.status = 1 and h.publish_at >= #{start}) as expected")
+    Map<String, Object> selectHomeworkSubmitStat(@Param("start") LocalDate start);
+
+    /** 待处理学情预警人数：三类预警条件去重统计 */
+    @Select("select count(*) from (" +
+            "  select u.id from sys_user u " +
+            "  join class_member cm on cm.user_id = u.id and cm.member_type = 1 " +
+            "  join class_info ci on ci.id = cm.class_id " +
+            "  where u.is_deleted = 0 and u.role = 1 and ci.is_deleted = 0 " +
+            "    and not exists (select 1 from study_stat_daily s where s.user_id = u.id " +
+            "                    and s.is_deleted = 0 and s.stat_date >= date_sub(curdate(), interval 3 day)) " +
+            "  union " +
+            "  select u.id from sys_user u " +
+            "  join class_member cm on cm.user_id = u.id and cm.member_type = 1 " +
+            "  join class_info ci on ci.id = cm.class_id " +
+            "  join (select user_id, avg(mastery_score) as avg_score from knowledge_mastery " +
+            "        where is_deleted = 0 group by user_id) m on m.user_id = u.id " +
+            "  where u.is_deleted = 0 and u.role = 1 and m.avg_score < 65 and ci.is_deleted = 0 " +
+            "  union " +
+            "  select u.id from sys_user u " +
+            "  join class_member cm on cm.user_id = u.id and cm.member_type = 1 " +
+            "  join class_info ci on ci.id = cm.class_id " +
+            "  join (select user_id, sum(correct_count) * 100 / nullif(sum(exercise_count), 0) as rate " +
+            "        from study_stat_daily where is_deleted = 0 " +
+            "          and stat_date >= date_sub(curdate(), interval 7 day) group by user_id) r on r.user_id = u.id " +
+            "  where u.is_deleted = 0 and u.role = 1 and r.rate < 70 and ci.is_deleted = 0 " +
+            ") t")
+    long countPendingWarnings();
 
     /** 今日教师新发布的作业数，用于教师动作在大屏上的即时反馈 */
     @Select("select count(*) from homework " +

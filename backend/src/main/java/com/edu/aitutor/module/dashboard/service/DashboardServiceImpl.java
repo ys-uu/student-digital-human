@@ -122,6 +122,24 @@ public class DashboardServiceImpl implements DashboardService {
         summary.setAiCallCount(toLong(ai.get("call_count")));
         summary.setPendingHomework(dashboardMapper.countPendingHomework());
         summary.setTodayHomework(dashboardMapper.countTodayHomework(start));
+
+        // 教务管理员视角：注册规模、作业提交情况、待处理预警
+        LocalDate monthStart = LocalDate.now().withDayOfMonth(1);
+        Map<String, Object> scale = dashboardMapper.selectScaleSummary(monthStart);
+        summary.setRegisteredStudents(toLong(scale.get("students")));
+        summary.setStudentNewThisMonth(toLong(scale.get("students_new")));
+        summary.setRegisteredTeachers(toLong(scale.get("teachers")));
+        summary.setTeacherNewThisMonth(toLong(scale.get("teachers_new")));
+        summary.setCourseCount(toLong(scale.get("courses")));
+        summary.setClassCount(toLong(scale.get("classes")));
+
+        Map<String, Object> homework = dashboardMapper.selectHomeworkSubmitStat(start);
+        long expected = toLong(homework.get("expected"));
+        long submitted = toLong(homework.get("submitted"));
+        summary.setHomeworkExpectedToday(expected);
+        summary.setHomeworkSubmittedToday(submitted);
+        summary.setHomeworkSubmitRate(expected == 0 ? 0 : round(submitted * 100.0 / expected));
+        summary.setPendingWarnings(dashboardMapper.countPendingWarnings());
         return summary;
     }
 

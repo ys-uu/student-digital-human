@@ -3,6 +3,7 @@ package com.edu.aitutor.module.studyplan.service;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.common.PageResult;
+import com.edu.aitutor.framework.security.PermissionService;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.studyplan.dto.PlanViewData;
 import com.edu.aitutor.module.reminder.entity.ReviewReminder;
@@ -67,11 +68,20 @@ public class StudyPlanService {
     private UserMapper userMapper;
     @Resource
     private EnrollmentMapper enrollmentMapper;
+    @Resource
+    private PermissionService permissionService;
 
     /**
      * 可接收学习任务的学生列表（发布页下拉）。
+     * 教务可发布给全部在籍学生；教师只能发布给自己负责班级（班主任或任课）的学生。
      */
     public List<StudentOption> listStudents() {
+        if (!permissionService.hasRole("admin")) {
+            long teacherId = SecurityUtils.currentUserId();
+            return enrollmentMapper.teacherStudents(teacherId).stream()
+                    .map(account -> new StudentOption(Long.valueOf(account.id()), account.userNo(), account.realName()))
+                    .toList();
+        }
         return userMapper.selectActiveStudents().stream()
                 .map(user -> new StudentOption(user.getId(), user.getUserNo(), user.getRealName()))
                 .toList();
@@ -111,6 +121,23 @@ public class StudyPlanService {
      * @param req    发布参数
      * @return planId / kpCount / reminderCount 等
      */
+    /**
+     * 教师 / 教务给指定学生发布学习任务。
+     * 教师只能发布给自己负责班级的学生（与发布页学生下拉口径一致），教务不受限。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> publishToStudent(Long userId, StudyPlanCreateRequest req) {
+        requireStudent(userId);
+        if (!permissionService.hasRole("admin")) {
+            long teacherId = SecurityUtils.currentUserId();
+            if (!enrollmentMapper.teacherCoversStudent(teacherId, userId)) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR,
+                        "只能给自己班级的学生发布学习任务，该学生不在你负责的班级中");
+            }
+        }
+        return publish(userId, req);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> publish(Long userId, StudyPlanCreateRequest req) {
         requireStudent(userId);
@@ -130,20 +157,32 @@ public class StudyPlanService {
     }
 
     /**
-     * 按班级发布：给班内每名在籍学生各建一份计划 + 记忆曲线提醒。
+     * 按班级发布：给选中的班内学生各建一份计划 + 记忆曲线提醒。
+     * selectedStudentIds 为空表示全班；显式传空集合视为非法（至少保留一名学生）。
      * 提醒写入各学生的 user_id 下，因此会出现在对应学生的「今日任务」中。
      */
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> publishToClass(Long classId, StudyPlanCreateRequest req) {
+    public Map<String, Object> publishToClass(Long classId, List<Long> selectedStudentIds,
+                                              StudyPlanCreateRequest req) {
         Long teacherId = operator();
         if (teacherId == null || !enrollmentMapper.teacherHasClass(teacherId, classId)) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "无权给该班级发布任务，请选择自己负责的班级");
         }
-        List<Long> studentIds = enrollmentMapper.students(classId).stream()
+        List<Long> classStudentIds = enrollmentMapper.students(classId).stream()
                 .map(account -> Long.valueOf(account.id()))
                 .toList();
-        if (studentIds.isEmpty()) {
+        if (classStudentIds.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "该班级暂无在籍学生，无法发布任务");
+        }
+        List<Long> studentIds = classStudentIds;
+        if (selectedStudentIds != null) {
+            if (selectedStudentIds.isEmpty()) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "请至少选择一名学生再发布");
+            }
+            studentIds = selectedStudentIds.stream().distinct().toList();
+            if (!classStudentIds.containsAll(studentIds)) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "所选学生不在该班级中，请刷新名单后重试");
+            }
         }
         for (Long studentId : studentIds) {
             requireStudent(studentId);
