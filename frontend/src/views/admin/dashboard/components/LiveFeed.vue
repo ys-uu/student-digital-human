@@ -52,12 +52,16 @@ defineProps({
   background: #38bdf8;
 }
 
-.dot.session {
+.dot.user {
   background: #34d399;
 }
 
 .dot.homework {
   background: #fbbf24;
+}
+
+.dot.notice {
+  background: #a78bfa;
 }
 
 .name {

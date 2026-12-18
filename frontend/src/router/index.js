@@ -49,13 +49,6 @@ const router = createRouter({
       meta: { roles: ['admin'] }
     },
     {
-      path: '/admin/reminder',
-      name: 'admin-reminder',
-      component: () => import('@/views/admin/reminder/index.vue'),
-      // 学习提醒演示控制台：仅教务可访问
-      meta: { roles: ['admin'] }
-    },
-    {
       path: '/teacher',
       name: 'teacher',
       component: () => import('@/views/teacher/index.vue'),
@@ -67,6 +60,13 @@ const router = createRouter({
       name: 'teacher-study-plan',
       component: () => import('@/views/teacher/study-plan/index.vue'),
       // 学习任务发布：教师发布给指定学生，教务也可访问
+      meta: { roles: ['teacher', 'admin'] }
+    },
+    {
+      path: '/teacher/knowledge-points',
+      name: 'teacher-knowledge-points',
+      component: () => import('@/views/teacher/knowledge/KnowledgePoints.vue'),
+      // 知识点批量导入（14.5）：教师维护自己任课课程，教务可维护全部
       meta: { roles: ['teacher', 'admin'] }
     },
     {

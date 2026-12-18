@@ -132,8 +132,11 @@
         </div>
       </header>
 
+      <!-- 我的课程：已选课程列表 + 课程内学习数据 -->
+      <MyCourses v-if="showMyCourses" />
+
       <!-- 预习与复习：已接入真实数据，替换占位卡片 -->
-      <PreviewReview v-if="showPreviewView" />
+      <PreviewReview v-else-if="showPreviewView" />
 
       <template v-else>
       <section class="stats" aria-label="概览统计">
@@ -206,6 +209,10 @@ const current = computed(() => groups.value.find((g) => g.key === activeKey.valu
 /** 预习与复习（FR-05）已接入真实数据，用专门页面替换通用占位卡片 */
 const PreviewReview = defineAsyncComponent(() => import('../views/student/preview/PreviewReview.vue'))
 const showPreviewView = computed(() => props.role === 'student' && activeKey.value === 'preview')
+
+/** 我的课程：学生已加入班级的开课课程与课程内学习数据 */
+const MyCourses = defineAsyncComponent(() => import('../views/student/my-course/MyCourses.vue'))
+const showMyCourses = computed(() => props.role === 'student' && activeKey.value === 'my-courses')
 
 /** 手机端导航抽屉 */
 const navOpen = ref(false)

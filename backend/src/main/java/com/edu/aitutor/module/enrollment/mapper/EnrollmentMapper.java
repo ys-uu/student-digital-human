@@ -77,6 +77,32 @@ public interface EnrollmentMapper {
             """)
     boolean teacherHasClass(@Param("teacherId") long teacherId, @Param("classId") long classId);
 
+    /** 教师负责班级（班主任或任课）内的在籍学生，去重，供发布学习任务下拉使用 */
+    @Select("""
+            select distinct u.id, u.user_no, u.real_name from class_member cm
+            join class_info ci on ci.id = cm.class_id and ci.is_deleted = 0
+            join sys_user u on u.id = cm.user_id and u.role = 1 and u.status = 1 and u.is_deleted = 0
+            where cm.member_type = 1 and cm.is_deleted = 0
+              and (ci.owner_teacher_id = #{teacherId}
+                   or exists (select 1 from course c
+                              where c.class_id = ci.id and c.teacher_id = #{teacherId} and c.is_deleted = 0))
+            order by u.user_no, u.id
+            """)
+    List<Account> teacherStudents(@Param("teacherId") long teacherId);
+
+    /** 学生是否在教师负责的任一班级中 */
+    @Select("""
+            select exists(
+              select 1 from class_member cm
+              join class_info ci on ci.id = cm.class_id and ci.is_deleted = 0
+              where cm.user_id = #{studentId} and cm.member_type = 1 and cm.is_deleted = 0
+                and (ci.owner_teacher_id = #{teacherId}
+                     or exists (select 1 from course c
+                                where c.class_id = ci.id and c.teacher_id = #{teacherId} and c.is_deleted = 0))
+            )
+            """)
+    boolean teacherCoversStudent(@Param("teacherId") long teacherId, @Param("studentId") long studentId);
+
     @Select("select exists(select 1 from sys_user where id = #{id} and role = #{role} and status = 1 and is_deleted = 0)")
     boolean activeAccount(@Param("id") long id, @Param("role") int role);
 

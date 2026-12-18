@@ -5,6 +5,7 @@
       <span class="number">{{ display }}</span>
       <span v-if="unit" class="unit">{{ unit }}</span>
     </div>
+    <div v-if="hint" class="metric-hint">{{ hint }}</div>
   </div>
 </template>
 
@@ -15,7 +16,8 @@ const props = defineProps({
   label: { type: String, required: true },
   value: { type: Number, default: 0 },
   unit: { type: String, default: '' },
-  decimals: { type: Number, default: 0 }
+  decimals: { type: Number, default: 0 },
+  hint: { type: String, default: '' }
 })
 
 const display = ref(format(props.value))
@@ -62,8 +64,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
-  padding: 14px 18px;
+  gap: 4px;
+  padding: 12px 18px;
   background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), rgba(17, 28, 46, 0.9));
   border: 1px solid rgba(56, 189, 248, 0.18);
   border-radius: 10px;
@@ -95,5 +97,13 @@ onUnmounted(() => {
 .unit {
   font-size: 12px;
   color: #64748b;
+}
+
+.metric-hint {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

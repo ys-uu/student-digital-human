@@ -42,6 +42,26 @@ public class DashboardOverviewVO {
         private long pendingHomework;
         /** 今日教师新布置的作业数 */
         private long todayHomework;
+        /** 注册学生数 */
+        private long registeredStudents;
+        /** 本月新增学生数 */
+        private long studentNewThisMonth;
+        /** 注册教师数 */
+        private long registeredTeachers;
+        /** 本月新增教师数 */
+        private long teacherNewThisMonth;
+        /** 课程数 */
+        private long courseCount;
+        /** 班级数 */
+        private long classCount;
+        /** 今日作业应提交份数 */
+        private long homeworkExpectedToday;
+        /** 今日已提交份数 */
+        private long homeworkSubmittedToday;
+        /** 今日作业提交率（%） */
+        private double homeworkSubmitRate;
+        /** 待处理学情预警人数 */
+        private long pendingWarnings;
     }
 
     @Data

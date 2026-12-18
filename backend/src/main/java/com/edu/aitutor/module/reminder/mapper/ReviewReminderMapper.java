@@ -13,7 +13,7 @@ import org.apache.ibatis.annotations.Update;
 import java.util.List;
 
 /**
- * 复习提醒 Mapper：查到期待提醒 + 造演示数据 + 激活当天计划 + 今日任务 / 完成。
+ * 复习提醒 Mapper：查到期待提醒 + 造演示数据 + 激活当天计划。
  */
 @Mapper
 public interface ReviewReminderMapper {
@@ -58,9 +58,7 @@ public interface ReviewReminderMapper {
             """)
     List<PlanViewData.PlanTaskItem> findByPlanId(@Param("planId") Long planId);
 
-    /**
-     * 9.4 今日任务：今日/逾期未完成 + 今日已完成（用于刷新确认完成状态）。
-     */
+    /** 9.4 今日任务：今日/逾期未完成 + 今日已完成（用于刷新确认完成状态） */
     @Select("""
             select rr.id as taskId, rr.plan_id as planId, sp.title as planTitle,
                    sp.course_id as courseId, cc.course_name as courseName,

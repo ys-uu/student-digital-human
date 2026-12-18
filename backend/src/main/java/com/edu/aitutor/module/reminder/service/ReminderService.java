@@ -9,7 +9,6 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,22 +72,6 @@ public class ReminderService {
         int activated = reviewReminderMapper.activateTodayPlans();
         log.info("[每日初始化] 激活当天学习计划 {} 条", activated);
         return activated;
-    }
-
-    /**
-     * 演示造数：给指定用户生成一条 offsetSeconds 秒后到期的复习提醒。
-     * @return 新提醒 id
-     */
-    public Long createDemo(Long userId, Long kpId, int offsetSeconds, String content) {
-        ReviewReminder r = new ReviewReminder();
-        r.setUserId(userId);
-        r.setKpId(kpId == null ? 1L : kpId);
-        r.setStage(1);
-        r.setRemindAt(LocalDateTime.now().plusSeconds(offsetSeconds));
-        r.setRemindContent(content == null || content.isBlank() ? "考点抽背：演示提醒内容" : content);
-        r.setStatus(0);
-        reviewReminderMapper.insert(r);
-        return r.getId();
     }
 
     // ==================== 私有 ====================
