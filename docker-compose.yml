@@ -1,10 +1,11 @@
 # ============================================================
 # 本项目本地开发容器编排（v1.4）
 # 中间件：MySQL + MongoDB + Redis + MinIO + Qdrant + Embedding(Infinity) + Kafka + Nginx
+# 应用服务：Python ai-service（文档入库流水线）已纳入本文件；
+#           Java backend 仍由 IDE / java -jar 启动，后续容器化后再纳入。
 # 启动：在本文件所在目录执行 docker compose up -d
 # 停止：docker compose down（需同时清空数据卷才加 -v，请勿随意使用）
-# 说明：应用服务（Java backend、Python ai-service）容器化后再纳入本文件，
-#       当前 Nginx 已按服务名预留路由，应用未启动时对应路径返回 502 属正常。
+# 说明：当前 Nginx 已按服务名预留路由，应用未启动时对应路径返回 502 属正常。
 # ============================================================
 services:
   # -------- 关系型数据库：账号、课程、班级等强关系数据 --------
@@ -213,6 +214,123 @@ services:
       timeout: 5s
       retries: 20
       start_period: 120s   # 首次需下载模型，给足启动窗口
+    networks:
+      - aitutor-net
+
+  # -------- AI 服务（Python，文档入库流水线：MinIO -> 切片向量化 -> Qdrant -> 回调 Java） --------
+  # 同一镜像用 ROLE 参数区分两个进程（见 ai-service/Dockerfile）：
+  #   · 本服务（ai-service）：python -m ingest.server，文档入库流水线
+  #   · ai-service-sse      ：uvicorn app.main:app，前端 /api/v1/ai/** 的 SSE 答疑
+  # 日志走容器 stdout（docker compose logs -f ai-service）
+  # Java 后端在宿主机运行时，须把宿主端口（默认 8010）配置到后端 ai-service-base-url，
+  # 并通过环境变量 AITUTOR_JAVA_INTERNAL_BASE_URL 告知容器内服务回调宿主机后端的地址
+  # （宿主机后端换了端口时，启动前用环境变量覆盖为 http://host.docker.internal:<端口>）。
+  ai-service:
+    build:
+      context: ./ai-service
+      args:
+        # 入库流水线只用标准库，ROLE=ingest 仅用于健康检查路径
+        ROLE: ingest
+    image: aitutor-ai-service:local
+    container_name: aitutor-ai-service
+    restart: unless-stopped
+    ports:
+      # 只绑定回环地址，防止 /internal/** 暴露到局域网；宿主 8000 被占用时默认用 8010
+      - "127.0.0.1:${AI_SERVICE_PORT:-8010}:8000"
+    extra_hosts:
+      # 使容器可访问宿主机上的 Java 后端（Docker Desktop 自带，Linux 需显式声明）
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      minio:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      # 容器内监听 0.0.0.0:8000，与 Nginx 预留上游 ai-service:8000 一致
+      INGEST_HOST: 0.0.0.0
+      INGEST_PORT: "8000"
+      # 入库流水线用的令牌。复用 Java 端的同一个 INTERNAL_TOKEN：
+# 全队只需维护一个变量，避免多一个 AITUTOR_INTERNAL_TOKEN 漏配导致入库回调 401。
+      AITUTOR_INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-dev-internal-token-2026}
+      # Java 后端在宿主机时的回调地址；后端容器化后改为 http://backend:8080
+      AITUTOR_JAVA_INTERNAL_BASE_URL: ${AITUTOR_JAVA_INTERNAL_BASE_URL:-http://host.docker.internal:8080}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_INGEST_ACCESS_KEY: ${MINIO_INGEST_ACCESS_KEY:-minioadmin}
+      MINIO_INGEST_SECRET_KEY: ${MINIO_INGEST_SECRET_KEY:-minioadmin}
+      MINIO_INGEST_ALLOWED_BUCKETS: documents
+      AITUTOR_KNOWLEDGE_EMBEDDING_ENDPOINT: http://embedding:7997
+      AITUTOR_KNOWLEDGE_EMBEDDING_MODEL: BAAI/bge-small-zh-v1.5
+      AITUTOR_KNOWLEDGE_EMBEDDING_DIMENSIONS: "512"
+      AITUTOR_QDRANT_ENDPOINT: http://qdrant:6333
+      # 必须与 ai-service/.env 的 QDRANT_COLLECTION 一致（SSE 答疑读这个 collection）。
+      # 曾经两边一个写 chunks_bge_small_zh、一个读 knowledge_chunks，
+      # 导致「入库成功但答疑永远检索不到」，排查成本极高，这里统一为 knowledge_chunks。
+      AITUTOR_KNOWLEDGE_QDRANT_COLLECTION: ${QDRANT_COLLECTION:-knowledge_chunks}
+    networks:
+      - aitutor-net
+
+  # -------- AI 答疑服务（Python FastAPI，SSE 流式对话，接口文档 17.5.1） --------
+  # 与上面的入库流水线共用同一个镜像，靠 command 切成 uvicorn。
+  # 端口对外暴露在宿主 8000：前端 vite.config.js 的 /api/v1/ai 代理写死 localhost:8000，
+  # Nginx 侧 /api/v1/ai/ 也 proxy 到 ai-service:8000（服务名保持 ai-service 不改）。
+  ai-service-sse:
+    build:
+      context: ./ai-service
+      args:
+        # 让镜像 HEALTHCHECK 探测 /healthz 而不是入库服务的 /health
+        ROLE: sse
+    image: aitutor-ai-service:local
+    container_name: aitutor-ai-service-sse
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${AI_SERVICE_SSE_PORT:-8000}:8000"
+    extra_hosts:
+      # 容器内访问宿主机上的 Java 后端
+      - "host.docker.internal:host-gateway"
+    # 覆盖镜像 HEALTHCHECK：镜像里按 ROLE 区分探测路径，但 ROLE 会被下面 environment
+    # 的「同名份量」覆盖成 ingest（compose 里 environment 优先级高于 Dockerfile ENV），
+    # 结果容器一直去探 /health 报 unhealthy。这里直接写死答疑服务的 /healthz。
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      # 注意：app/config.py 用「变量名」读取（JWT_SECRET / LLM_API_KEY / INTERNAL_TOKEN），
+      # 不读 ai-service/.env（容器只 COPY 了 app/ 与 ingest/，没有 .env）。
+      # 这三个值必须与宿主机 application-dev.yaml、.env 保持一致。
+      JWT_SECRET: "${JWT_SECRET:?必须在工程根 .env 中配置 JWT_SECRET 且与 Java 一致}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?必须在工程根 .env 中配置 INTERNAL_TOKEN}"
+      LLM_API_KEY: "${LLM_API_KEY:?必须在工程根 .env 中配置 LLM_API_KEY}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com/v1}"
+      LLM_MODEL: "${LLM_MODEL:-deepseek-chat}"
+      # 容器网络内用服务名：redis 内部固定 6379（宿主映射的 6381 在容器内不可用）
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # Java 跑在宿主机 8080（后端尚未容器化）
+      JAVA_BASE_URL: "${JAVA_BASE_URL:-http://host.docker.internal:8080}"
+      # RAG：与入库流水线写同一个 collection，否则「入库成功但检索不到」
+      EMBEDDING_URL: http://embedding:7997
+      EMBEDDING_MODEL: BAAI/bge-small-zh-v1.5
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-knowledge_chunks}
+      RAG_ENABLED: "true"
+      RAG_TOP_K: "5"
+      RAG_SCORE_THRESHOLD: "0.5"
+      WEB_SEARCH_ENABLED: "false"
     networks:
       - aitutor-net
 

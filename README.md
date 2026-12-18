@@ -10,7 +10,18 @@
 
 已有库升级到课程目录版本时，先备份数据库并停止旧版后端，再执行 [主档创建与回填脚本](docs/sql/v1.9_course_catalog_expand.sql)。启动新版后，在「课程目录」新建一门暂不开课的课程，再到「开课管理」安排开课，并抽查已有作业和大屏数据。确认读写都已切换后执行 [旧字段清理脚本](docs/sql/v1.9_course_catalog_cleanup.sql)。执行回填脚本后若需恢复旧版应用，需使用升级前的备份。新库的基础表脚本已包含最终结构。
 
+已有库请在课程主档升级后执行 [课程任教关系脚本](docs/sql/v2.7_catalog_teacher.sql)，新建演示库自动执行。管理员在「课程目录 → 授课教师」维护名单，再安排开课。学院选项取自师生档案、班级、课程目录和自建课。教师在「我教的课」查看开课和人数，创建自建课时可套用获授权的课程模板。
+
 教师在「知识库维护 → 自建课程」保存草稿并发布。学生在「课程与班级 → 热门课程推荐」浏览并选择已发布的课程，随后从「我选择的课程」查看。推荐从 Redis 批量读取近 5 分钟曝光与点击、近 1 小时学科兴趣、近 24 小时课程热度，按热门、学科和新课召回并重排。Redis 超时或没有特征时，使用已选人数和发布时间提供推荐。已有库在课程主档及埋点脚本之后依次执行 [自建课](docs/sql/v1.10_custom_course.sql)、[课程发布与选择](docs/sql/v1.11_custom_course_discovery.sql) 和 [推荐事件](docs/sql/v1.12_course_recommendation_events.sql)。可再执行 [16 门课程示例](docs/sql/demo/custom-courses.sql)。新建团队演示库会自动执行。
+
+### 知识库与资料入库（一期）
+
+教师在「知识库维护 → 课件管理」、学生在「知识库」入口进入知识库页面：新建/编辑知识库（私有、公共、课程库）、申请预签名直传 MinIO 并挂载文档（一期支持 `txt / md / markdown`）、触发 RAG 入库并轮询 4.9 任务进度；入库成功后可查看切片数与源文件，移除文档会同步清理 Qdrant 向量。
+
+- 已有开发库需执行 [知识库入库任务表脚本](docs/sql/v2.7_kb_ingest_task.sql)；团队演示库启动时自动执行该脚本与 [知识库演示数据](docs/sql/demo/kb-demo.sql)（含公共/课程/私有 3 个演示知识库，样例文案见 `docs/sql/demo/kb-demo-sample.md`，可在页面直接上传挂载）。
+- 后端配置（`application-dev.example.yaml` 已给出占位）：`aitutor.internal.token`（与顶层 `internal.token` 同源，环境变量统一为 **`INTERNAL_TOKEN`**）、`aitutor.knowledge.ai-service-base-url`（`AITUTOR_KNOWLEDGE_AI_SERVICE_URL`，默认 `http://localhost:8010`，对应 compose 把容器 8000 映射到宿主 8010）；本地私有配置 `application-dev.yaml` 需同步填写，前后端与 Python 服务使用同一个内部 Token。
+- 启动 Python 入库流水线（Docker，已纳入 `docker-compose.yml`）：在仓库根目录执行 `docker compose up -d ai-service`。容器内通过 `minio:9000`、`embedding:7997`、`qdrant:6333` 访问依赖并自动等待其健康；宿主仅回环映射 `127.0.0.1:8010`。后端在宿主机运行时容器回调地址默认 `http://host.docker.internal:8080`，后端改用其他端口（如 8089）时启动前设置 `AITUTOR_JAVA_INTERNAL_BASE_URL=http://host.docker.internal:8089`；联调/生产请覆盖工程根 `.env` 的 `INTERNAL_TOKEN`（compose 会把它映射成容器内的 `AITUTOR_INTERNAL_TOKEN`，只需维护一个变量）。日志用 `docker compose logs -f ai-service` 查看。无 Docker 环境的手工启动方式与完整变量表见 [ai-service/README.md](ai-service/README.md)。
+- 契约、实现范围与验收记录见接口文档 17.2～17.4、17.6.3～17.6.5 与 [知识库模块验收记录(成员E)](docs/知识库模块验收记录(成员E).md)；端到端自测脚本：`python scripts/kb_e2e_verify.py --base-url http://localhost:8080`（演示库后端端口按实际填写）。
 
 ### 一键同步团队演示数据
 

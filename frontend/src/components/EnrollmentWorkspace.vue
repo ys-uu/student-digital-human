@@ -11,7 +11,8 @@
 <script setup>
 defineProps({
   title: { type: String, required: true },
-  back: { type: String, required: true }
+  /** 可以是路径字符串，也可以是带 query 的 router location 对象 */
+  back: { type: [String, Object], required: true }
 })
 </script>
 

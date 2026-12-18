@@ -15,6 +15,7 @@ import com.edu.aitutor.framework.security.redis.AccessTokenBlacklistRedisReposit
 import com.edu.aitutor.framework.security.AntiCrawlerGuard;
 import com.edu.aitutor.framework.security.RbacUserDetailsService;
 import com.edu.aitutor.framework.jwt.JwtUtil;
+import com.edu.aitutor.framework.log.OperationContext;
 import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.module.auth.vo.TokenVO;
 import com.edu.aitutor.module.user.vo.UserInfoVO;
@@ -114,6 +115,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void activate(ActivationDTO dto, String ip, String userAgent) {
+        // 激活发生在登录之前，请求没有安全上下文；先把被激活的账号写进操作日志上下文，
+        // 否则这条审计记录的操作人会留空（切面在 finally 里读取该值）。
+        OperationContext.putOperator(dto.getUserNo());
         User user = userMapper.selectByUserNo(dto.getUserNo());
         if (user == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "账号不存在，请联系管理员");
@@ -287,6 +291,9 @@ public class AuthServiceImpl implements AuthService {
             user.setEmail(dto.getEmail());
         }
         userMapper.updateProfile(user);
+        log.info("修改个人信息成功 userId={} passwordChanged={} nameChanged={} avatarChanged={} phoneChanged={} emailChanged={}",
+                userId, dto.getNewPassword() != null, dto.getRealName() != null, dto.getAvatarUrl() != null,
+                dto.getPhone() != null, dto.getEmail() != null);
         return UserInfoVO.from(userMapper.selectById(userId));
     }
 

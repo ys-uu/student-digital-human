@@ -9,7 +9,7 @@
         </p>
       </div>
       <div class="header-actions">
-        <el-button @click="router.push('/student')">返回</el-button>
+        <el-button @click="router.push(backTarget)">返回</el-button>
         <el-button
           type="primary"
           :disabled="!detail.courseId"
@@ -96,9 +96,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getCourseDetail, listChapters, listKnowledgePoints, getCourseMembership } from '@/api/v1/courseGuide'
+import { backToConsole } from '@/utils/consoleNav'
 
 const route = useRoute()
 const router = useRouter()
+// 「返回」回到来源工作台分组（课程智能导学），没有 group 时回工作台首页
+const backTarget = computed(() => backToConsole({ role: 'student', route }))
 const courseId = Number(route.params.courseId)
 
 const detail = reactive({})

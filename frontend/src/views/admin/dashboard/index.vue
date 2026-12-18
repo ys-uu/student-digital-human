@@ -23,7 +23,7 @@
         <span class="updated">{{ generatedAt }}</span>
         <button class="ctl btn" @click="loadSnapshot">刷新</button>
         <button class="ctl btn" @click="toggleFullscreen">全屏</button>
-        <button class="ctl btn" @click="router.push('/admin')">返回</button>
+        <button class="ctl btn" @click="router.push(backToConsole({ role: 'admin', route }))">返回</button>
       </div>
     </header>
 
@@ -142,15 +142,18 @@
 
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getDashboardOverview } from '@/api/v1/dashboard'
 import { useDashboardSocket } from '@/composables/useDashboardSocket'
+import { backToConsole } from '@/utils/consoleNav'
 import EChart from './components/EChart.vue'
 import MetricCard from './components/MetricCard.vue'
 import LiveFeed from './components/LiveFeed.vue'
 
 const router = useRouter()
+// 「返回」要把来源分组带回工作台，否则会落到默认分组（数据统计之外的组）
+const route = useRoute()
 const screenRef = ref(null)
 const loading = ref(false)
 const days = ref(7)

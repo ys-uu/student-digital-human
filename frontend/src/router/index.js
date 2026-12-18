@@ -110,10 +110,39 @@ const router = createRouter({
       meta: { roles: ['student'] }
     },
     {
+      path: '/student/report',
+      name: 'student-report',
+      component: () => import('@/views/student/report/index.vue'),
+      // 学情统计与成长报告（FR-08，成员D）：今日指标 / 趋势 / 掌握度雷达 / 周报
+      meta: { roles: ['student'] }
+    },
+    {
+      path: '/teacher/analytics',
+      name: 'teacher-analytics',
+      component: () => import('@/views/teacher/analytics/index.vue'),
+      // 班级学情（FR-10，成员D）：教师工作台 / 班级分析 / 学生画像
+      meta: { roles: ['teacher'] }
+    },
+    {
       path: '/chat',
       name: 'chat',
       component: () => import('@/views/chat/index.vue'),
       // 私信：学生与教师可用；管理员不参与私信（接口层返回 1017），故不开放
+      meta: { roles: ['student', 'teacher'] }
+    },
+    {
+      // 数字人 AI 答疑：与 /chat（师生私信）是两条独立链路，
+      // 流式对话走 Python 服务 /api/v1/ai/chat/sessions/{id}/stream（接口文档 17.5.1）
+      path: '/ai-chat',
+      name: 'ai-chat',
+      component: () => import('@/views/ai-chat/index.vue'),
+      meta: { roles: ['student', 'teacher'] }
+    },
+    {
+      // 快捷提问：常用问题一键发起，点选后自动建会话并跳转对话页作答
+      path: '/quick-ask',
+      name: 'quick-ask',
+      component: () => import('@/views/quick-ask/index.vue'),
       meta: { roles: ['student', 'teacher'] }
     },
     {
@@ -198,6 +227,27 @@ const router = createRouter({
       component: () => import('@/views/student/task/Today.vue'),
       // 今日任务：到期状态、完成与刷新确认（9.4 / 9.5）
       meta: { roles: ['student'] }
+    },
+    {
+      path: '/kb',
+      name: 'kb-list',
+      component: () => import('@/views/kb/KnowledgeBaseList.vue'),
+      // 知识库管理：教师 / 学生 / 教务均可访问，后端按可见范围过滤（17.2.2）
+      meta: { roles: ['student', 'teacher', 'admin'] }
+    },
+    {
+      path: '/kb/:id',
+      name: 'kb-detail',
+      component: () => import('@/views/kb/KnowledgeBaseDetail.vue'),
+      // 知识库详情：文档上传挂载、触发入库、进度与失败原因（17.4）
+      meta: { roles: ['student', 'teacher', 'admin'] }
+    },
+    {
+      path: '/digital-human',
+      name: 'digital-human',
+      component: () => import('@/views/digital-human/index.vue'),
+      // 形象与情绪（FR-01 形象自定义）：形象风格、音色、语气、语速与表情规则
+      meta: { roles: ['student', 'teacher', 'admin'] }
     },
     { path: '/', redirect: '/login' }
   ]

@@ -11,6 +11,7 @@ import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.file.vo.DownloadUrlVO;
 import com.edu.aitutor.module.file.vo.PresignVO;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -22,6 +23,7 @@ import java.util.UUID;
 /**
  * 文件业务编排实现：对象 key 生成、元数据登记、归属校验与预签名签发。
  */
+@Slf4j
 @Service
 public class FileServiceImpl implements FileService {
 
@@ -94,6 +96,9 @@ public class FileServiceImpl implements FileService {
             fileRecordMapper.updateHash(id, hash);
             record.setFileHash(hash);
         }
+        log.info("文件上传确认成功 fileId={} bucket={} objectKey={} hashUpdated={} uploader={}",
+                record.getId(), record.getBucketName(), record.getObjectKey(),
+                fileHash != null && !fileHash.isBlank(), record.getUploaderId());
         return record;
     }
 

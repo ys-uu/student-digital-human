@@ -189,7 +189,7 @@ class LogControllerTest {
         LogController controller = new LogController();
         ReflectionTestUtils.setField(controller, "operationLogService", service);
 
-        controller.pageOperation("发布", 1, "abc123", 9L, 0, "127.0.0.1",
+        controller.pageOperation("发布", 1, "abc123", 9L, "S2024001", 0, "127.0.0.1",
                 "2026-12-01 00:00:00", "2026-12-05 23:59:59", 2, 20);
 
         ArgumentCaptor<OperationLogQuery> captor = ArgumentCaptor.forClass(OperationLogQuery.class);
@@ -199,6 +199,8 @@ class LogControllerTest {
         assertEquals(1, query.businessType());
         assertEquals("abc123", query.traceId());
         assertEquals(9L, query.userId());
+        // 操作人支持账号入口：只记得学号/工号，或原用户行已被删除时仍可查
+        assertEquals("S2024001", query.operatorAccount());
         assertEquals(0, query.status());
         assertEquals("127.0.0.1", query.ip());
         assertEquals(2, query.page());
@@ -211,7 +213,7 @@ class LogControllerTest {
         LogController controller = new LogController();
         ReflectionTestUtils.setField(controller, "operationLogService", service);
 
-        controller.pageOperation(null, null, "   ", null, null, "  ", null, null, 1, 10);
+        controller.pageOperation(null, null, "   ", null, null, null, "  ", null, null, 1, 10);
 
         ArgumentCaptor<OperationLogQuery> captor = ArgumentCaptor.forClass(OperationLogQuery.class);
         verify(service).page(captor.capture());
@@ -225,7 +227,7 @@ class LogControllerTest {
         ReflectionTestUtils.setField(controller, "operationLogService", mock(OperationLogService.class));
 
         assertThrows(BusinessException.class,
-                () -> controller.pageOperation(null, null, null, null, null, null,
+                () -> controller.pageOperation(null, null, null, null, null, null, null,
                         "2026/12/01", null, 1, 10));
     }
 

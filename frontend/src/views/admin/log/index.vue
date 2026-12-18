@@ -157,13 +157,13 @@
                 <el-option v-for="(label, value) in businessTypeMap" :key="value" :label="label" :value="Number(value)" />
               </el-select>
             </FilterField>
-            <FilterField label="操作人 ID" for-id="filter-op-user">
+            <FilterField label="操作人账号" for-id="filter-op-operator">
               <el-input
-                id="filter-op-user"
-                v-model="opQuery.userId"
-                placeholder="如 10086"
+                id="filter-op-operator"
+                v-model="opQuery.operatorAccount"
+                placeholder="学号/工号，如 S2024001"
                 clearable
-                class="w-140"
+                class="w-180"
                 @keyup.enter="searchOperation" />
             </FilterField>
             <FilterField label="结果" for-id="filter-op-status">
@@ -235,9 +235,13 @@
                   <span class="cell-ellipsis mono" :title="row.requestUrl">{{ row.requestUrl }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="操作人" min-width="100">
+              <el-table-column label="操作人" min-width="130">
+                <!-- 账号可读：登录态显示学号/工号，鼠标悬停可看用户 ID；匿名接口（如账号激活）也记账号 -->
                 <template #default="{ row }">
-                  <span v-if="row.userId">{{ row.userId }}</span>
+                  <span
+                    v-if="row.operatorAccount"
+                    :title="row.userId ? `用户 ID ${row.userId}` : '登录前接口，无用户 ID'">{{ row.operatorAccount }}</span>
+                  <span v-else-if="row.userId" class="cell-empty">{{ row.userId }}</span>
                   <span v-else class="cell-empty">匿名</span>
                 </template>
               </el-table-column>
@@ -603,7 +607,7 @@ const op = createSection()
 const errorState = reactive({ loading: false, error: '' })
 
 const loginQuery = reactive({ account: '', loginResult: null, traceId: '', ip: '', page: 1, size: 10 })
-const opQuery = reactive({ title: '', businessType: null, userId: '', status: null, traceId: '', page: 1, size: 10 })
+const opQuery = reactive({ title: '', businessType: null, operatorAccount: '', status: null, traceId: '', page: 1, size: 10 })
 
 /* 时间范围由日期选择器维护，提交前拆成 from / to，避免把数组直接传给后端 */
 const loginRange = ref([])
@@ -660,7 +664,7 @@ async function fetchOperation() {
       title: opQuery.title,
       businessType: opQuery.businessType,
       traceId: opQuery.traceId,
-      userId: opQuery.userId || undefined,
+      operatorAccount: opQuery.operatorAccount || undefined,
       status: opQuery.status,
       from,
       to,
@@ -696,6 +700,7 @@ function resetOperation() {
   opQuery.title = ''
   opQuery.businessType = null
   opQuery.userId = ''
+  opQuery.operatorAccount = ''
   opQuery.status = null
   opQuery.traceId = ''
   opQuery.page = 1

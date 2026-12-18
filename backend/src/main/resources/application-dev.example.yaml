@@ -64,6 +64,8 @@ minio:
   secret-key: ${MINIO_SECRET_KEY:minioadmin}
   default-bucket: documents
   presign-expiry: 600
+# 入库 Python 服务使用独立只读凭证（进程环境变量注入，不写入本文件）：
+#   MINIO_INGEST_ACCESS_KEY / MINIO_INGEST_SECRET_KEY 仅授予 documents 桶只读权限
 
 # 短信验证码：aliyun=阿里云号码认证（需填写下方真实凭证）；mock 类已停用
 sms:
@@ -133,6 +135,16 @@ aitutor:
     kafka:
       topic: ${AITUTOR_COURSE_SEARCH_KAFKA_TOPIC:course.search.changes}
       group-id: ${AITUTOR_COURSE_SEARCH_KAFKA_GROUP_ID:course-search-sync}
+  # ===== 知识库与内部接口（成员E） =====
+  internal:
+    # 服务间内部令牌：与顶层 internal.token 是同一个 INTERNAL_TOKEN，不要另配。
+    # docker-compose.yml 会把 INTERNAL_TOKEN 映射成入库容器的 AITUTOR_INTERNAL_TOKEN。
+    token: ${INTERNAL_TOKEN:请填写与ai-service/.env一致的48位随机串}
+  knowledge:
+    # Python 入库服务地址（docker compose 默认把容器 8000 映射到宿主 127.0.0.1:8010；
+    # 后端也容器化后改为 Docker 内部地址 http://ai-service:8000）
+    ai-service-base-url: ${AITUTOR_KNOWLEDGE_AI_SERVICE_URL:http://localhost:8010}
+    ingest-estimated-seconds: 60
 
 # ========= 反爬虫 / 接口频控（可选，不配置时使用代码内置默认值） =========
 # 修改后重启后端生效；阈值需结合校园 NAT、实际并发量调整。
@@ -183,3 +195,22 @@ log:
   biz-check:
     enabled: true
     enforce: true
+
+# ========= 服务间内部接口凭证（接口文档 17.6 / 17.7） =========
+# /internal/** 仅供 Python AI 服务（ai-service）在容器内网调用，对外由 Nginx 一律返回 404。
+# 调用方必须带请求头 X-Internal-Token，值须与本配置完全一致，否则被 InternalTokenInterceptor 拒绝。
+#
+# 【必须与 ai-service 保持一致】
+#   ai-service/.env 中的 INTERNAL_TOKEN 必须填与下面 token 相同的值，否则 Python 侧调不通
+#   /internal/chat/sessions/{id}/context 与 /internal/chat/messages。
+#
+# 【未配置的后果】
+#   token 为空时服务端会直接拒绝所有 /internal/** 请求（记 ERROR 日志），
+#   不会退化为无鉴权的开放接口，但数字人 AI 答疑链路会不可用。
+#
+# 生成方式（PowerShell，48 位随机串）：
+#   -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
+internal:
+  token: ${INTERNAL_TOKEN:请填写与ai-service/.env一致的48位随机串}
+  # 上下文接口默认返回的最近消息条数上限，避免 token 预算失控
+  context-message-limit: 20

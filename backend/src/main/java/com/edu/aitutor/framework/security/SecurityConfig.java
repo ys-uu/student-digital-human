@@ -52,6 +52,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            JwtAuthenticationFilter jwtAuthenticationFilter,
+                                           InternalTokenFilter internalTokenFilter,
                                            RestAuthenticationEntryPoint authenticationEntryPoint,
                                            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
         http
@@ -61,7 +62,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // /internal/** 为服务间接口（接口文档 17.6）：不走用户 JWT，
+                        // 改由 InternalTokenInterceptor 校验 X-Internal-Token；
+                        // 同时在 Nginx 侧对 /internal/** 一律返回 404，外部无法到达。
+                        .requestMatchers("/internal/**").permitAll()
                         .requestMatchers(WHITE_LIST).permitAll()
+                        // 内部接口不做用户 JWT 校验，由 InternalTokenFilter 强制校验 X-Internal-Token
+                        .requestMatchers("/internal/**").permitAll()
                         .anyRequest().authenticated())
                 .headers(headers -> headers
                         // 防点击劫持，等价 X-Frame-Options: DENY
@@ -79,8 +86,21 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(internalTokenFilter, JwtAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * 关闭内部 Token 过滤器在 Servlet 容器的自动注册，避免其在 Security 链外重复执行
+     */
+    @Bean
+    public FilterRegistrationBean<InternalTokenFilter> internalTokenFilterRegistration(
+            InternalTokenFilter internalTokenFilter) {
+        FilterRegistrationBean<InternalTokenFilter> registration =
+                new FilterRegistrationBean<>(internalTokenFilter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     /**

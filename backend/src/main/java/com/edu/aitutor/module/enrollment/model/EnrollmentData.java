@@ -25,19 +25,25 @@ public final class EnrollmentData {
     public record NewClass(
             @NotBlank @Size(max = 32) String classCode,
             @NotBlank @Size(max = 50) String className,
-            @Positive Long ownerTeacherId
+            @Positive Long ownerTeacherId,
+            @NotBlank @Size(max = 100) String college
     ) {}
 
     public record NewCourseCatalog(
-            @NotBlank @Size(max = 32) String courseCode,
+            @NotNull @Size(max = 100) List<@NotNull @Positive Long> teacherIds,
             @NotBlank @Size(max = 100) String courseName,
-            @Size(max = 100) String college,
-            @PositiveOrZero @Digits(integer = 2, fraction = 1) BigDecimal credit,
+            @NotBlank @Size(max = 100) String college,
+            @NotNull @PositiveOrZero @Digits(integer = 2, fraction = 1) BigDecimal credit,
             @Min(1) @Max(3) Integer courseCategory,
             @Min(1) @Max(6) Integer subjectType,
             @Size(max = 255) String coverUrl,
             @Size(max = 16000) String intro
     ) {}
+
+    public record TeachingStaff(@NotNull @Size(max = 100) List<@NotNull @Positive Long> teacherIds) {}
+    public record CatalogTeacher(String catalogId, String id, String userNo, String realName) {}
+    public record TeachingCourse(String id, String courseCode, String courseName, String college, BigDecimal credit,
+                                 String academicTerm, String className, long studentCount) {}
 
     public record NewCourseOffering(
             @NotNull @Positive Long catalogId,
@@ -57,19 +63,19 @@ public final class EnrollmentData {
     }
 
     public record Account(String id, String userNo, String realName) {}
-    public record ClassInfo(String id, String classCode, String className, int status, String ownerTeacherName) {}
+    public record ClassInfo(String id, String classCode, String className, int status, String ownerTeacherName, String college) {}
     public record TeacherClassView(String id, String classCode, String className, int studentCount) {}
     public record CourseCatalogView(String id, String courseCode, String courseName, String college, BigDecimal credit,
                                     int courseCategory, Integer subjectType, String coverUrl, String intro, int status) {}
-    public record Course(Long classId, Long teacherId, int status) {}
+    public record Course(long catalogId, Long classId, Long teacherId, int status) {}
     public record CourseView(String id, String catalogId, String courseCode, String courseName, String academicTerm,
                              String classId, String className,
-                             String teacherId, String teacherName, int status) {}
+                             String teacherId, String teacherName, int status, String college) {}
     public record ClassState(String id, String classCode, String className, boolean joined, RequestStatus requestStatus,
-                             boolean openForApplications) {}
-    public record ClassCourse(String classId, Long courseId, String courseName, String teacherName) {}
+                             boolean openForApplications, String college) {}
+    public record ClassCourse(String classId, Long courseId, String courseName, String teacherName, String college, BigDecimal credit, String academicTerm) {}
     public record StudentClass(String id, String classCode, String className, boolean joined, RequestStatus requestStatus,
-                               boolean openForApplications, List<ClassCourse> courses) {}
+                               boolean openForApplications, String college, List<ClassCourse> courses) {}
     public record Application(long id, long classId, long studentId, RequestStatus status) {}
     public record PendingApplication(String id, String className, String studentNo, String studentName, LocalDateTime requestedAt) {}
     public record PendingSummary(long count, String latestId) {}
