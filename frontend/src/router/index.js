@@ -51,8 +51,12 @@ const router = createRouter({
     {
       path: '/teacher',
       name: 'teacher',
+      // 与教师登录后的工作台一致，重定向时保留来源分组。
+      redirect: '/admin'
+    },
+    {
+      path: '/teacher/quick-homework',
       component: () => import('@/views/teacher/index.vue'),
-      // 教师工作台：教师与教务均可访问，便于演示
       meta: { roles: ['teacher', 'admin'] }
     },
     {

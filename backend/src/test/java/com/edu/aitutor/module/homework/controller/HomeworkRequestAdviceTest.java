@@ -61,10 +61,23 @@ class HomeworkRequestAdviceTest {
             var event = appender.list.get(0);
             assertEquals(Level.WARN, event.getLevel());
             assertEquals("homework-input-test", event.getMDCPropertyMap().get(TraceContext.KEY));
-            assertEquals("作业参数校验失败 route=/api/v1/homeworks/submissions/{submissionId}/answers method=POST code=1001 reason=请求参数格式或取值无效",
+            assertEquals("作业参数校验失败 route=/api/v1/homeworks/submissions/{submissionId}/answers method=POST code=1001 field=- reason=请求体格式或字段类型错误",
                     event.getFormattedMessage());
             assertFalse(event.getFormattedMessage().contains("synthetic-private-answer"));
             assertNull(event.getThrowableProxy());
+
+            mvc.perform(post("/api/v1/homeworks/synthetic-private-value/start"))
+                    .andExpect(jsonPath("$.code").value(1001));
+            mvc.perform(post("/api/v1/homeworks/0/start"))
+                    .andExpect(jsonPath("$.code").value(1001));
+            assertEquals(3, appender.list.size());
+            String prefix = "作业参数校验失败 route=/api/v1/homeworks/{homeworkId}/start method=POST code=1001 field=homeworkId reason=";
+            assertEquals(prefix + "参数类型错误", appender.list.get(1).getFormattedMessage());
+            assertEquals(prefix + "参数约束校验失败", appender.list.get(2).getFormattedMessage());
+            for (var warning : appender.list) {
+                assertEquals(Level.WARN, warning.getLevel());
+                assertNull(warning.getThrowableProxy());
+            }
         } finally {
             logger.detachAppender(appender);
             appender.stop();

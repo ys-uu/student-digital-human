@@ -139,6 +139,8 @@ public class HomeworkQuestionService {
         QuestionBankScope scope = QuestionBankScope.of(course, Boolean.TRUE.equals(form.customCourse()));
         requireBank(teacher, scope, true);
         long start = System.nanoTime();
+        log.info("开始全科题库选题 courseId={} customCourse={} teacherId={} requestedCount={}",
+                course, scope.customCourseId() != null, teacher, form.questionIds().size());
         var ids = form.questionIds().stream().distinct().toList();
         if (shared.available(ids) != ids.size()) throw notFound("部分题目已从全科题库移除，请刷新后重试");
         int copied = 0;

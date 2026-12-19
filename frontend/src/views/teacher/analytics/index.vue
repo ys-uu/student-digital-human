@@ -10,9 +10,11 @@
         <h2>班级学情</h2>
         <p class="hint">可见范围：自己任课的班级与担任班主任的班级，数据来自学生端学情统计。</p>
       </div>
-      <el-button @click="loadDashboard">刷新</el-button>
+      <el-button :loading="loading" @click="loadDashboard">刷新</el-button>
     </header>
 
+    <el-alert v-if="dashboardError" type="error" show-icon :closable="false"
+      title="班级学情加载失败，请点击右上角「刷新」重试。" />
     <el-tabs v-model="activeTab">
       <!-- 工作台 -->
       <el-tab-pane label="工作台" name="dashboard">
@@ -139,6 +141,7 @@ import { getTeacherDashboard, getClassAnalysis, getStudentProfile } from '@/api/
 const loading = ref(false)
 const activeTab = ref('dashboard')
 const dashboard = ref(null)
+const dashboardError = ref(false)
 const currentClassId = ref(null)
 const analysis = ref(null)
 const studentId = ref('')
@@ -186,11 +189,13 @@ const bucketOption = computed(() => {
 
 async function loadDashboard() {
   loading.value = true
+  dashboardError.value = false
   try {
     const res = await getTeacherDashboard()
+    if (!res.data || res.code !== 200) throw new Error('班级学情加载失败')
     dashboard.value = res.data
-  } catch (e) {
-    // 拦截器已统一提示
+  } catch {
+    dashboardError.value = true
   } finally {
     loading.value = false
   }

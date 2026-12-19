@@ -42,6 +42,25 @@ class CourseSearchServiceTest {
     private static final String INDEX = "teacher-custom-course-v2";
 
     @Test
+    void exactCodePreservesLeadingZeroAndRespectsSubjectAndPage() {
+        CourseMapper mapper = mock(CourseMapper.class);
+        CourseEmbeddingClient embeddings = mockEmbeddings();
+        when(mapper.publishedByCode(9L, "012345")).thenReturn(publishedCourse("42"));
+        var service = new CourseSearchService(mapper, embeddings, RestClient.builder(), new ObjectMapper(),
+                BASE_URL, INDEX, "direct");
+        var page = service.search(9L, " 012345 ", 1, 0, 10);
+        assertEquals(1, page.total());
+        var result = page.results().get(0);
+        assertEquals("012345", result.course().courseCode());
+        assertEquals("courseCode", result.highlights().get(0).field());
+        assertTrue(result.highlights().get(0).segments().get(0).matched());
+        assertEquals(0, service.search(9L, "012345", 2, 0, 10).total());
+        assertEquals(0, service.search(9L, "000000", null, 0, 10).total());
+        assertTrue(service.search(9L, "012345", null, 1, 10).results().isEmpty());
+        verifyNoInteractions(embeddings);
+    }
+
+    @Test
     void cursorSearchUsesPitAndStableSearchAfterWithoutRepeatingTiedScores() {
         CourseMapper mapper = mock(CourseMapper.class);
         CourseEmbeddingClient embeddings = mockEmbeddings();
@@ -460,12 +479,12 @@ class CourseSearchServiceTest {
     }
 
     private static PublishedCourse publishedCourse() {
-        return new PublishedCourse("42", "机器学习导论", 1, "计算机学院", new BigDecimal("3.0"),
+        return new PublishedCourse("42", "012345", "机器学习导论", 1, "计算机学院", new BigDecimal("3.0"),
                 "机器学习入门", "王老师", 0, 7, false, false, false);
     }
 
     private static PublishedCourse publishedCourse(String id) {
-        return new PublishedCourse(id, "测试课程", 1, "计算机学院", new BigDecimal("3.0"),
+        return new PublishedCourse(id, "012345", "测试课程", 1, "计算机学院", new BigDecimal("3.0"),
                 "测试简介", "王老师", 0, 7, false, false, false);
     }
 
