@@ -77,7 +77,7 @@
           <RouterLink
             v-if="role === 'student'"
             class="enrollment-shortcut"
-            :to="{ name: 'student-enrollment' }">
+            :to="{ name: 'student-join-class', query: { group: activeKey, from: 'console' } }">
             申请加入班级
           </RouterLink>
           <RouterLink
@@ -203,7 +203,7 @@ const current = computed(() => groups.value.find((g) => g.key === activeKey.valu
 const PreviewReview = defineAsyncComponent(() => import('../views/student/preview/PreviewReview.vue'))
 const showPreviewView = computed(() => props.role === 'student' && activeKey.value === 'preview')
 
-/** 我的课程：学生已加入班级的开课课程与课程内学习数据 */
+/** 我的课程：班级课程与自主选修 */
 const MyCourses = defineAsyncComponent(() => import('../views/student/my-course/MyCourses.vue'))
 const showMyCourses = computed(() => props.role === 'student' && activeKey.value === 'my-courses')
 

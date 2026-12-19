@@ -82,6 +82,12 @@ const router = createRouter({
       meta: { roles: ['student', 'teacher', 'admin'] }
     },
     {
+      path: '/student/join-class',
+      name: 'student-join-class',
+      component: () => import('@/views/student/Classes.vue'),
+      meta: { roles: ['student'] }
+    },
+    {
       path: '/courses',
       name: 'student-enrollment',
       component: () => import('@/views/student/Classes.vue'),

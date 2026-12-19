@@ -1,11 +1,11 @@
 <template>
   <!-- back：从工作台某个分组点进来时回到该分组，直接访问 /courses 则回工作台默认页 -->
-  <EnrollmentWorkspace title="课程与班级" :back="backTarget">
-    <el-tabs v-model="section">
+  <EnrollmentWorkspace :title="applyOnly ? '申请加入班级' : '课程与班级'" :back="backTarget">
+    <el-tabs v-if="!applyOnly" v-model="section">
       <el-tab-pane label="课程中心" name="courses" />
       <el-tab-pane label="班级与入班申请" name="classes" />
     </el-tabs>
-    <div v-if="section === 'courses'"><RecommendedCourses /></div>
+    <div v-if="!applyOnly && section === 'courses'"><RecommendedCourses /></div>
     <section v-else class="enrollment-panel">
       <el-radio-group v-model="scope" class="scope" aria-label="入班状态" @change="search">
         <el-radio-button value="ALL">全部</el-radio-button>
@@ -67,8 +67,10 @@ import { studentCoursesBack } from '@/utils/consoleNav'
 import { enrollmentError, listColleges, listStudentClasses, requestJoin } from '@/api/v1/enrollment'
 import { useUserStore } from '@/stores/user'
 
+const route = useRoute()
+const applyOnly = computed(() => route.name === 'student-join-class')
 const section = ref('courses')
-const scope = ref('ALL')
+const scope = ref(applyOnly.value ? 'AVAILABLE' : 'ALL')
 const college = ref('')
 const colleges = ref([])
 const classes = ref([])
@@ -81,7 +83,6 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = 20
 const router = useRouter()
-const route = useRoute()
 const userStore = useUserStore()
 
 /**

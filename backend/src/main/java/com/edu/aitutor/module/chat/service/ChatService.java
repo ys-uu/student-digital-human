@@ -10,6 +10,8 @@ import com.edu.aitutor.module.chat.entity.ChatSession;
 import com.edu.aitutor.module.chat.mapper.AvatarConfigMapper;
 import com.edu.aitutor.module.chat.mapper.ChatMessageMapper;
 import com.edu.aitutor.module.chat.mapper.ChatSessionMapper;
+import com.edu.aitutor.module.chat.mapper.CourseKnowledgeBaseMapper;
+import com.edu.aitutor.module.chat.mapper.CourseKnowledgeBaseMapper.CourseOption;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
@@ -54,7 +56,7 @@ public class ChatService {
     private ObjectMapper objectMapper;
 
     @Resource
-    private com.edu.aitutor.module.chat.mapper.CourseKnowledgeBaseMapper courseKnowledgeBaseMapper;
+    private CourseKnowledgeBaseMapper courseKnowledgeBaseMapper;
 
     // ==================== 5.1 数字人配置 ====================
 
@@ -173,7 +175,7 @@ public class ChatService {
         session.setUserId(userId);
         session.setCourseId(request.getCourseId());
         session.setKpId(request.getKpId());
-        session.setKbId(request.getKbId());
+        session.setKbId(resolveKbId(userId, request.getCourseId()));
         session.setSceneType(request.getSceneType());
         session.setTitle(hasText(request.getTitle()) ? request.getTitle() : defaultTitle(request.getSceneType()));
         session.setStatus(1);
@@ -271,7 +273,7 @@ public class ChatService {
      *   <li><b>不切断对话</b>：只改 {@code chat_session.course_id / kb_id}，消息历史原样保留，
      *       切换后 AI 从下一条提问起按新知识库检索；</li>
      *   <li><b>不信任前端传来的 kbId</b>：只接收 courseId，知识库由
-     *       {@link CourseKnowledgeBaseMapper#findKbIdByCourse} 反查，
+     *       {@link CourseKnowledgeBaseMapper#findAvailable} 反查，
      *       避免前端伪造 kbId 越权读取别人的私有库；</li>
      *   <li><b>课程可以取消挂载</b>：courseId 传 null 表示本对话回到通用问答；</li>
      *   <li><b>归属校验在前</b>：不是本人的会话直接 1004，不落任何库。</li>
@@ -286,15 +288,7 @@ public class ChatService {
     public Map<String, Object> switchCourseKb(Long sessionId, Long userId, Long courseId) {
         ChatSession session = requireOwnedSession(sessionId, userId);
 
-        Long kbId = null;
-        if (courseId != null) {
-            // 课程维度反查知识库：课程 2 → 知识库 3，两套编号不能互相代替
-            kbId = courseKnowledgeBaseMapper.findKbIdByCourse(courseId);
-            if (kbId == null) {
-                log.info("[AI会话] 课程暂未建知识库，切换后走通用问答 sessionId={} courseId={}", sessionId, courseId);
-            }
-        }
-
+        Long kbId = resolveKbId(userId, courseId);
         chatSessionMapper.updateCourseAndKb(sessionId, courseId, kbId);
 
         log.info("[AI会话] 切换课程知识库 sessionId={} userId={} courseId={} kbId={} 原kbId={}",
@@ -445,23 +439,24 @@ public class ChatService {
         }
     }
 
-    // ==================== 课程知识库映射 ====================
+    public List<CourseOption> availableCourses(long userId) {
+        return courseKnowledgeBaseMapper.listAvailable(userId);
+    }
 
-    /**
-     * 查课程挂载的课程知识库。
-     *
-     * <p>课程 id 与知识库 id 不是同一套编号（课程 2 可能对应知识库 3），
-     * 前端建会话时必须拿到真实 kbId，否则会因外键校验失败报「关联的记录不存在」。</p>
-     *
-     * @return {courseId, kbId}；kbId 为 null 表示该课程暂无知识库
-     */
-    public Map<String, Object> findCourseKb(long courseId) {
-        Long kbId = courseKnowledgeBaseMapper.findKbIdByCourse(courseId);
+    private Long resolveKbId(long userId, Long courseId) {
+        if (courseId == null) return null;
+        CourseOption course = courseKnowledgeBaseMapper.findAvailable(userId, courseId);
+        if (course == null) {
+            throw new BusinessException(ErrorCode.NO_PERMISSION, "课程不可用或你无权访问该课程");
+        }
+        return course.kbId() == null ? null : Long.valueOf(course.kbId());
+    }
+
+    public Map<String, Object> findCourseKb(long userId, long courseId) {
+        Long kbId = resolveKbId(userId, courseId);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("courseId", String.valueOf(courseId));
-        // 统一按字符串序列化，与项目其它接口的 BIGINT 约定保持一致
         result.put("kbId", kbId == null ? null : String.valueOf(kbId));
-        log.info("[AI会话] 查询课程知识库 courseId={} kbId={}", courseId, kbId);
         return result;
     }
 }

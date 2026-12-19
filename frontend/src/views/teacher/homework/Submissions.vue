@@ -15,6 +15,35 @@
           <div><dt>最高分</dt><dd>{{ stats.max_score ?? '—' }}</dd></div>
           <div><dt>最低分</dt><dd>{{ stats.min_score ?? '—' }}</dd></div>
         </dl>
+        <div class="breakdown">
+          <section>
+            <h3>成绩分布</h3>
+            <p class="hw-muted">按得分占满分比例分组，已出分 {{ graded }} 人，待批 {{ stats.submitted - graded }} 人</p>
+            <div v-for="band in stats.distribution" :key="band.label" class="band">
+              <span>{{ band.label }}</span>
+              <el-progress :percentage="graded ? band.count * 100 / graded : 0" :show-text="false" :stroke-width="10" />
+              <strong>{{ band.count }} 人</strong>
+            </div>
+          </section>
+          <section>
+            <h3>逐题正确率</h3>
+            <p class="hw-muted">仅计已判题，半对不计为答对。整卷批改不推算单题得分。</p>
+            <el-table :data="stats.question_rates" row-key="question_id" max-height="310" empty-text="暂无题目">
+              <el-table-column label="题号" width="80">
+                <template #default="{ row }">第 {{ row.sort_order }} 题</template>
+              </el-table-column>
+              <el-table-column label="答对 / 已判" min-width="100">
+                <template #default="{ row }">{{ row.correct }} / {{ row.judged }}</template>
+              </el-table-column>
+              <el-table-column label="正确率" min-width="105">
+                <template #default="{ row }">
+                  <span v-if="row.correct_rate == null" class="hw-muted">暂无判分</span>
+                  <el-progress v-else :percentage="Number(row.correct_rate)" :stroke-width="8" />
+                </template>
+              </el-table-column>
+            </el-table>
+          </section>
+        </div>
         <div v-if="stats.top_errors.length" class="hw-toolbar">
           <span class="hw-muted">易错题</span>
           <el-tag v-for="item in stats.top_errors" :key="item.question_id" type="warning" effect="plain">
@@ -94,6 +123,7 @@ const page = ref(1)
 const total = ref(0)
 const rows = ref([])
 const stats = ref(null)
+const graded = computed(() => stats.value?.distribution?.reduce((n, band) => n + band.count, 0) ?? 0)
 const detail = ref(null)
 const loading = ref(true)
 const error = ref('')
@@ -187,6 +217,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.breakdown { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 30px; margin: 20px 0; }
+.breakdown h3 { margin: 0; font-size: 16px; }
+.breakdown p { font-size: 13px; line-height: 1.6; }
+.band { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; font-size: 14px; }
+@media (max-width: 800px) { .breakdown { grid-template-columns: minmax(0, 1fr); } }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; }
 .metrics div { padding: 12px; border-radius: 10px; background: var(--surface-2); }
 .metrics dt { color: var(--muted); font-size: 13px; }

@@ -194,7 +194,7 @@
             placeholder="不挂知识库（通用问答）"
             filterable
             clearable
-            :loading="switchingKb"
+            :loading="switchingKb || loadingCourses"
             :disabled="isStreaming || switchingKb"
             @change="handleSwitchCourse"
           >
@@ -206,11 +206,15 @@
             />
           </el-select>
           <el-tag
-            v-if="currentSession.kbId"
+            v-if="kbAttached"
             size="small"
             type="success"
             effect="plain"
-          >已挂载 · 回答会带资料引用</el-tag>
+          >{{ currentCourse.hasChunks ? '已挂载课程知识库' : '已挂载 · 暂无已入库资料' }}</el-tag>
+          <el-tag v-else-if="courseError" type="warning" size="small">课程加载失败，请刷新</el-tag>
+          <el-tag v-else-if="currentSession.courseId && !currentCourse && !loadingCourses" type="warning" size="small">原课程不可用，请重新选择</el-tag>
+          <el-button v-else-if="currentCourse?.kbId" size="small" :disabled="isStreaming || switchingKb"
+            @click="handleSwitchCourse(currentCourseKey)">挂载当前课程知识库</el-button>
           <el-tag v-else size="small" type="info" effect="plain">通用问答</el-tag>
           <span class="kb-switch-tip">切换只影响之后的提问，历史消息不受影响</span>
         </div>
@@ -258,8 +262,10 @@
             />
           </el-select>
           <div class="form-tip">
-            <template v-if="courseOptions.length">
-              选课程可挂载该课程知识库，回答会带资料引用；不选则走通用问答。
+            <template v-if="loadingCourses">正在加载课程…</template>
+            <template v-else-if="courseError">课程加载失败，<el-button link type="primary" @click="loadCourses">重试</el-button></template>
+            <template v-else-if="courseOptions.length">
+              选择课程后自动关联可用知识库。未选课程或暂无资料时使用通用问答。
             </template>
             <template v-else>
               暂无可选课程，将以通用问答方式对话（不影响提问）。
@@ -336,8 +342,6 @@ import {
   getSessionDetail,
   submitFeedback,
   listCourses,
-  listStudentCourses,
-  getCourseKb,
   switchSessionCourseKb,
   deleteSession
 } from '@/api/aiChatApi'
@@ -376,6 +380,8 @@ const createDialogVisible = ref(false)
 const creating = ref(false)
 const createForm = ref({ courseId: '', sceneType: 3, title: '' })
 const courseOptions = ref([])
+const courseError = ref(false)
+const loadingCourses = ref(false)
 
 const currentSession = computed(() =>
   sessions.value.find((s) => String(s.sessionId) === String(currentSessionId.value))
@@ -433,20 +439,14 @@ async function handleDeleteSession(item) {
 // ---------- 对话中切换课程知识库 ----------
 const switchingKb = ref(false)
 
-/**
- * 下拉框当前值：取会话上的 courseId。
- * 会话只挂了知识库但没记课程（历史数据）时，用 kbId 反查课程，保证下拉能显示出来。
- */
-const currentCourseKey = computed(() => {
-  const s = currentSession.value
-  if (!s) return ''
-  if (s.courseId) return String(s.courseId)
-  if (s.kbId) {
-    const hit = courseOptions.value.find((c) => String(c.kbId) === String(s.kbId))
-    if (hit) return String(hit.id)
-  }
-  return ''
+const currentCourse = computed(() => {
+  const session = currentSession.value
+  if (!session?.courseId) return null
+  return courseOptions.value.find(c => c.id === String(session.courseId))
 })
+const currentCourseKey = computed(() => currentCourse.value?.id ?? '')
+const kbAttached = computed(() => !!currentCourse.value?.kbId &&
+  currentCourse.value.kbId === String(currentSession.value?.kbId))
 
 /**
  * 切换课程：只传 courseId，知识库由后端按课程反查（前端传 kbId 会被忽略）。
@@ -455,8 +455,8 @@ const currentCourseKey = computed(() => {
 async function handleSwitchCourse(value) {
   const sessionId = currentSessionId.value
   if (!sessionId) return
-  const courseId = value ? Number(value) : null
-  if (courseId === Number(currentCourseKey.value || 0)) return
+  const courseId = value ? String(value) : null
+  if (courseId && courseId === currentCourseKey.value && kbAttached.value) return
 
   switchingKb.value = true
   try {
@@ -473,7 +473,7 @@ async function handleSwitchCourse(value) {
       }
     }
     if (data.kbId) {
-      ElMessage.success('已切换到该课程知识库，接下来的提问会引用课程资料')
+      ElMessage.success('已切换到该课程知识库')
     } else if (courseId == null) {
       ElMessage.info('已取消知识库挂载，接下来走通用问答')
     } else {
@@ -605,100 +605,35 @@ async function loadSessions() {
   }
 }
 
-/**
- * 课程显示名。
- * 后端 /student/custom-courses/selected 返回的字段是 courseName + teacherName，
- * 其余来源可能用 title / name，这里统一兜底，避免下拉框显示成「课程 2」。
- */
 function courseLabel(c) {
-  if (!c) return ''
-  const name = c.courseName || c.title || c.name || `课程 ${c.id}`
-  return c.teacherName ? `${name}（${c.teacherName}）` : name
+  const status = !c.kbId ? '暂无知识库' : c.hasChunks ? '已有资料' : '暂无已入库资料'
+  return [c.courseName || '课程 ' + c.id, c.className, c.teacherName, status].filter(Boolean).join(' · ')
 }
 
 async function loadCourses() {
+  loadingCourses.value = true
+  courseError.value = false
   try {
-    // 数据源改用「学生在读课程」（/api/v1/student/courses，按 class_member 入班记录取），
-    // 而不是「自建课已选列表」（/student/custom-courses/selected）。
-    // 后者要求教师先发布自建课、学生再主动点选课，两者都为空时下拉恒为「无数据」，
-    // 与用户「已加入班级」的直觉不符；前者是学生工作台同款数据，入班即能看到课。
-    const data = await listStudentCourses()
-    // 注意：request.js 的响应拦截器返回的是 response.data，
-    // 即后端 Result 报文本身 { code, data:{ total, list }, msg }，
-    // 因此课程数组在 data.data.list 上。早期这里误当成裸数据（data.list）读取，
-    // 结果 list 恒为空数组，下拉框一直显示「无数据」。
-    if (data && data.code !== undefined && data.code !== 200) {
-      throw new Error(data.msg || `课程接口返回 code=${data.code}`)
-    }
-    const payload = data && data.data !== undefined ? data.data : data
-    const list = Array.isArray(payload) ? payload : payload?.list || []
-    // 统一成 { id, courseName, teacherName } 结构：/student/courses 的主键字段叫 courseId，
-    // 而下拉框与切换接口都按 id 取值，这里做一次归一，避免模板里到处判断字段名。
-    const normalized = list.map((c) => ({
-      ...c,
-      id: c.courseId ?? c.id,
-      courseName: c.courseName ?? c.title ?? c.name,
-    }))
-    // 并行补上每门课程的 kbId，供头部下拉按 kbId 反查课程；
-    // 单门查询失败不影响其它课程，也不阻断页面。
-    const enriched = await Promise.all(
-      normalized.map(async (c) => {
-        try {
-          const res = await getCourseKb(c.id)
-          return { ...c, kbId: res?.code === 200 ? res.data?.kbId || null : null }
-        } catch (e) {
-          return { ...c, kbId: null }
-        }
-      })
-    )
-    // 没有挂知识库的课程放在后面，方便老师/学生优先选到能带引用的课程
-    enriched.sort((a, b) => Number(Boolean(b.kbId)) - Number(Boolean(a.kbId)))
-    courseOptions.value = enriched
+    // 一次调用拿到「可入班/任课课程 + 挂载的知识库 + 是否已有入库资料」，
+    // 归属与知识库绑定都由服务端校验，前端不再按 kbId 反查课程。
+    courseOptions.value = await listCourses()
   } catch (e) {
     console.warn('[ai-chat] 课程列表加载失败', e)
+    courseError.value = true
     courseOptions.value = []
+  } finally {
+    loadingCourses.value = false
   }
 }
 
 // ---------- 会话操作 ----------
 function handleCreateSession() {
   createForm.value = {
-    // 有课程时默认预选第一个（方便挂载知识库），但不再是必填
-    courseId: courseOptions.value[0]?.id ?? '',
+    courseId: '',
     sceneType: 3,
     title: ''
   }
   createDialogVisible.value = true
-}
-
-/**
- * 把课程 ID 映射成课程知识库 ID。
- * 一期约定：每个课程对应一个 visibility=3 的课程库，kb_name 为「课程名 课程库」。
- * 这里按约定从课程 id 推导；若后端提供 kbId 字段则优先使用。
- */
-/**
- * 查询课程对应的知识库 ID。
- *
- * 课程 id 与知识库 id 是两套独立编号（课程 2 对应知识库 3），
- * 不能假设二者相等，必须向服务端查询，否则建会话时会因 kbId 不存在报
- * 「关联的记录不存在或已被删除」。
- *
- * 返回 undefined 表示该课程没有知识库，会话走通用问答。
- */
-async function resolveKbId(course) {
-  if (!course) return undefined
-  try {
-    const res = await getCourseKb(course.id)
-    if (res && res.code === 200) {
-      const kbId = res.data?.kbId
-      console.debug('[ai-chat] 课程知识库', { courseId: course.id, kbId })
-      return kbId || undefined
-    }
-  } catch (e) {
-    // 查不到就不挂知识库，不影响会话创建
-    console.warn('[ai-chat] 课程知识库查询失败', e)
-  }
-  return undefined
 }
 
 async function createAndSwitch(payload) {
@@ -725,7 +660,6 @@ async function submitCreateSession() {
     const course = courseOptions.value.find((c) => String(c.id) === String(courseId))
     await createAndSwitch({
       courseId: course ? course.id : undefined,
-      kbId: await resolveKbId(course),
       sceneType,
       title: title || undefined
     })
@@ -748,7 +682,6 @@ async function quickAsk(question) {
     const course = courseOptions.value[0]
     const data = await createAndSwitch({
       courseId: course?.id,
-      kbId: await resolveKbId(course),
       sceneType: 3,
       title: q.slice(0, 20)
     })

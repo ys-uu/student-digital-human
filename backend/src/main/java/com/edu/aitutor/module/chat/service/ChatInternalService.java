@@ -10,6 +10,7 @@ import com.edu.aitutor.module.chat.entity.ChatSession;
 import com.edu.aitutor.module.chat.mapper.AiUsageLogMapper;
 import com.edu.aitutor.module.chat.mapper.ChatMessageMapper;
 import com.edu.aitutor.module.chat.mapper.ChatSessionMapper;
+import com.edu.aitutor.module.chat.mapper.CourseKnowledgeBaseMapper;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
@@ -38,6 +39,9 @@ public class ChatInternalService {
 
     @Resource
     private ChatSessionMapper chatSessionMapper;
+
+    @Resource
+    private CourseKnowledgeBaseMapper courseKnowledgeBaseMapper;
 
     @Resource
     private ChatMessageMapper chatMessageMapper;
@@ -70,8 +74,13 @@ public class ChatInternalService {
 
         ChatContextVO vo = new ChatContextVO();
         vo.setUserId(String.valueOf(session.getUserId()));
-        // 会话挂载的知识库：Python 侧据此决定是否检索（为空则走通用回答）
-        vo.setKbId(session.getKbId() == null ? null : String.valueOf(session.getKbId()));
+        // 旧会话不得沿用已失效的权限，也不自动改挂另一知识库。
+        if (session.getCourseId() != null && session.getKbId() != null) {
+            var course = courseKnowledgeBaseMapper.findAvailable(userId, session.getCourseId());
+            if (course != null && session.getKbId().toString().equals(course.kbId())) {
+                vo.setKbId(course.kbId());
+            }
+        }
         vo.setSceneType(session.getSceneType());
 
         List<ChatContextVO.MessageItem> items = new ArrayList<>(messages.size());
