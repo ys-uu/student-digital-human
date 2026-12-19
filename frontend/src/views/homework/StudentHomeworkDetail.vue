@@ -86,7 +86,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
@@ -96,6 +96,7 @@ import { formatTime, gradeLabels, homeworkData, questionChoices, questionTypes, 
 import './workspace.css'
 
 const route = useRoute()
+const router = useRouter()
 const user = useUserStore()
 const detail = ref(null)
 const loading = ref(true)
@@ -108,6 +109,14 @@ const started = computed(() => (detail.value?.submission?.submit_status ?? 0) >=
 const completed = computed(() => (detail.value?.submission?.submit_status ?? 0) >= 2)
 const working = computed(() => started.value && !completed.value && detail.value?.can_answer && canSubmit.value)
 const answeredCount = computed(() => detail.value?.questions.filter(question => drafts[question.question_id]?.trim()).length ?? 0)
+
+function goBack() {
+  if (window.history.state?.back) {
+    router.back()
+  } else {
+    router.push('/homework')
+  }
+}
 
 async function load() {
   loading.value = true

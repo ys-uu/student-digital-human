@@ -7,6 +7,11 @@
     </el-tabs>
     <div v-if="!applyOnly && section === 'courses'"><RecommendedCourses /></div>
     <section v-else class="enrollment-panel">
+      <form class="enrollment-toolbar join-code-bar" @submit.prevent="joinByCode">
+        <el-input v-model="codeInput" aria-label="班级号" placeholder="输入老师提供的班级号申请加入"
+          maxlength="32" clearable style="max-width:260px" />
+        <el-button type="primary" native-type="submit" :loading="joining">凭班级号加入</el-button>
+      </form>
       <el-radio-group v-model="scope" class="scope" aria-label="入班状态" @change="search">
         <el-radio-button value="ALL">全部</el-radio-button>
         <el-radio-button value="JOINED">已加入</el-radio-button>
@@ -64,7 +69,8 @@ import { ElMessage } from 'element-plus'
 import EnrollmentWorkspace from '@/components/EnrollmentWorkspace.vue'
 import RecommendedCourses from './RecommendedCourses.vue'
 import { studentCoursesBack } from '@/utils/consoleNav'
-import { enrollmentError, listColleges, listStudentClasses, requestJoin } from '@/api/v1/enrollment'
+import { enrollmentError, joinClassByCode, listColleges, listStudentClasses, requestJoin } from '@/api/v1/enrollment'
+import { discoverCustomCourses } from '@/api/v1/courses'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -79,6 +85,14 @@ const keyword = ref('')
 const error = ref('')
 const loading = ref(false)
 const submitting = reactive(new Set())
+const codeInput = ref('')
+const joining = ref(false)
+// 学生按课程名 / 课程号查找教师自建课程
+const courseKeyword = ref('')
+const discoveredCourses = ref([])
+const courseSearching = ref(false)
+const courseError = ref('')
+const searchedCourses = ref(false)
 const total = ref(0)
 const page = ref(1)
 const pageSize = 20
@@ -132,6 +146,26 @@ function search() {
   load()
 }
 
+async function joinByCode() {
+  const code = codeInput.value.trim()
+  if (!code) {
+    ElMessage.warning('请输入班级号')
+    return
+  }
+  if (joining.value) return
+  joining.value = true
+  try {
+    const status = await joinClassByCode(code)
+    ElMessage.success(status === 'APPROVED' ? '你已加入该班级' : '申请已提交，等待老师审批')
+    codeInput.value = ''
+    await load()
+  } catch (failure) {
+    ElMessage.error(enrollmentError(failure))
+  } finally {
+    joining.value = false
+  }
+}
+
 async function apply(row) {
   if (submitting.has(row.id)) return
   submitting.add(row.id)
@@ -139,11 +173,41 @@ async function apply(row) {
     const status = await requestJoin(row.id)
     ElMessage.success(status === 'APPROVED' ? '你已加入该班级' : '申请已提交，等待老师审批')
     await load()
+    if (searchedCourses.value) await searchCustomCourses(true)
   } catch (failure) {
     ElMessage.error(enrollmentError(failure))
   } finally {
     submitting.delete(row.id)
   }
+}
+
+async function searchCustomCourses(silent = false) {
+  const kw = courseKeyword.value.trim()
+  if (!kw) {
+    if (!silent) ElMessage.warning('请输入课程名称或课程号')
+    return
+  }
+  if (courseSearching.value) return
+  courseSearching.value = true
+  courseError.value = ''
+  try {
+    discoveredCourses.value = await discoverCustomCourses(kw)
+    searchedCourses.value = true
+  } catch (failure) {
+    if (!silent) {
+      courseError.value = enrollmentError(failure)
+      discoveredCourses.value = []
+      searchedCourses.value = true
+    }
+  } finally {
+    courseSearching.value = false
+  }
+}
+
+function clearCourseSearch() {
+  discoveredCourses.value = []
+  searchedCourses.value = false
+  courseError.value = ''
 }
 
 function refreshPending() {
@@ -164,6 +228,19 @@ onUnmounted(() => {
 
 <style scoped>
 .scope { margin-bottom: 18px; }
+.join-code-bar { margin-bottom: 14px; }
+.discover-panel { margin-bottom: 20px; }
+.discover-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+.discover-head h3 { margin:0 0 4px; font-size:17px; }
+.discover-sub { margin:0; font-size:12px; color:var(--muted, #64748b); }
+.discover-list { margin-top:16px; display:grid; gap:14px; }
+.discover-card { padding:16px; border:1px solid var(--border, #dce2ec); border-radius:12px; overflow-wrap:anywhere; }
+.discover-card > header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
+.discover-intro { margin:8px 0 0; font-size:13px; color:#475569; line-height:1.6; }
+.discover-classes { margin-top:12px; border-top:1px solid var(--border, #dce2ec); padding-top:10px; display:grid; gap:8px; }
+.discover-class { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; font-size:14px; }
+.discover-class em { font-style:normal; color:var(--muted, #64748b); font-size:12px; }
+.discover-empty, .discover-closed { margin:10px 0 0; font-size:12px; color:var(--muted, #64748b); }
 .class-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:16px; }
 article { padding:18px; border:1px solid var(--border, #dce2ec); border-radius:12px; overflow-wrap:anywhere; }
 header { display:flex; justify-content:space-between; align-items:center; gap:10px; }

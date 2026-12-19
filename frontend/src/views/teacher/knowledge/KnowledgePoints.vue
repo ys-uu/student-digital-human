@@ -21,7 +21,7 @@
             placeholder="请选择课程"
             filterable
             style="width: 360px"
-            @change="handleCourseChange"
+            @change="handleCourseChange(false)"
           >
             <el-option
               v-for="c in courses"
@@ -91,8 +91,13 @@
 
     <el-card shadow="never" class="card">
       <template #header>
-        <b>知识点与标签</b>
-        <span class="result-summary">调整重点、难点、考点、易错点与重要度，保存后立即生效</span>
+        <div class="card-head">
+          <div>
+            <b>知识点与标签</b>
+            <span class="result-summary">调整重点、难点、考点、易错点与重要度，保存后立即生效</span>
+          </div>
+          <el-button type="primary" :disabled="!courseId" @click="openKpDialog">新增知识点</el-button>
+        </div>
       </template>
       <div class="kp-filter">
         <el-select
@@ -150,7 +155,9 @@
         </el-table-column>
       </el-table>
       <p v-if="!courseId" class="empty">请先选择课程</p>
-      <p v-else-if="!kpLoading && !knowledgePoints.length" class="empty">该课程下暂无知识点，可先在上方导入</p>
+      <p v-else-if="!kpLoading && !knowledgePoints.length" class="empty">
+        该课程下暂无知识点，可先在上方导入文件，或点击右上角“新增知识点”手动补充
+      </p>
     </el-card>
 
     <el-dialog v-model="tagDialogVisible" title="调整知识点标签" width="460px">
@@ -177,6 +184,50 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="kpDialogVisible" title="新增知识点" width="520px">
+      <el-form label-width="100px">
+        <el-form-item label="所属章节" required>
+          <el-select v-model="kpForm.chapterId" placeholder="请选择章节" style="width: 100%">
+            <el-option
+              v-for="ch in chapters"
+              :key="ch.chapterId"
+              :value="ch.chapterId"
+              :label="`${ch.chapterNo} ${ch.chapterName}`"
+            />
+          </el-select>
+          <p v-if="!chapters.length" class="tip" style="margin-left: 0">
+            该课程暂无章节，请先在“章节对照”中新增章节
+          </p>
+        </el-form-item>
+        <el-form-item label="知识点名称" required>
+          <el-input v-model="kpForm.kpName" maxlength="100" placeholder="例如：课程体系结构" />
+        </el-form-item>
+        <el-form-item label="知识点编码">
+          <el-input v-model="kpForm.kpCode" maxlength="32" placeholder="可选，例如 KP-1-01" />
+        </el-form-item>
+        <el-form-item label="标签">
+          <div class="flag-group">
+            <el-checkbox v-model="kpForm.isKey">重点</el-checkbox>
+            <el-checkbox v-model="kpForm.isHard">难点</el-checkbox>
+            <el-checkbox v-model="kpForm.isExamPoint">考点</el-checkbox>
+            <el-checkbox v-model="kpForm.isErrorProne">易错点</el-checkbox>
+          </div>
+        </el-form-item>
+        <el-form-item label="重要度">
+          <el-input-number v-model="kpForm.importance" :min="1" :max="5" :step="1" step-strictly />
+          <span class="tip">1～5，默认 3</span>
+        </el-form-item>
+        <el-form-item label="掌握阈值">
+          <el-input-number v-model="kpForm.masteryThreshold" :min="0" :max="100" :step="5" />
+          <span class="tip">0～100，默认 60%</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="kpDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="kpSaving" @click="submitKp">保存</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="chapterDialogVisible" title="新增章节" width="460px">
       <el-form label-width="90px">
         <el-form-item label="章节号" required>
@@ -195,11 +246,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   addCourseChapter,
+  addKnowledgePoint,
   listMaintainableCourses,
   listCourseChapters,
   listKnowledgePoints,
@@ -226,6 +278,43 @@ const uploadRef = ref(null)
 const chapterDialogVisible = ref(false)
 const chapterSaving = ref(false)
 const chapterForm = reactive({ chapterNo: '', chapterName: '' })
+
+const kpDialogVisible = ref(false)
+const kpSaving = ref(false)
+const kpForm = reactive({
+  chapterId: null,
+  kpName: '',
+  kpCode: '',
+  isKey: false,
+  isHard: false,
+  isExamPoint: false,
+  isErrorProne: false,
+  importance: 3,
+  masteryThreshold: 60
+})
+
+// 记住当前课程与筛选条件，返回控制台再进入时自动恢复，避免页面被重置
+const STORAGE_KEY = 'teacher:knowledge-points:state'
+
+function saveState() {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      selectedCourseKey: selectedCourseKey.value,
+      chapterId: kpFilter.chapterId,
+      keyword: kpFilter.keyword
+    }))
+  } catch (e) {
+    // 忽略存储不可用
+  }
+}
+
+function readState() {
+  try {
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null')
+  } catch (e) {
+    return null
+  }
+}
 
 const knowledgePoints = ref([])
 const kpLoading = ref(false)
@@ -295,15 +384,77 @@ async function loadChapters() {
   }
 }
 
-async function handleCourseChange() {
+async function handleCourseChange(preserveFilter = false) {
   result.value = null
   chapters.value = []
   knowledgePoints.value = []
-  kpFilter.chapterId = null
-  kpFilter.keyword = ''
+  if (!preserveFilter) {
+    kpFilter.chapterId = null
+    kpFilter.keyword = ''
+  }
   if (!courseId.value) return
   await loadChapters()
+  if (kpFilter.chapterId && !chapters.value.some((ch) => Number(ch.chapterId) === Number(kpFilter.chapterId))) {
+    kpFilter.chapterId = null
+  }
   await loadKnowledgePoints()
+}
+
+function openKpDialog() {
+  if (!chapters.value.length) {
+    ElMessage.warning('该课程暂无章节，请先新增章节')
+    return
+  }
+  kpForm.chapterId = kpFilter.chapterId || chapters.value[0].chapterId
+  kpForm.kpName = ''
+  kpForm.kpCode = ''
+  kpForm.isKey = false
+  kpForm.isHard = false
+  kpForm.isExamPoint = false
+  kpForm.isErrorProne = false
+  kpForm.importance = 3
+  kpForm.masteryThreshold = 60
+  kpDialogVisible.value = true
+}
+
+async function submitKp() {
+  const kpName = kpForm.kpName.trim()
+  if (!kpForm.chapterId) {
+    ElMessage.warning('请选择所属章节')
+    return
+  }
+  if (!kpName) {
+    ElMessage.warning('请填写知识点名称')
+    return
+  }
+  if (kpSaving.value) return
+  kpSaving.value = true
+  try {
+    const res = await addKnowledgePoint(courseId.value, {
+      chapterId: kpForm.chapterId,
+      kpName,
+      kpCode: kpForm.kpCode.trim() || null,
+      isKey: kpForm.isKey,
+      isHard: kpForm.isHard,
+      isExamPoint: kpForm.isExamPoint,
+      isErrorProne: kpForm.isErrorProne,
+      importance: kpForm.importance,
+      masteryThreshold: kpForm.masteryThreshold
+    }, customCourse.value)
+    if (res.code === 200) {
+      ElMessage.success('知识点已新增')
+      kpDialogVisible.value = false
+      kpFilter.chapterId = kpForm.chapterId
+      kpFilter.keyword = ''
+      await loadKnowledgePoints()
+    } else {
+      ElMessage.error(res.msg || '新增知识点失败')
+    }
+  } catch (e) {
+    ElMessage.error('新增知识点失败：' + (e.response?.data?.msg || e.message))
+  } finally {
+    kpSaving.value = false
+  }
 }
 
 function openChapterDialog() {
@@ -441,17 +592,37 @@ async function handleDownloadTemplate(format = 'xlsx') {
   }
 }
 
+// 课程或筛选条件变化时持久化，返回控制台再进入可恢复原状态
+watch(
+  [selectedCourseKey, () => kpFilter.chapterId, () => kpFilter.keyword],
+  () => saveState()
+)
+
 onMounted(async () => {
   await loadCourses()
   // 从自建课页「知识点维护」跳转时，按路由参数预选课程（customCourse=1 视为自建课）
   const qId = Number(route.query.courseId)
-  if (!qId) return
-  const qCustom = route.query.customCourse === '1' || route.query.customCourse === 'true'
-  const key = (qCustom ? 'custom:' : 'course:') + qId
-  if (courses.value.some((c) => courseKey(c) === key)) {
-    selectedCourseKey.value = key
-    await handleCourseChange()
+  const saved = readState()
+  let key = ''
+  if (qId) {
+    const qCustom = route.query.customCourse === '1' || route.query.customCourse === 'true'
+    const qKey = (qCustom ? 'custom:' : 'course:') + qId
+    if (courses.value.some((c) => courseKey(c) === qKey)) key = qKey
   }
+  const restored = !key && saved?.selectedCourseKey
+    && courses.value.some((c) => courseKey(c) === saved.selectedCourseKey)
+  if (restored) {
+    key = saved.selectedCourseKey
+    kpFilter.chapterId = saved.chapterId ?? null
+    kpFilter.keyword = saved.keyword || ''
+  } else if (saved && !qId) {
+    // 存储的课程已不可维护时清理旧状态
+    kpFilter.chapterId = null
+    kpFilter.keyword = ''
+  }
+  if (!key) return
+  selectedCourseKey.value = key
+  await handleCourseChange(restored)
 })
 </script>
 

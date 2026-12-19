@@ -17,7 +17,7 @@ const GROUPS = {
   // 内页返回工作台时要能带上，否则会退回默认分组。
   student: ['my-courses', 'companion', 'guide', 'qa', 'homework', 'preview', 'class', 'exam', 'report', 'plan'],
   teacher: ['kb', 'hw', 'plan', 'class'],
-  admin: ['course', 'plan', 'avatar', 'data', 'system']
+  admin: ['course', 'avatar', 'data', 'system']
 }
 
 /** 角色 → 工作台首页路径 */

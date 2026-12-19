@@ -3,6 +3,7 @@ package com.edu.aitutor.module.studyplan.service;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.framework.security.LoginUser;
 import com.edu.aitutor.framework.security.PermissionService;
+import com.edu.aitutor.module.course.CourseMapper;
 import com.edu.aitutor.module.enrollment.mapper.EnrollmentMapper;
 import com.edu.aitutor.module.enrollment.model.EnrollmentData.Account;
 import com.edu.aitutor.module.reminder.entity.ReviewReminder;
@@ -58,6 +59,8 @@ class StudyPlanServiceTest {
     private UserMapper userMapper;
     @Mock
     private EnrollmentMapper enrollmentMapper;
+    @Mock
+    private CourseMapper courseMapper;
     @Mock
     private PermissionService permissionService;
 
@@ -215,6 +218,8 @@ class StudyPlanServiceTest {
         when(permissionService.hasRole("admin")).thenReturn(false);
         when(userMapper.selectById(STUDENT_ID)).thenReturn(activeStudent());
         when(enrollmentMapper.teacherCoversStudent(TEACHER_ID, STUDENT_ID)).thenReturn(true);
+        when(studyPlanMapper.selectCourseName(2L)).thenReturn("数据结构");
+        when(enrollmentMapper.teacherHasOfficialCourse(TEACHER_ID, 2L)).thenReturn(true);
         when(studyPlanMapper.insert(any(StudyPlan.class))).thenAnswer(invocation -> {
             invocation.getArgument(0, StudyPlan.class).setId(PLAN_ID);
             return 1;
@@ -232,6 +237,7 @@ class StudyPlanServiceTest {
         long otherStudentId = 19L;
         when(permissionService.hasRole("admin")).thenReturn(true);
         when(userMapper.selectById(otherStudentId)).thenReturn(activeStudent(otherStudentId));
+        when(studyPlanMapper.selectCourseName(2L)).thenReturn("数据结构");
         when(studyPlanMapper.insert(any(StudyPlan.class))).thenAnswer(invocation -> {
             invocation.getArgument(0, StudyPlan.class).setId(PLAN_ID);
             return 1;
@@ -252,6 +258,8 @@ class StudyPlanServiceTest {
                 new Account("7", "S2024002", "林清越"),
                 new Account("8", "S2024003", "周雨桐")));
         when(userMapper.selectById(8L)).thenReturn(activeStudent(8L));
+        when(studyPlanMapper.selectCourseName(2L)).thenReturn("数据结构");
+        when(enrollmentMapper.teacherHasOfficialCourse(TEACHER_ID, 2L)).thenReturn(true);
         when(studyPlanMapper.insert(any(StudyPlan.class))).thenAnswer(invocation -> {
             invocation.getArgument(0, StudyPlan.class).setId(PLAN_ID);
             return 1;

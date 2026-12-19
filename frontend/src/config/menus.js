@@ -204,20 +204,6 @@ const admin = {
       ]
     },
     {
-      key: 'plan', title: '学习计划', icon: 'clock', tag: 'FR-05',
-      desc: '发布学习任务并按记忆曲线生成复习提醒，支持代学生发布。',
-      features: [
-        {
-          name: '发布学习任务',
-          desc: '选择学生与知识点，发布后自动生成 6 次复习提醒。',
-          icon: 'task',
-          prio: 'P1',
-          tint: tint.mint,
-          path: '/teacher/study-plan'
-        }
-      ]
-    },
-    {
       key: 'avatar', title: '数字人配置', icon: 'settings', tag: 'FR-10',
       desc: '数字人形象、语音与教学风格配置（UC-14）。',
       features: [
@@ -232,7 +218,8 @@ const admin = {
       features: [
         { name: '教学效果评估', desc: '课程维度掌握度、及格率与提升幅度。', icon: 'target', prio: 'P2', tint: tint.cyan },
         { name: '使用统计', desc: '活跃用户、功能使用频次与时长。', icon: 'chart', prio: 'P2', tint: tint.blue },
-        { name: '报表导出', desc: '按学期导出教学与学情报表。', icon: 'doc', prio: 'P2', tint: tint.amber }
+        { name: '报表导出', desc: '按学期导出教学与学情报表。', icon: 'doc', prio: 'P2', tint: tint.amber },
+        { name: '数据大屏', desc: '班级学情实时监控大屏。', icon: 'chart', prio: 'P2', tint: tint.cyan, path: '/admin/dashboard' }
       ]
     },
     {
@@ -241,8 +228,7 @@ const admin = {
       features: [
         { name: '角色授权', desc: '角色与权限码绑定，支持按角色查看。', icon: 'shield', prio: 'P2', tint: tint.violet, path: '/admin/role' },
         { name: '用户管理', desc: '用户列表与角色分配。', icon: 'users', prio: 'P2', tint: tint.blue, path: '/admin/user' },
-        { name: '日志管理', desc: '登录、操作、运行日志统一查询。', icon: 'doc', prio: 'P2', tint: tint.amber, path: '/admin/log' },
-        { name: '数据大屏', desc: '班级学情实时监控大屏。', icon: 'chart', prio: 'P2', tint: tint.cyan, path: '/admin/dashboard' }
+        { name: '日志管理', desc: '登录、操作、运行日志统一查询。', icon: 'doc', prio: 'P2', tint: tint.amber, path: '/admin/log' }
       ]
     }
   ]

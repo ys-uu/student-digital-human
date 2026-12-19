@@ -11,7 +11,7 @@ import java.util.List;
 @Data
 public class DashboardAnalyticsSnapshot {
 
-    private List<DashboardOverviewVO.TrendPoint> learningTrend;
+    private List<DashboardOverviewVO.TrendPoint> activeTrend;
     private List<DashboardOverviewVO.NameValue> masteryDistribution;
     private List<DashboardOverviewVO.NameValue> courseRanking;
     private List<DashboardOverviewVO.NameValue> weakPoints;

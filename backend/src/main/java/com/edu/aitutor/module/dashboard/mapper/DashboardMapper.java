@@ -55,18 +55,30 @@ public interface DashboardMapper {
             "from ai_usage_log where create_time >= #{start}")
     Map<String, Object> selectAiSummary(@Param("start") LocalDate start);
 
+    /**
+     * 学生活跃趋势：每日活跃学生数（按学习行为去重）+ 每日新增注册学生数。
+     * 教务管理员关注平台活跃规模与注册增长，不看个人学习行为明细。
+     */
     @Select("<script>" +
-            "select date_format(s.stat_date, '%m-%d') as date, " +
-            "coalesce(sum(s.effective_minutes), 0) as study_minutes, " +
-            "coalesce(sum(s.qa_count), 0) as qa_count, " +
-            "coalesce(sum(s.exercise_count), 0) as exercise_count " +
-            "from study_stat_daily s " +
-            "where s.is_deleted = 0 and s.stat_date &gt;= #{start} " +
-            "<if test='courseId != null'> and s.course_id = #{courseId} </if>" +
-            "group by s.stat_date order by s.stat_date" +
+            "select date_format(t.d, '%m-%d') as `date`, " +
+            "sum(t.active_students) as active_students, " +
+            "sum(t.new_students) as new_students " +
+            "from (" +
+            "  select s.stat_date as d, count(distinct s.user_id) as active_students, 0 as new_students " +
+            "  from study_stat_daily s " +
+            "  where s.is_deleted = 0 and s.stat_date &gt;= #{start} " +
+            "  <if test='courseId != null'> and s.course_id = #{courseId} </if>" +
+            "  group by s.stat_date " +
+            "  union all " +
+            "  select date(u.create_time) as d, 0 as active_students, count(*) as new_students " +
+            "  from sys_user u " +
+            "  where u.is_deleted = 0 and u.role = 1 and u.create_time &gt;= #{start} " +
+            "  group by date(u.create_time)" +
+            ") t " +
+            "group by t.d order by t.d" +
             "</script>")
-    List<DashboardOverviewVO.TrendPoint> selectLearningTrend(@Param("start") LocalDate start,
-                                                             @Param("courseId") Long courseId);
+    List<DashboardOverviewVO.TrendPoint> selectActiveTrend(@Param("start") LocalDate start,
+                                                           @Param("courseId") Long courseId);
 
     @Select("<script>" +
             "select t.name as name, count(*) as value from (" +
@@ -79,12 +91,15 @@ public interface DashboardMapper {
             "</script>")
     List<DashboardOverviewVO.NameValue> selectMasteryDistribution(@Param("courseId") Long courseId);
 
-    @Select("select cc.course_name as name, coalesce(sum(s.effective_minutes), 0) as value " +
-            "from study_stat_daily s join course c on c.id = s.course_id " +
-            "join course_catalog cc on cc.id = c.catalog_id " +
-            "where s.is_deleted = 0 and c.is_deleted = 0 and s.stat_date >= #{start} " +
-            "group by c.id, cc.course_name order by value desc limit 8")
-    List<DashboardOverviewVO.NameValue> selectCourseRanking(@Param("start") LocalDate start);
+    /** 课程学习排行：当前正在学习该课程的在读学生数（班级成员去重） */
+    @Select("select cc.course_name as name, count(distinct cm.user_id) as value " +
+            "from course c " +
+            "join course_catalog cc on cc.id = c.catalog_id and cc.is_deleted = 0 " +
+            "join class_member cm on cm.class_id = c.class_id and cm.member_type = 1 and cm.is_deleted = 0 " +
+            "join sys_user u on u.id = cm.user_id and u.role = 1 and u.is_deleted = 0 " +
+            "where c.is_deleted = 0 and c.status = 1 " +
+            "group by cc.id, cc.course_name order by value desc, cc.course_name limit 8")
+    List<DashboardOverviewVO.NameValue> selectCourseRanking();
 
     @Select("<script>" +
             "select kp.kp_name as name, round(avg(km.mastery_score), 1) as value " +
@@ -143,22 +158,36 @@ public interface DashboardMapper {
             "where create_time >= #{start} group by scene_type order by value desc")
     List<DashboardOverviewVO.NameValue> selectAiSceneDistribution(@Param("start") LocalDate start);
 
-    @Select("select * from (" +
+    /**
+     * 运营动态（教务管理员视角）：只保留人员注册、课程开设、班级创建、入班审批结果，
+     * 不展示学生学习行为与教师作业发布等教学事务明细。
+     */
+    @Select("select t.type, t.user_name, t.content, date_format(t.at, '%m-%d %H:%i') as time from (" +
             "  (select 'user' as `type`, u.real_name as user_name, " +
             "          concat('注册为', case u.role when 1 then '学生' when 2 then '教师' else '管理员' end) as content, " +
-            "          date_format(u.create_time, '%m-%d %H:%i') as time " +
+            "          u.create_time as at " +
             "   from sys_user u where u.is_deleted = 0 order by u.id desc limit 8) " +
             "  union all " +
-            "  (select 'homework', coalesce(u.real_name, '未知教师'), concat('发布了作业《', h.title, '》'), " +
-            "          date_format(h.publish_at, '%m-%d %H:%i') " +
-            "   from homework h left join sys_user u on u.id = h.teacher_id " +
-            "   where h.is_deleted = 0 order by h.id desc limit 6) " +
+            "  (select 'course', coalesce(u.real_name, '教务管理员'), concat('开设课程《', cc.course_name, '》'), " +
+            "          c.create_time " +
+            "   from course c join course_catalog cc on cc.id = c.catalog_id " +
+            "   left join sys_user u on u.id = c.teacher_id " +
+            "   where c.is_deleted = 0 order by c.id desc limit 6) " +
             "  union all " +
-            "  (select 'notice', coalesce(u.real_name, '系统'), n.title, " +
-            "          date_format(n.send_at, '%m-%d %H:%i') " +
-            "   from notification n left join sys_user u on u.id = n.user_id " +
-            "   order by n.id desc limit 6) " +
-            ") t order by t.time desc limit 14")
+            "  (select 'class', coalesce(u.real_name, '教务管理员'), concat('创建班级 ', ci.class_name), " +
+            "          ci.create_time " +
+            "   from class_info ci left join sys_user u on u.id = ci.owner_teacher_id " +
+            "   where ci.is_deleted = 0 order by ci.id desc limit 6) " +
+            "  union all " +
+            "  (select 'join', u.real_name, " +
+            "          concat('入班申请', case j.status when 'APPROVED' then '已通过' else '已驳回' end, ' · ', ci.class_name), " +
+            "          j.reviewed_at " +
+            "   from class_join_request j " +
+            "   join sys_user u on u.id = j.student_id " +
+            "   join class_info ci on ci.id = j.class_id " +
+            "   where j.reviewed_at is not null " +
+            "   order by j.id desc limit 6) " +
+            ") t order by t.at desc limit 14")
     List<DashboardOverviewVO.LiveEvent> selectLiveEvents();
 
     /** 用户/课程/班级规模：教务管理员关注的注册量与本月新增 */

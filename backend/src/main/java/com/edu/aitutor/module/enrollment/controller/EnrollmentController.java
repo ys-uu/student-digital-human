@@ -160,6 +160,14 @@ public class EnrollmentController {
         return Result.success(service.requestJoin(classId, SecurityUtils.currentUserId()));
     }
 
+    /** 学生凭班级号申请加入教师班级（自建课或开课班级） */
+    @OperationLog(title = "凭班级号入班", businessType = BusinessType.INSERT)
+    @PostMapping("/student/classes/join-by-code")
+    @PreAuthorize(STUDENT)
+    public Result<RequestStatus> requestJoinByCode(@Valid @RequestBody JoinByCode form) {
+        return Result.success(service.requestJoinByCode(form.classCode(), SecurityUtils.currentUserId()));
+    }
+
     @GetMapping("/teacher/class-join-requests/summary")
     @PreAuthorize(TEACHER)
     public Result<PendingSummary> pendingSummary() {

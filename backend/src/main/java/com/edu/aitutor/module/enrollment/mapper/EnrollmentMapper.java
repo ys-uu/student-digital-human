@@ -191,6 +191,12 @@ public interface EnrollmentMapper {
             """)
     List<TeachingCourse> teachingCourses(long teacherId);
 
+    @Select("""
+            select exists(select 1 from course
+                          where id = #{courseId} and teacher_id = #{teacherId} and status = 1 and is_deleted = 0)
+            """)
+    boolean teacherHasOfficialCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId);
+
     @Select("select exists(select 1 from homework where course_id = #{id})")
     boolean hasHomework(long id);
 
@@ -199,6 +205,43 @@ public interface EnrollmentMapper {
 
     @Select("select id from class_info where id = #{classId} and status = 1 and is_deleted = 0 for update")
     Long lockClass(long classId);
+
+    /** 学生凭班级号入班：按班级编码定位启用中的班级 */
+    @Select("select id from class_info where class_code = #{classCode} and status = 1 and is_deleted = 0")
+    Long classIdByCode(@Param("classCode") String classCode);
+
+    @Select("select exists(select 1 from class_info where class_code = #{classCode})")
+    boolean classCodeExists(@Param("classCode") String classCode);
+
+    /**
+     * 教师为自建课创建教学班：归属教师为班主任，custom_course_id 指向 teacher_custom_course.id。
+     * 班级号 class_code 全局唯一，由业务层生成后传入。
+     */
+    @Insert("""
+            insert into class_info (class_code, class_name, owner_teacher_id, college, custom_course_id)
+            values (#{classCode}, #{className}, #{ownerTeacherId}, #{college}, #{customCourseId})
+            """)
+    @Options(useGeneratedKeys = true, keyProperty = "key.id", keyColumn = "id")
+    int insertCustomClass(@Param("key") GeneratedId key,
+                          @Param("customCourseId") long customCourseId,
+                          @Param("classCode") String classCode,
+                          @Param("className") String className,
+                          @Param("ownerTeacherId") long ownerTeacherId,
+                          @Param("college") String college);
+
+    /** 自建课下的教学班列表：带学生数与待审批入班申请数 */
+    @Select("""
+            select ci.id, ci.class_code, ci.class_name,
+                   (select count(*) from class_member cm join sys_user u on u.id = cm.user_id
+                    where cm.class_id = ci.id and cm.member_type = 1 and cm.is_deleted = 0
+                      and u.role = 1 and u.is_deleted = 0) as student_count,
+                   (select count(*) from class_join_request r
+                    where r.class_id = ci.id and r.status = 'PENDING') as pending_count
+            from class_info ci
+            where ci.custom_course_id = #{courseId} and ci.is_deleted = 0
+            order by ci.id desc
+            """)
+    List<CustomClassView> customCourseClasses(@Param("courseId") long courseId);
 
     @Select("""
             select exists(select 1 from class_member where class_id = #{classId} and user_id = #{studentId}

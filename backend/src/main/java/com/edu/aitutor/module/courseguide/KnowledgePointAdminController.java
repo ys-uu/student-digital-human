@@ -95,6 +95,17 @@ public class KnowledgePointAdminController {
         return Result.success(service.listKnowledgePoints(courseId, customCourse, chapterId, keyword));
     }
 
+    /** 手动新增知识点：在指定章节下补充单个知识点 */
+    @OperationLog(title = "新增知识点", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
+    @PreAuthorize(MAINTAINER)
+    @PostMapping("/courses/{courseId}/knowledge-points")
+    public Result<Void> addKnowledgePoint(@PathVariable @Positive long courseId,
+                                          @RequestParam(defaultValue = "false") boolean customCourse,
+                                          @Valid @RequestBody KnowledgePointCreateRequest request) {
+        service.addKnowledgePoint(courseId, customCourse, request);
+        return Result.success(null);
+    }
+
     /** 调整知识点标签与重要度（14.6） */
     @OperationLog(title = "调整知识点标签", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
     @PreAuthorize(MAINTAINER)

@@ -85,9 +85,9 @@ public class DashboardServiceImpl implements DashboardService {
 
     private DashboardAnalyticsSnapshot buildAnalytics(LocalDate start, Long courseId) {
         DashboardAnalyticsSnapshot snapshot = new DashboardAnalyticsSnapshot();
-        snapshot.setLearningTrend(dashboardMapper.selectLearningTrend(start, courseId));
+        snapshot.setActiveTrend(dashboardMapper.selectActiveTrend(start, courseId));
         snapshot.setMasteryDistribution(dashboardMapper.selectMasteryDistribution(courseId));
-        snapshot.setCourseRanking(dashboardMapper.selectCourseRanking(start));
+        snapshot.setCourseRanking(dashboardMapper.selectCourseRanking());
         snapshot.setWeakPoints(dashboardMapper.selectWeakPoints(courseId));
         snapshot.setClassCompare(dashboardMapper.selectClassCompare(start));
         snapshot.setWarnings(dashboardMapper.selectWarnings());
@@ -96,7 +96,7 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     private void applyAnalytics(DashboardOverviewVO vo, DashboardAnalyticsSnapshot snapshot) {
-        vo.setLearningTrend(snapshot.getLearningTrend());
+        vo.setActiveTrend(snapshot.getActiveTrend());
         vo.setMasteryDistribution(snapshot.getMasteryDistribution());
         vo.setCourseRanking(snapshot.getCourseRanking());
         vo.setWeakPoints(snapshot.getWeakPoints());

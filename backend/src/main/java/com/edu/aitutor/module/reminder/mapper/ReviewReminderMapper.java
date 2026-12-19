@@ -49,6 +49,7 @@ public interface ReviewReminderMapper {
     /** 9.3 计划详情的任务项列表（含知识点名，stageLabel 由 Service 填充） */
     @Select("""
             select rr.id as taskId, rr.kp_id as kpId, kp.kp_name as kpName, rr.stage,
+                   null as stageLabel,
                    rr.remind_at as remindAt, rr.remind_content as remindContent,
                    rr.status, rr.finished_at as finishedAt
             from review_reminder rr
@@ -61,7 +62,8 @@ public interface ReviewReminderMapper {
     /** 9.4 今日任务：今日/逾期未完成 + 今日已完成（用于刷新确认完成状态） */
     @Select("""
             select rr.id as taskId, rr.plan_id as planId, sp.title as planTitle,
-                   sp.course_id as courseId, cc.course_name as courseName,
+                   sp.course_id as courseId,
+                   coalesce(cc.course_name, tcc.course_name) as courseName,
                    rr.kp_id as kpId, kp.kp_name as kpName, rr.stage,
                    rr.remind_at as remindAt, rr.remind_content as remindContent,
                    rr.status, rr.finished_at as finishedAt
@@ -69,6 +71,7 @@ public interface ReviewReminderMapper {
             left join study_plan sp on sp.id = rr.plan_id and sp.is_deleted = 0
             left join course c on c.id = sp.course_id and c.is_deleted = 0
             left join course_catalog cc on cc.id = c.catalog_id and cc.is_deleted = 0
+            left join teacher_custom_course tcc on tcc.id = sp.custom_course_id
             left join knowledge_point kp on kp.id = rr.kp_id and kp.is_deleted = 0
             where rr.user_id = #{userId} and rr.is_deleted = 0
               and (

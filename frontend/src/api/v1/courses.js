@@ -28,6 +28,9 @@ export const searchKeywordRankDemo = (keyword, page = 1, size = 10) =>
 export const suggestPublishedCourses = (keyword, subjectType) =>
   courseRequest({ url: studentCoursesUrl + '/suggestions', params: { keyword, subjectType } })
 
+export const discoverCustomCourses = (keyword) =>
+  courseRequest({ url: studentCoursesUrl + '/discover', params: { keyword } })
+
 export const getPublishedCourse = (id) => courseRequest({ url: studentCoursesUrl + '/' + id })
 
 export const listSelectedCourses = () => courseRequest({ url: studentCoursesUrl + '/selected' })
@@ -44,3 +47,9 @@ export const updateCustomCourse = (id, data) =>
 
 export const setCoursePublication = (id, published) =>
   courseRequest({ url: teacherCoursesUrl + '/' + id + '/publication', method: 'put', data: { published } })
+
+export const listCustomCourseClasses = (courseId) =>
+  courseRequest({ url: teacherCoursesUrl + '/' + courseId + '/classes' })
+
+export const createCustomCourseClass = (courseId, data) =>
+  courseRequest({ url: teacherCoursesUrl + '/' + courseId + '/classes', method: 'post', data })

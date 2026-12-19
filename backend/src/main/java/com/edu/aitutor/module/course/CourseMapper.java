@@ -16,7 +16,7 @@ import java.util.List;
 
 @Mapper
 public interface CourseMapper {
-    String CUSTOM_COLUMNS = "id, course_name, subject_type, college, credit, intro, source_catalog_id, create_time, published_at";
+    String CUSTOM_COLUMNS = "id, course_code, course_name, subject_type, college, credit, intro, source_catalog_id, create_time, published_at";
     String PUBLIC_COLUMNS = "c.id, c.course_name, c.subject_type, c.college, c.credit, c.intro, teacher.real_name as teacher_name";
     String PUBLIC_FROM = """
             from teacher_custom_course c
@@ -121,13 +121,17 @@ public interface CourseMapper {
                     @Param("type") ReactionType type, @Param("active") boolean active);
 
     @Insert("""
-            insert into teacher_custom_course (teacher_id, request_id, source_catalog_id, course_name,
+            insert into teacher_custom_course (teacher_id, course_code, request_id, source_catalog_id, course_name,
                 subject_type, college, credit, intro)
-            values (#{teacherId}, #{form.requestId}, #{form.sourceCatalogId}, trim(#{form.courseName}),
+            values (#{teacherId}, #{courseCode}, #{form.requestId}, #{form.sourceCatalogId}, trim(#{form.courseName}),
                 #{form.subjectType}, nullif(trim(#{form.college}), ''), #{form.credit}, nullif(trim(#{form.intro}), ''))
             on duplicate key update id = id
             """)
-    void insertCustomCourse(@Param("teacherId") long teacherId, @Param("form") NewCourse form);
+    void insertCustomCourse(@Param("teacherId") long teacherId, @Param("courseCode") String courseCode,
+                            @Param("form") NewCourse form);
+
+    @Select("select exists(select 1 from teacher_custom_course where course_code = #{courseCode})")
+    boolean customCourseCodeExists(@Param("courseCode") String courseCode);
 
     @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where teacher_id = #{teacherId} and request_id = #{requestId}")
     CustomCourse customCourse(@Param("teacherId") long teacherId, @Param("requestId") String requestId);
@@ -135,8 +139,27 @@ public interface CourseMapper {
     @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where teacher_id = #{teacherId} and request_id = #{requestId} for update")
     CustomCourse lockCustomCourse(@Param("teacherId") long teacherId, @Param("requestId") String requestId);
 
-    @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where teacher_id = #{teacherId} order by id desc limit 20")
-    List<CustomCourse> recentCustomCourses(long teacherId);
+    @Select("""
+            select c.id, c.course_code, c.course_name, c.subject_type, c.college, c.credit, c.intro, c.source_catalog_id,
+                   c.create_time, c.published_at,
+                   (select count(*) from chapter ch where ch.custom_course_id = c.id and ch.is_deleted = 0) as chapter_count,
+                   (select count(*) from knowledge_point kp where kp.custom_course_id = c.id and kp.is_deleted = 0) as knowledge_point_count,
+                   (select count(*) from class_info ci where ci.custom_course_id = c.id and ci.is_deleted = 0) as class_count,
+                   (select count(distinct cm.user_id) from class_info ci
+                      join class_member cm on cm.class_id = ci.id and cm.member_type = 1 and cm.is_deleted = 0
+                      join sys_user u on u.id = cm.user_id and u.role = 1 and u.is_deleted = 0
+                    where ci.custom_course_id = c.id and ci.is_deleted = 0) as student_count
+            from teacher_custom_course c
+            where c.teacher_id = #{teacherId}
+            order by c.id desc limit 20
+            """)
+    List<CourseData.CustomCourseOverview> recentCustomCourseOverviews(long teacherId);
+
+    @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where id = #{courseId} and teacher_id = #{teacherId}")
+    CustomCourse findOwnedCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId);
+
+    @Select("select exists(select 1 from teacher_custom_course where id = #{courseId} and teacher_id = #{teacherId})")
+    boolean ownsCustomCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId);
 
     @Update("""
             update teacher_custom_course
@@ -160,4 +183,44 @@ public interface CourseMapper {
             """)
     int updateCustomCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId,
                            @Param("form") UpdateCourse form);
+
+    /** 学生查找教师自建课程：支持课程号精确匹配或课程名称模糊匹配 */
+    @Select("""
+            select c.id as courseId, c.course_code as courseCode, c.course_name as courseName,
+                   u.real_name as teacherName, c.college, c.credit, c.intro
+            from teacher_custom_course c
+            join sys_user u on u.id = c.teacher_id and u.role = 2 and u.status = 1 and u.is_deleted = 0
+            where c.published_at is not null
+              and (c.course_code = #{keyword} or c.course_name like concat('%', #{keyword}, '%'))
+            order by (c.course_code = #{keyword}) desc, c.id desc
+            limit #{limit}
+            """)
+    List<CourseData.StudentCustomCourseRow> discoverCustomCourses(@Param("keyword") String keyword,
+                                                                  @Param("limit") int limit);
+
+    /** 学生查找课程时，批量查询这些自建课下的班级及其本人的加入/申请状态 */
+    @Select("""
+            <script>
+            select ci.custom_course_id as courseId, ci.id as id, ci.class_code as classCode, ci.class_name as className,
+                   ci.college,
+                   (cm.id is not null) as joined,
+                   r.status as requestStatus,
+                   exists(select 1 from teacher_custom_course tcc
+                          join sys_user tu on tu.id = tcc.teacher_id and tu.role = 2 and tu.status = 1 and tu.is_deleted = 0
+                          where tcc.id = ci.custom_course_id and tcc.published_at is not null) as openForApplications
+            from class_info ci
+            left join class_member cm on cm.class_id = ci.id and cm.user_id = #{studentId}
+                and cm.member_type = 1 and cm.is_deleted = 0
+            left join class_join_request r on r.id = (
+                select latest.id from class_join_request latest
+                where latest.class_id = ci.id and latest.student_id = #{studentId}
+                order by latest.id desc limit 1
+            )
+            where ci.status = 1 and ci.is_deleted = 0 and ci.custom_course_id in
+            <foreach collection="courseIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            order by ci.class_name, ci.id
+            </script>
+            """)
+    List<CourseData.StudentCustomClassRow> customCourseClassesForStudent(@Param("courseIds") List<Long> courseIds,
+                                                                        @Param("studentId") long studentId);
 }

@@ -12,8 +12,8 @@ public class DashboardOverviewVO {
 
     /** 核心指标 */
     private Summary summary;
-    /** 学习行为趋势 */
-    private List<TrendPoint> learningTrend;
+    /** 学生活跃趋势 */
+    private List<TrendPoint> activeTrend;
     /** 知识掌握分布 */
     private List<NameValue> masteryDistribution;
     /** 课程学习排行 */
@@ -67,9 +67,10 @@ public class DashboardOverviewVO {
     @Data
     public static class TrendPoint {
         private String date;
-        private long studyMinutes;
-        private long qaCount;
-        private long exerciseCount;
+        /** 当日活跃学生数（按学习行为去重） */
+        private long activeStudents;
+        /** 当日新增注册学生数 */
+        private long newStudents;
     }
 
     @Data

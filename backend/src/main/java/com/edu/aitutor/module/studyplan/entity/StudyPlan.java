@@ -22,6 +22,9 @@ public class StudyPlan {
     /** 关联 course.id，可空 */
     private Long courseId;
 
+    /** 关联教师自建课 teacher_custom_course.id，可空；与 courseId 二选一 */
+    private Long customCourseId;
+
     /** 类型：1 预习，2 复习，3 备考 */
     private Integer planType;
 
