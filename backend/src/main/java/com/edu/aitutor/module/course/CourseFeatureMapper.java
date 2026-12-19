@@ -16,7 +16,7 @@ public interface CourseFeatureMapper {
             where target_type = 'custom_course' and create_time >= current_timestamp - interval 25 hour
             """)
     long latestEventId();
-
+    //统计窗口与行为权重
     @Select("""
             with events as (
                 select distinct user_id, target_id, event_type, stay_ms, client_ts, session_id

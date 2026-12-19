@@ -1,6 +1,9 @@
 package com.edu.aitutor.module.homework.service;
 
 import org.junit.jupiter.api.Test;
+import java.math.BigDecimal;
+import java.util.List;
+import com.edu.aitutor.module.homework.vo.HomeworkViews.ScoreBand;
 
 import static com.edu.aitutor.module.homework.service.HomeworkRules.matches;
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,5 +31,15 @@ class HomeworkRulesTest {
         assertTrue(matches(4, "1", "1.000001"));
         assertFalse(matches(4, "1", "1.000002"));
         assertFalse(matches(4, "1", "1e2147483647"));
+    }
+
+    @Test
+    void scoreBandsCompareExactPercentagesForFractionalFullMarks() {
+        var scores = List.of("0", "8.9", "9", "10.5", "12", "13.5", "15")
+                .stream().map(BigDecimal::new).toList();
+        var bands = TeacherHomeworkService.distribution(new BigDecimal("15"), scores);
+        assertEquals(List.of(2L, 1L, 1L, 1L, 2L), bands.stream().map(ScoreBand::count).toList());
+        assertEquals(0, TeacherHomeworkService.distribution(BigDecimal.TEN, List.of())
+                .stream().mapToLong(ScoreBand::count).sum());
     }
 }

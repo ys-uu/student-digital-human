@@ -742,7 +742,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 }
 ```
 
-### 7.2 同类题推荐  🔒 📌
+### 7.2 同类题推荐与错题重做  🔒 🟢
 
 - **接口**：`GET /api/v1/questions/{question_id}/similar`
 - **覆盖需求**：FR-04 同类题推荐 —— 基于知识点 + 难度 + 来源推荐。
@@ -751,8 +751,14 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 **响应 data**
 
 ```json
-{ "list": [ { "question_id": 5030, "difficulty": 3, "kp_name": "极限运算" } ] }
+{ "list": [ { "question_id": "5030", "question_type": 4, "difficulty": 3, "content": "求极限…", "options": null, "kp_name": "极限运算" } ] }
 ```
+
+仅学生本人错题可作起点。推荐同课程、同知识点、难度相差至多一级的可自动判分题，排除原题和未交作业用题。`limit` 范围 1～20。取题阶段不返回答案或解析。
+
+- `GET /api/v1/questions/{question_id}/retry` 返回原题数组，不可练习时为空。
+- `POST /api/v1/questions/{question_id}/practice` 路径使用原错题的题目 ID，请求体为 `{"question_id":"5030","user_answer":"1"}`，其中题目 ID 指实际练习题。响应为 `{"correct":true,"answer":"1","analysis":"…"}`。
+- 每次提交单独记录为来源 3，不关联作业提交。答错加入错题本或累计错误次数，答对将对应的已有错题标为已掌握。
 
 ### 7.3 AI 智能出题  🔒 🟡
 
@@ -897,10 +903,12 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 > **对接表**：`wrong_question`、`answer_record`
 > **覆盖需求**：FR-04 错题本  
 
-### 8.1 错题列表  🔒 📌
+### 8.1 错题列表  🔒 🟢
 
 - **接口**：`GET /api/v1/wrong-book`
-- **Query**：`course_id`、`mastery_status`（0=未掌握 1=复习中 2=已掌握）
+- **Query**：`course_id`、`kp_id`、`mastery_status`（0=未掌握 1=复习中 2=已掌握）
+- `GET /api/v1/wrong-book/topics` 返回本人错题涉及的知识点数组，字段为 `id` 和 `label`。
+- `GET /api/v1/wrong-book/stats` 支持按 `course_id` 和 `kp_id` 统计各掌握状态数量。
 
 **响应 data.list**
 
@@ -1360,6 +1368,8 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 
 - **接口**：`GET /api/v1/teacher/homeworks/{homework_id}/stats`
 - **覆盖需求**：FR-10 作业统计，包含整班提交情况。
+- `distribution` 按得分率从低到高返回五段人数，分界点 60%、70%、80%、90% 归入较高一段。仅统计已有最终成绩的提交。
+- `question_rates` 按原卷题序返回。每次提交每题取最新作答，判定为对、错、半对时计入分母，只有完全正确计入分子。未判题的正确率为 null。
 
 **响应 data**
 
@@ -1370,6 +1380,14 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
   "avg_score": 78.5,
   "max_score": 100,
   "min_score": 32,
+  "distribution": [
+    {"label":"低于 60%","count":4}, {"label":"60%–<70%","count":6},
+    {"label":"70%–<80%","count":10}, {"label":"80%–<90%","count":15},
+    {"label":"90%–100%","count":10}
+  ],
+  "question_rates": [
+    {"question_id":"5001","sort_order":1,"correct":27,"judged":45,"correct_rate":60.0}
+  ],
   "top_errors": [
     { "question_id": 5001, "wrong_count": 18, "wrong_rate": 40 }
   ]
@@ -1537,7 +1555,7 @@ data: {"message_id": 9101, "guide_stage": 2, "audio_url": "https://cdn.../reply.
 | 23 | 聊天 | 消息反馈（情绪反馈） | POST | /api/v1/chat/messages/{message_id}/feedback | 🟡 |
 | 24 | 聊天 | 结束会话 | POST | /api/v1/chat/sessions/{session_id}/close | 🟡 |
 | 25 | 题库 | 题目详情 | GET | /api/v1/questions/{question_id} | 🟡 |
-| 26 | 题库 | 同类题推荐 | GET | /api/v1/questions/{question_id}/similar | 🟡 |
+| 26 | 题库 | 同类题推荐 | GET | /api/v1/questions/{question_id}/similar | 🟢 |
 | 27 | 题库 | AI 智能出题 | POST | /api/v1/questions/ai-generate | 🟡 |
 | 28 | 作业 | 学生作业列表 | GET | /api/v1/homeworks | 🟡 |
 | 29 | 作业 | 作业详情（智能分析） | GET | /api/v1/homeworks/{homework_id} | 🟡 |

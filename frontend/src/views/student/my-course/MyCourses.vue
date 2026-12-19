@@ -3,23 +3,25 @@
     <!-- ==================== 课程列表 ==================== -->
     <template v-if="!selectedId">
       <div class="page-head">
-        <div>
-          <h2>我的课程</h2>
-          <p class="hint">你已加入班级的开课课程，点击课程卡片查看本人在该课程的学习情况。</p>
-        </div>
+        <el-radio-group v-model="filter" aria-label="课程类型">
+          <el-radio-button value="all">全部课程 ({{ courses.length + electives.length }})</el-radio-button>
+          <el-radio-button value="class">班级课程 ({{ courses.length }})</el-radio-button>
+          <el-radio-button value="elective">自主选修 ({{ electives.length }})</el-radio-button>
+        </el-radio-group>
         <button class="ghost-btn" type="button" :disabled="loading" @click="loadCourses">刷新</button>
       </div>
 
-      <div v-if="!loading && !courses.length" class="empty-panel">
+      <el-alert v-if="errors.length" :title="errors.join('、') + '加载失败，请刷新重试'" type="warning" :closable="false" />
+      <div v-if="!loading && !errors.length && !visibleClasses.length && !visibleElectives.length" class="empty-panel">
         <div class="empty-icon" aria-hidden="true">旗</div>
-        <p>还没有已选课程</p>
-        <small>加入班级后，课程会出现在这里</small>
+        <p>暂无符合条件的课程</p>
+        <small>加入班级或在课程中心选课后，课程会出现在这里</small>
       </div>
 
       <div v-else class="course-grid" v-loading="loading">
         <article
-          v-for="c in courses"
-          :key="c.courseId"
+          v-for="c in visibleClasses"
+          :key="'class-' + c.courseId"
           class="course-card"
           tabindex="0"
           role="button"
@@ -28,7 +30,7 @@
         >
           <div class="cover" :class="coverClass(c.subjectType)">
             <span class="cover-title">{{ c.courseName }}</span>
-            <span class="cover-sub">{{ c.className || '—' }}</span>
+            <span class="cover-sub">班级课程 · {{ c.className || '—' }}</span>
             <span class="cover-teacher">{{ c.teacherName || '—' }}</span>
           </div>
           <div class="card-body">
@@ -66,6 +68,20 @@
             </div>
           </div>
         </article>
+        <RouterLink v-for="c in visibleElectives" :key="'elective-' + c.id"
+          class="course-card elective"
+          :to="{ name: 'student-enrollment', query: { customCourseId: c.id, group: 'my-courses', from: 'console' } }">
+          <div class="cover" :class="coverClass(c.subjectType)">
+            <span class="cover-title">{{ c.courseName }}</span>
+            <span class="cover-sub">自主选修 · {{ c.college || c.subjectType || '通识' }}</span>
+            <span class="cover-teacher">{{ c.teacherName || '教师待定' }}</span>
+          </div>
+          <div class="card-body">
+            <div class="meta-line">{{ c.subjectType }} {{ c.credit != null ? '· ' + c.credit + ' 学分' : '' }}</div>
+            <p class="intro">{{ c.intro || '暂无课程简介' }}</p>
+            <div class="card-foot">查看课程详情 →</div>
+          </div>
+        </RouterLink>
       </div>
     </template>
 
@@ -303,10 +319,16 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listMyCourses, getMyCourseDetail } from '@/api/v1/myCourse'
+import { listSelectedCourses } from '@/api/v1/courses'
 
 const loading = ref(false)
 const detailLoading = ref(false)
 const courses = ref([])
+const electives = ref([])
+const filter = ref('all')
+const errors = ref([])
+const visibleClasses = computed(() => filter.value === 'elective' ? [] : courses.value)
+const visibleElectives = computed(() => filter.value === 'class' ? [] : electives.value)
 const selectedId = ref(null)
 const detail = reactive({})
 const activeTab = ref('log')
@@ -401,18 +423,13 @@ function masteryTagClass(rate) {
 
 async function loadCourses() {
   loading.value = true
-  try {
-    const res = await listMyCourses()
-    if (res.code === 200) {
-      courses.value = res.data || []
-    } else {
-      ElMessage.error(res.msg || '加载我的课程失败')
-    }
-  } catch (e) {
-    ElMessage.error('加载我的课程失败：' + (e.response?.data?.msg || e.message))
-  } finally {
-    loading.value = false
-  }
+  errors.value = []
+  const [classes, selected] = await Promise.allSettled([listMyCourses(), listSelectedCourses()])
+  courses.value = classes.status === 'fulfilled' && classes.value?.code === 200 ? classes.value.data || [] : []
+  electives.value = selected.status === 'fulfilled' ? selected.value || [] : []
+  if (classes.status === 'rejected' || classes.value?.code !== 200) errors.value.push('班级课程')
+  if (selected.status === 'rejected') errors.value.push('自主选修')
+  loading.value = false
 }
 
 async function openCourse(courseId) {
@@ -455,6 +472,7 @@ onMounted(loadCourses)
 /* ===== 列表 ===== */
 .page-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
@@ -489,6 +507,16 @@ onMounted(loadCourses)
   color: #2f6feb;
 }
 
+.elective { color: inherit; text-decoration: none; }
+.intro {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #536580;
+}
 .course-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

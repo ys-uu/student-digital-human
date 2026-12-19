@@ -50,20 +50,13 @@ export function closeSession(sessionId) {
   return request.post(`/api/v1/chat/sessions/${sessionId}/close`)
 }
 
-// ---------- 课程下拉（创建会话需要 courseId） ----------
-
-/**
- * 学生已选课程：直接复用 courses.js 的既有接口，
- * 避免在这里另写一个路径可能对不上的 /api/v1/courses。
- */
-/**
- * 查询课程挂载的课程知识库（6.7）。
- * 课程 id 与知识库 id 是两套编号（课程 2 → 知识库 3），不能直接互相代替。
- * 返回 { courseId, kbId }；kbId 为 null 表示该课程暂无知识库。
- */
-/** 6.7 查询课程挂载的课程知识库（课程 id → 知识库 id，两套编号不能互相代替） */
-export function getCourseKb(courseId) {
-  return request.get('/api/v1/chat/course-kb', { params: { courseId } })
+// 仅使用正式课程 ID，课程归属和知识库绑定由服务端统一校验。
+export async function listCourses() {
+  const res = await request.get('/api/v1/chat/available-courses')
+  if (res.code !== 200 || !Array.isArray(res.data)) {
+    throw new Error(res.msg || '课程列表加载失败')
+  }
+  return res.data
 }
 
 /** 6.9 删除历史会话（逻辑删除，服务端校验归属） */
@@ -83,11 +76,9 @@ export function switchSessionCourseKb(sessionId, courseId) {
   })
 }
 
-export { listSelectedCourses as listCourses } from '@/api/v1/courses'
-
 /**
- * 学生在读课程（按入班记录 class_member 取）。
- * AI 对话页的「课程」下拉用它：入班即可见，不依赖教师自建课 + 学生选课两个前置动作。
- * 返回 { total, list:[{ courseId, courseName, teacherName, classId, ... }] }。
+ * 学生课程列表的兼容别名。
+ * listCourses 已统一走 /chat/available-courses（按入班/任课授权，附 kbId 与 hasChunks），
+ * 这里保留旧名字，避免其它页面的历史引用失效。
  */
-export { listCourses as listStudentCourses } from '@/api/v1/courseGuide'
+export { listCourses as listStudentCourses }

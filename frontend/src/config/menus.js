@@ -15,7 +15,7 @@ const student = {
   groups: [
     {
       key: 'my-courses', title: '我的课程', icon: 'book', tag: '—',
-      desc: '查看已加入班级的开课课程，以及你在每门课程中的学习数据。',
+      desc: '查看班级课程的学习进度和自主选修的课程详情。',
       features: []
     },
     {

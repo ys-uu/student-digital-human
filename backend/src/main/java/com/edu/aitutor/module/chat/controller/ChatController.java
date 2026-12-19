@@ -8,6 +8,7 @@ import com.edu.aitutor.module.chat.dto.AvatarConfigUpdateRequest;
 import com.edu.aitutor.module.chat.dto.ChatSessionCreateRequest;
 import com.edu.aitutor.module.chat.dto.FeedbackRequest;
 import com.edu.aitutor.module.chat.dto.SwitchCourseKbRequest;
+import com.edu.aitutor.module.chat.mapper.CourseKnowledgeBaseMapper.CourseOption;
 import com.edu.aitutor.module.chat.service.ChatService;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -121,19 +123,15 @@ public class ChatController {
 
     // ==================== 6.7 课程对应的知识库 ====================
 
-    /**
-     * 查询课程挂载的课程知识库。
-     *
-     * <p>前端新建会话时需要把 kbId 一并提交，才能让 AI 检索到资料；
-     * 但课程列表接口里不含 kbId，且课程 id 与知识库 id 并非同一套编号
-     * （例如课程 2 对应知识库 3），因此需要这个接口做映射。</p>
-     *
-     * <p>返回 {@code null} 表示该课程还没有建知识库，前端应退化为通用问答。</p>
-     */
+    @GetMapping("/chat/available-courses")
+    public Result<List<CourseOption>> availableCourses() {
+        return Result.success(chatService.availableCourses(SecurityUtils.currentUserId()));
+    }
+
     @GetMapping("/chat/course-kb")
     public Result<Map<String, Object>> courseKb(
             @RequestParam @Positive(message = "courseId 必须为正整数") Long courseId) {
-        return Result.success(chatService.findCourseKb(courseId));
+        return Result.success(chatService.findCourseKb(SecurityUtils.currentUserId(), courseId));
     }
 
     // ==================== 6.8 对话中切换课程知识库 ====================

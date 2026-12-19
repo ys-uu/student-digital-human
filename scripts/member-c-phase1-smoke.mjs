@@ -81,10 +81,11 @@ const imported = await audit('批量导入题目', 'POST', '/teacher/questions/b
   questions: [
     { question_type: 5, difficulty: 2, content: subjectiveName, answer: privateText, analysis: privateText },
     { ...choice, content: disposableName },
+    { ...choice, content: '同类练习 ' + run },
     { ...choice, content: '校验拒绝项', answer: 'Z' }
   ]
 }, { hidesParams: true })
-assert.equal(imported.success_count, 2)
+assert.equal(imported.success_count, 3)
 assert.equal(imported.fail_count, 1)
 
 const bank = (await good(bankPath, { token: teacher })).list
@@ -123,7 +124,13 @@ await audit('记录作答', 'POST', answerPath, student,
 const restoredHomework = await good(`/homeworks/${homework.id}`, { token: student })
 const restoredAnswer = restoredHomework.questions.find(item => item.question_id === objective)
 assert.equal(restoredAnswer.user_answer, privateText)
-assert.equal(restoredAnswer.is_correct, null)
+// HomeworkViews.Item omits null fields. A draft must not reveal grading or solutions.
+assert.equal(restoredHomework.questions.length, 2)
+for (const item of restoredHomework.questions) {
+  for (const field of ['is_correct', 'awarded_score', 'answer', 'analysis']) {
+    assert.equal(item[field] ?? null, null, 'Unexpected draft field: ' + field)
+  }
+}
 
 const submitPath = `/homeworks/submissions/${submissionId}/submit`
 const submitForm = { answers: [
@@ -133,6 +140,10 @@ const submitForm = { answers: [
 const pending = await audit('提交作业', 'POST', submitPath, student, submitForm, { hidesParams: true })
 assert.equal(pending.grade_status, 0)
 assert.equal(pending.total_score, null)
+const statsPath = `/teacher/homeworks/${homework.id}/stats`
+const beforeGrade = await good(statsPath, { token: teacher })
+assert.equal(beforeGrade.distribution.reduce((sum, band) => sum + band.count, 0), 0)
+assert.equal(beforeGrade.avg_score, null)
 const submittedHomework = await good(`/homeworks/${homework.id}`, { token: student })
 const judged = submittedHomework.questions.find(item => item.question_id === objective)
 assert.equal(judged.user_answer, 'B')
@@ -147,6 +158,10 @@ assert.equal(studentScore.total_score, 7)
 const stats = await good(`/teacher/homeworks/${homework.id}/stats`, { token: teacher })
 assert.equal(stats.submitted, 1)
 assert.equal(stats.avg_score, 7)
+assert.deepEqual(stats.distribution.map(band => band.count), [1, 0, 0, 0, 0])
+assert.deepEqual(stats.question_rates.map(q => [q.question_id, q.correct, q.judged, q.correct_rate]),
+  [[objective, 0, 1, 0], [subjective, 0, 0, null]])
+assert.equal((await request(statsPath, { token: student })).status, 403)
 
 const wrong = (await good('/wrong-book?page_size=100', { token: student })).list.find(item => item.question_id === objective)
 assert.ok(wrong)
@@ -158,6 +173,78 @@ const mastered = await good('/wrong-book?mastery_status=2&page_size=100', { toke
 assert.ok(mastered.list.some(item => item.id === wrong.id && item.mastery_status === 2))
 await audit('删除题目', 'DELETE', `/teacher/questions/${objective}`, teacher, undefined, { status: 0 })
 
+const topics = await good('/wrong-book/topics', { token: student })
+assert.ok(topics.some(topic => String(topic.id) === String(kpId)))
+const topicPath = '/wrong-book?kp_id=' + kpId
+const byTopic = await good(topicPath, { token: student })
+assert.ok(byTopic.list.some(row => row.id === wrong.id))
+assert.ok(byTopic.list.every(row => String(row.kp_id) === String(kpId)))
+assert.equal((await good('/wrong-book/stats?kp_id=' + kpId, { token: student })).total, byTopic.total)
+assert.equal((await good('/wrong-book?kp_id=99999999', { token: student })).total, 0)
+const base = '/questions/' + objective
+const practice = (id, answer, token = student) => ({
+  token, method: 'POST', json: { question_id: id, user_answer: answer }
+})
+const retry = await good(base + '/retry', { token: student })
+assert.equal(retry[0].question_id, objective)
+assert.ok(!('answer' in retry[0]) && !('analysis' in retry[0]))
+const similar = await good(base + '/similar?limit=5', { token: student })
+const target = question('同类练习 ' + run)
+assert.ok(similar.list.some(q => q.question_id === target))
+assert.ok(similar.list.every(q => q.question_id !== objective && !('answer' in q) && !('analysis' in q)))
+assert.notEqual((await request(base + '/similar', { token: outsider })).payload.code, 200)
+assert.notEqual((await request(base + '/practice', practice(target, 'A', outsider))).payload.code, 200)
+assert.notEqual((await request(base + '/practice', practice(subjective, 'A'))).payload.code, 200)
+assert.notEqual((await request(base + '/practice', practice(objective, ' '))).payload.code, 200)
+// A newly assigned question must stop being available even if it was already recommended.
+const reserved = await good('/homeworks', { token: teacher, method: 'POST', json: {
+  ...homeworkForm, title: '待交作业保护 ' + run,
+  questions: [{ question_id: target, score: 5, sort_order: 1 }]
+} })
+try {
+  const protectedList = await good(base + '/similar', { token: student })
+  assert.ok(protectedList.list.every(q => q.question_id !== target))
+  assert.equal((await request(base + '/practice', practice(target, 'A'))).payload.code, 1005)
+} finally {
+  await good('/teacher/homeworks/' + reserved.id, { token: teacher, method: 'DELETE' })
+}
+const answerPractice = (id, answer) => audit('提交错题练习', 'POST', base + '/practice', student,
+  practice(id, answer).json, { hidesParams: true })
+const incorrect = await answerPractice(objective, 'B')
+assert.equal(incorrect.correct, false)
+assert.equal(incorrect.answer, 'A')
+const refreshed = (await good(topicPath + '&mastery_status=0', { token: student })).list.find(row => row.id === wrong.id)
+assert.equal(refreshed.wrong_count, wrong.wrong_count + 1)
+assert.equal((await answerPractice(objective, 'A')).correct, true)
+assert.ok((await good(topicPath + '&mastery_status=2', { token: student })).list.some(row => row.id === wrong.id))
+assert.equal((await answerPractice(target, 'B')).correct, false)
+assert.ok((await good(topicPath + '&mastery_status=0', { token: student })).list.some(row => row.question_id === target))
+assert.deepEqual(await good(statsPath, { token: teacher }), stats)
+console.log('PASS: topic filters, retry, similar practice, scope, mastery and independent grade statistics.')
+const second = await login('S2024002')
+const otherId = (await good(startPath, { token: second, method: 'POST' })).submission_id
+await good(`/homeworks/submissions/${otherId}/submit`, {
+  token: second, method: 'POST', json: { answers: [
+    { question_id: objective, user_answer: 'A' }, { question_id: subjective, user_answer: '第二份简答' }
+  ] }
+})
+const mixed = await good(statsPath, { token: teacher })
+assert.equal(mixed.submitted, 2)
+assert.equal(mixed.avg_score, 7)
+assert.deepEqual(mixed.distribution, stats.distribution)
+assert.equal(mixed.question_rates[0].correct_rate, 50)
+assert.equal(mixed.question_rates[0].judged, 2)
+for (const points of [5, 8]) {
+  await good(`/homeworks/submissions/${otherId}/grade`, {
+    token: teacher, method: 'PATCH', json: { subjective_score: points, total_score: points + 4 }
+  })
+  const updated = await good(statsPath, { token: teacher })
+  assert.deepEqual(updated.distribution.map(b => b.count),
+    points === 5 ? [1, 0, 1, 0, 0] : [1, 0, 0, 0, 1])
+  assert.equal(updated.avg_score, (11 + points) / 2)
+  assert.deepEqual(updated.question_rates, mixed.question_rates)
+}
+console.log('PASS: mixed grading, two students, grade updates, 50% correct and full marks.')
 for (const row of writes) {
   let operation
   for (let attempt = 0; attempt < 10; attempt++) {
@@ -180,6 +267,6 @@ for (const row of writes) {
   assert.ok(runtime.lines.some(line => expected.test(line)), row.title + ': missing runtime entry')
   assert.ok(runtime.lines.every(line => !line.includes(privateText)))
 }
-assert.equal(new Set(writes.map(item => item.title)).size, 12)
+assert.equal(new Set(writes.map(item => item.title)).size, 13)
 console.log('PASS: Draft, hand-in, grading, score, wrong book and review status.')
-console.log('PASS: ' + writes.length + ' requests across 12 audited write actions, with trace correlation and sensitive payload checks.')
+console.log('PASS: ' + writes.length + ' requests across 13 audited write actions, with trace correlation and sensitive payload checks.')

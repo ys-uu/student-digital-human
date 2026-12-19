@@ -104,7 +104,9 @@ public interface HomeworkSubmissionMapper {
             select count(*) as submitted,
                    (select count(*) from class_member cm where cm.class_id = #{classId}
                     and cm.member_type = 1 and cm.is_deleted = 0) as total,
-                   avg(s.total_score) as avg_score, max(s.total_score) as max_score, min(s.total_score) as min_score
+                   avg(case when s.grade_status in (1,2) then s.total_score end) as avg_score,
+                   max(case when s.grade_status in (1,2) then s.total_score end) as max_score,
+                   min(case when s.grade_status in (1,2) then s.total_score end) as min_score
             from homework_submission s
             where s.homework_id = #{id} and s.is_deleted = 0 and s.submit_status >= 2
             """)
@@ -123,9 +125,14 @@ public interface HomeworkSubmissionMapper {
             ) latest on latest.latest_id = a.id
             where a.is_correct in (0, 1, 2)
             group by a.question_id
-            having sum(case when a.is_correct in (0, 2) then 1 else 0 end) > 0
             order by 1.0 * sum(case when a.is_correct in (0, 2) then 1 else 0 end) / count(*) desc, a.question_id
-            limit 5
             """)
-    List<ErrorCount> topErrors(long id);
+    List<ErrorCount> judgedCounts(long id);
+
+    @Select("""
+            select total_score from homework_submission
+            where homework_id = #{id} and is_deleted = 0 and submit_status in (2,3)
+              and grade_status in (1,2) and total_score is not null
+            """)
+    List<BigDecimal> finalScores(long id);
 }

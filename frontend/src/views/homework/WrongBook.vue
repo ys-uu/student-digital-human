@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <main class="hw-workspace">
     <div class="hw-container narrow">
       <RouterLink class="es-back hw-back" to="/homework">← 返回作业列表</RouterLink>
@@ -13,6 +13,11 @@
       </header>
       <section class="hw-panel">
         <div class="hw-toolbar">
+          <span id="topic-filter">知识点</span>
+          <el-select v-model="kp" aria-labelledby="topic-filter" filterable style="width: min(100%, 285px)" @change="changeFilter">
+            <el-option label="全部知识点" value="" />
+            <el-option v-for="topic in topics" :key="topic.id" :label="topic.label" :value="topic.id" />
+          </el-select>
           <span id="mastery-filter">掌握状态</span>
           <el-select v-model="mastery" aria-labelledby="mastery-filter" style="width: 145px" @change="changeFilter">
             <el-option label="全部" value="" />
@@ -29,10 +34,15 @@
             <span class="hw-muted">答错 {{ row.wrong_count }} 次</span>
           </div>
           <p class="hw-copy">{{ row.question_content }}</p>
-          <p class="hw-copy">上次答案 · {{ row.user_answer || '—' }}</p>
-          <p v-if="row.answer" class="hw-copy">参考答案 · {{ row.answer }}</p>
-          <p v-if="row.analysis" class="hw-copy">解析 · {{ row.analysis }}</p>
+          <details>
+            <summary>查看上次错答与解析</summary>
+            <p class="hw-copy">上次错答 · {{ row.user_answer || '—' }}</p>
+            <p v-if="row.answer" class="hw-copy">参考答案 · {{ row.answer }}</p>
+            <p v-if="row.analysis" class="hw-copy">解析 · {{ row.analysis }}</p>
+          </details>
           <div class="hw-toolbar">
+            <el-button type="primary" :disabled="busy || !canUpdate" @click="practice.open(row, false)">重做</el-button>
+            <el-button :disabled="busy || !canUpdate || !row.kp_id" @click="practice.open(row, true)">同类题</el-button>
             <el-select :model-value="row.mastery_status" aria-label="设置错题复习状态" size="small"
                        :disabled="busy || !canUpdate" class="mastery-select" @change="changeMastery(row, $event)">
               <el-option v-for="(label, index) in masteryLabels" :key="index" :label="label" :value="index" />
@@ -44,6 +54,7 @@
       </section>
     </div>
 
+    <PracticeDialog ref="practice" @saved="load" />
   </main>
 </template>
 
@@ -51,7 +62,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { backToConsole } from '@/utils/consoleNav'
-import { getWrongBook, getWrongStats, setWrongMastery } from '@/api/v1/homework'
+import PracticeDialog from './PracticeDialog.vue'
+import { getWrongTopics, getWrongBook, getWrongStats, setWrongMastery } from '@/api/v1/homework'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { homeworkData } from './shared'
@@ -67,6 +79,9 @@ const masteryLabels = ['待掌握', '复习中', '已掌握']
 const pageSize = 12
 const page = ref(1)
 const total = ref(0)
+const practice = ref(null)
+const kp = ref('')
+const topics = ref([])
 const mastery = ref('')
 const rows = ref([])
 const stats = ref(null)
@@ -80,9 +95,11 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [pageData, counts] = await Promise.all([
-      homeworkData(getWrongBook({ mastery_status: mastery.value === '' ? undefined : mastery.value, page: page.value, page_size: pageSize })),
-      homeworkData(getWrongStats())
+    const filters = { kp_id: kp.value || undefined }
+    const [pageData, counts, choices] = await Promise.all([
+      homeworkData(getWrongBook({ ...filters, mastery_status: mastery.value === '' ? undefined : mastery.value, page: page.value, page_size: pageSize })),
+      homeworkData(getWrongStats(filters)),
+      homeworkData(getWrongTopics())
     ])
     if (request !== listRequest) return
     if (page.value > 1 && !pageData.list.length) {
@@ -92,6 +109,7 @@ async function load() {
     rows.value = pageData.list
     total.value = pageData.total
     stats.value = counts
+    topics.value = choices
   } catch (cause) {
     if (request === listRequest) error.value = cause.message
   } finally {
@@ -123,5 +141,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+details { margin: 8px 0 14px; }
+summary { cursor: pointer; color: var(--muted); }
 .mastery-select { width: 130px; }
 </style>

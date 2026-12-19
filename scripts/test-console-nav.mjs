@@ -36,6 +36,7 @@ console.log('consoleNav 自测')
 
 t('合法分组：学生 guide', () => {
   assert.equal(validGroup('student', 'guide'), 'guide')
+  assert.equal(validGroup('student', 'my-courses'), 'my-courses')
 })
 t('合法分组：教师 hw', () => {
   assert.equal(validGroup('teacher', 'hw'), 'hw')

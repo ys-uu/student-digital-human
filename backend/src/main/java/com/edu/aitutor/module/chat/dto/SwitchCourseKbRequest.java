@@ -6,7 +6,7 @@ import lombok.Data;
  * 6.8 对话中切换课程知识库请求。
  *
  * <p>只收 courseId，<b>故意不收 kbId</b>：知识库由后端按课程反查
- * （{@code CourseKnowledgeBaseMapper.findKbIdByCourse}），
+ * （{@code CourseKnowledgeBaseMapper.findAvailable}），
  * 否则前端可以任意提交一个 kbId，越权挂到别人的私有知识库上。</p>
  */
 @Data

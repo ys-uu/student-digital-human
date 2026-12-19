@@ -69,7 +69,7 @@ public final class HomeworkViews {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Statistics(
             long submitted, long total, BigDecimal avgScore, BigDecimal maxScore, BigDecimal minScore,
-            List<TopError> topErrors
+            List<TopError> topErrors, List<ScoreBand> distribution, List<QuestionRate> questionRates
     ) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -84,4 +84,18 @@ public final class HomeworkViews {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record WrongStats(long total, long unmastered, long reviewing, long mastered) {}
+
+    public record ScoreBand(String label, long count) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record QuestionRate(String questionId, int sortOrder, long correct, long judged, BigDecimal correctRate) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record PracticeItem(String questionId, int questionType, int difficulty, String content,
+                               Object options, String kpName) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record PracticeResult(boolean correct, String answer, String analysis) {}
+
+    public record Topic(String id, String label) {}
 }

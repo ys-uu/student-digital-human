@@ -84,7 +84,7 @@ import {
   Star, ArrowRight, InfoFilled,
   Reading, EditPen, Trophy, Compass
 } from '@element-plus/icons-vue'
-import { createSession, getAvatarConfig, listCourses, getCourseKb } from '@/api/aiChatApi'
+import { createSession, getAvatarConfig, listCourses } from '@/api/aiChatApi'
 import { withAction } from '@/utils/trace'
 import { backToConsole } from '@/utils/consoleNav'
 import qAvatarDefault from '@/assets/avatar/digital-human-q.png'
@@ -138,7 +138,6 @@ const questionGroups = [
   }
 ]
 
-const hasCourse = computed(() => courses.value.length > 0)
 
 /** 数字人形象图：优先后端配置，否则用内置 Q 版形象 */
 const avatarImage = computed(() => {
@@ -146,23 +145,6 @@ const avatarImage = computed(() => {
   if (url && String(url).trim()) return String(url).trim()
   return qAvatarDefault
 })
-
-/**
- * 查询课程对应的知识库 ID。
- * 课程 id 与知识库 id 是两套独立编号，必须向服务端查询，不能假设二者相等。
- */
-async function resolveKbId(course) {
-  if (!course) return undefined
-  try {
-    const res = await getCourseKb(course.id)
-    if (res && res.code === 200) {
-      return res.data?.kbId || undefined
-    }
-  } catch (e) {
-    console.warn('[quick-ask] 课程知识库查询失败', e)
-  }
-  return undefined
-}
 
 async function loadMeta() {
   try {
@@ -175,8 +157,7 @@ async function loadMeta() {
     console.warn('[quick-ask] 形象配置加载失败', e)
   }
   try {
-    const list = await listCourses()
-    courses.value = Array.isArray(list) ? list : list?.list || []
+    courses.value = await listCourses()
   } catch (e) {
     console.warn('[quick-ask] 课程列表加载失败', e)
     courses.value = []
@@ -194,12 +175,9 @@ async function launch(question) {
   launching.value = true
   try {
     const course = courses.value[0]
-    // 先解析知识库 ID，再放进请求体（箭头函数内部不能用 await）
-    const kbId = await resolveKbId(course)
     const res = await withAction(() =>
       createSession({
         courseId: course?.id,
-        kbId,
         sceneType: 3,
         title: q.slice(0, 20)
       })

@@ -173,11 +173,25 @@ public class TeacherHomeworkService {
     public Statistics stats(long teacher, long homeworkId) {
         var row = access.teacher(homeworkId, teacher);
         var stat = submissions.statistics(homeworkId, row.classId());
-        List<TopError> errors = submissions.topErrors(homeworkId).stream()
+        var items = homework.items(homeworkId);
+        var counts = submissions.judgedCounts(homeworkId);
+        var byQuestion = counts.stream().collect(java.util.stream.Collectors.toMap(
+                HomeworkData.ErrorCount::questionId, e -> e));
+        var rates = items.stream().map(item -> {
+            var count = byQuestion.get(item.questionId());
+            long judged = count == null ? 0 : count.judgedCount();
+            long correct = count == null ? 0 : judged - count.wrongCount();
+            BigDecimal rate = judged == 0 ? null : BigDecimal.valueOf(correct * 100)
+                    .divide(BigDecimal.valueOf(judged), 1, RoundingMode.HALF_UP);
+            return new QuestionRate(id(item.questionId()), item.sortOrder(), correct, judged, rate);
+        }).toList();
+        var full = items.stream().map(HomeworkData.Item::score).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var bands = distribution(full, submissions.finalScores(homeworkId));
+        List<TopError> errors = counts.stream().filter(e -> e.wrongCount() > 0).limit(5)
                 .map(e -> new TopError(id(e.questionId()), e.wrongCount(), BigDecimal.valueOf(e.wrongCount() * 100)
                         .divide(BigDecimal.valueOf(e.judgedCount()), 1, RoundingMode.HALF_UP))).toList();
         BigDecimal average = stat.avgScore() == null ? null : stat.avgScore().setScale(1, RoundingMode.HALF_UP);
-        return new Statistics(stat.submitted(), stat.total(), average, stat.maxScore(), stat.minScore(), errors);
+        return new Statistics(stat.submitted(), stat.total(), average, stat.maxScore(), stat.minScore(), errors, bands, rates);
     }
 
     private HomeworkData.Submission requireSubmitted(long id) {
@@ -233,5 +247,23 @@ public class TeacherHomeworkService {
 
     private int guide(Choice choice) {
         return choice.requireGuide() == null ? 0 : choice.requireGuide();
+    }
+
+    static List<ScoreBand> distribution(BigDecimal full, List<BigDecimal> scores) {
+        int[] thresholds = {60, 70, 80, 90};
+        String[] labels = {"低于 60%", "60%–<70%", "70%–<80%", "80%–<90%", "90%–100%"};
+        long[] counts = new long[labels.length];
+        if (full.signum() > 0) {
+            for (BigDecimal score : scores) {
+                int band = 0;
+                while (band < thresholds.length &&
+                        score.movePointRight(2).compareTo(full.multiply(BigDecimal.valueOf(thresholds[band]))) >= 0) {
+                    band++;
+                }
+                counts[band]++;
+            }
+        }
+        return java.util.stream.IntStream.range(0, labels.length)
+                .mapToObj(i -> new ScoreBand(labels[i], counts[i])).toList();
     }
 }
