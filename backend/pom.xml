@@ -11,6 +11,8 @@
 	<groupId>com.edu</groupId>
 	<artifactId>aitutor</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
+	<packaging>jar</packaging>
+	<!-- 原 demo 子模块目录不存在，已移除 modules 声明；本工程源码直接在本模块编译 -->
 	<name/>
 	<description/>
 	<url/>
@@ -44,6 +46,31 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-websocket</artifactId>
+		</dependency>
+		<!-- AOP：Boot 4 已移除 spring-boot-starter-aop，改为直接依赖 spring-aop + aspectjweaver；
+		     版本分别由 spring-framework-bom 与 spring-boot-dependencies 统一管理 -->
+		<dependency>
+			<groupId>org.springframework</groupId>
+			<artifactId>spring-aop</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.aspectj</groupId>
+			<artifactId>aspectjweaver</artifactId>
+		</dependency>
+		<!-- MongoDB：私信消息文档存储（支持文本/图片/文件/音频多样化消息体） -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-mongodb</artifactId>
+		</dependency>
+		<!-- Kafka：数据大屏业务事件通知（教师动作即时驱动大屏刷新） -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-kafka</artifactId>
+		</dependency>
+
 		<!-- jdbc starter，提供DataSource自动装配（Boot4必须加） -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -83,18 +110,51 @@
 		</dependency>
 
 		<!-- 原生MyBatis（替代MP，Boot4可用，国内源稳定） -->
+
 		<dependency>
 			<groupId>org.mybatis.spring.boot</groupId>
 			<artifactId>mybatis-spring-boot-starter</artifactId>
-			<version>3.0.3</version>
+			<version>4.0.0</version>
 		</dependency>
 
-		<!-- BCrypt 密码加密 -->
+
+		<!-- Spring Security：全局 RBAC 鉴权（版本由 Boot parent 统一管理） -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+
+		<!-- BCrypt 密码加密（starter-security 已传递引入，保留显式声明以兼容现有用法） -->
 		<dependency>
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-crypto</artifactId>
 		</dependency>
 
+		<!-- MinIO 对象存储 SDK（S3 兼容，用于预签名 URL 与对象校验） -->
+		<dependency>
+			<groupId>io.minio</groupId>
+			<artifactId>minio</artifactId>
+			<version>8.5.17</version>
+		</dependency>
+
+		<!-- 阿里云号码认证服务（短信验证码）V1 SDK，坐标与版本经官方文档确认 -->
+		<dependency>
+			<groupId>com.aliyun</groupId>
+			<artifactId>aliyun-java-sdk-core</artifactId>
+			<version>4.6.1</version>
+		</dependency>
+		<dependency>
+			<groupId>com.aliyun</groupId>
+			<artifactId>aliyun-java-sdk-dypnsapi</artifactId>
+			<version>1.2.12</version>
+		</dependency>
+
+		<!-- Excel 批量导入：读取 .xlsx 用户名单并生成导入模板 -->
+		<dependency>
+			<groupId>com.alibaba</groupId>
+			<artifactId>easyexcel</artifactId>
+			<version>3.3.4</version>
+		</dependency>
 
 		<!-- test -->
 		<dependency>

@@ -1,15 +1,216 @@
 # ========= 本地开发配置模板 =========
-# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己本地数据库信息
-# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己本地数据库信息
-# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己本地数据库信息
-# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己本地数据库信息
-# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己本地数据库信息
+# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己的配置信息
+# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己的配置信息
+# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己的配置信息
+# 使用方法：复制此文件，重命名为 application-dev.yaml，修改为自己的配置信息
+
+
+# ========= JWT 签名密钥（HS256，至少 32 字节） =========
+# 冒号后的默认值仅用于本地开发（48 字节随机串）；生产/容器必须用环境变量注入强密钥。
+# 生成方式（PowerShell）：
+#   -join ((48..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
+jwt:
+  secret: ${JWT_SECRET:fJl0THRaK43QqlN5Eug1RnsWmi0nMV0w6a72GOMCtpQGEbcl}
+
+  # ---- 令牌有效期（毫秒），与 JwtUtil 内常量保持一致 ----
+  access-expiration-ms: 7200000
+  refresh-expiration-ms: 604800000
 
 spring:
+  # IDEA 的运行控制台不算真正的终端，Spring Boot 自动探测会判定“不支持颜色”，这里强制开启
+  output:
+    ansi:
+      enabled: always
   datasource:
-    url: jdbc:mysql://127.0.0.1:3307/aitutor?useUnicode=true&characterEncoding=utf8
-    username: root
+    url: jdbc:mysql://127.0.0.1:3307/ai_tutor?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_general_ci
+    username: 你的本地数据库账号
     password: 你的本地数据库密码
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6381
+      database: 0
+      timeout: 3000ms
+      lettuce:
+        shutdown-timeout: 100ms
+  # Kafka：数据大屏业务事件通知；容器已由 docker-compose 提供
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: ${KAFKA_GROUP_ID:dashboard-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
+      # 无已提交 offset 时从最早消息开始，保证首次启动即可收到刷新事件
+      auto-offset-reset: earliest
+  mongodb:
+    uri: "mongodb://你的MongoDB账号:你的MongoDB密码@127.0.0.1:27017/ai_tutor?authSource=admin"
 
 cors:
   allow-origins: http://localhost:5173,http://localhost:5174
+
+# refresh token cookie 安全开关：本地 HTTP 必须为 false，生产 HTTPS 环境改为 true
+auth:
+  refresh-cookie:
+    secure: false
+
+# MinIO 对象存储；凭证优先读环境变量，本地未设置时回退到开发默认值
+minio:
+  endpoint: http://localhost:9000
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  default-bucket: documents
+  presign-expiry: 600
+# 入库 Python 服务使用独立只读凭证（进程环境变量注入，不写入本文件）：
+#   MINIO_INGEST_ACCESS_KEY / MINIO_INGEST_SECRET_KEY 仅授予 documents 桶只读权限
+
+# 短信验证码：aliyun=阿里云号码认证（需填写下方真实凭证）；mock 类已停用
+sms:
+  provider: aliyun
+
+aliyun:
+  sms:
+    access-key-id: 你的AccessKeyId
+    access-key-secret: 你的AccessKeySecret
+    region-id: cn-hangzhou
+    endpoint: dypnsapi.aliyuncs.com
+    sign-name: 恒创联众
+    template-code: "100001"
+
+# 数据大屏演示数据模拟器：开启后每 5 秒产生模拟学习行为，使大屏实时指标持续变化。
+# 仅用于演示，默认关闭；需要演示时改为 true，并先执行 v1.4 生成 S2024 学生数据。
+dashboard:
+  demo-simulator: false
+
+# ========= 定时任务调度（Spring @Scheduled + ThreadPoolTaskScheduler） =========
+# 说明：单体架构下定时任务数量少，采用 @Scheduled；多实例/复杂调度再升级 Quartz / XXL-JOB。
+# enabled=false 时整个调度关闭（SchedulingConfig 上的 @ConditionalOnProperty）。
+aitutor:
+  # 用户激活制：管理员新增/批量导入时未指定初始密码，统一使用该默认值；
+  # 学生/教师激活时必须输入初始密码，再设置自己的新密码。
+  activation:
+    default-initial-password: ${ACTIVATION_DEFAULT_PASSWORD:Aitutor@123456}
+  scheduling:
+    enabled: true
+    # 调度线程池大小：默认 Spring 为单线程，慢任务会阻塞其它任务
+    pool-size: 2
+    thread-name-prefix: aitutor-schedule-
+    # 停机时等待在跑任务结束的秒数
+    await-termination-seconds: 10
+    private-chat:
+      # 私信半开连接清理：上一轮结束后等待 fixed-delay 再执行，避免并发修改同一份本地连接表
+      stale-session-cleanup:
+        enabled: true
+        # 启动后首次执行延迟（毫秒）
+        initial-delay: 5000
+        # 上一轮结束后的等待间隔（毫秒）
+        fixed-delay: 15000
+  # Kafka 可用性探针：broker 持续不可达时升级为 ERROR + 告警，
+  # 避免客户端只有 WARN 刷屏、大屏实时链路断了却没人知道
+  kafka:
+    availability-check:
+      enabled: true
+      # 探测间隔：默认 30 秒
+      interval-ms: 30000
+      # 启动后首次探测延迟，避开启动阶段 Kafka 容器一起拉起时的抖动
+      initial-delay-ms: 15000
+      # 单次探测超时：秒级返回，不长时间占住调度线程
+      timeout-ms: 3000
+      # 连续失败几次才判定不可用，避免容器重启几秒被误报
+      failure-threshold: 2
+      # 已判定不可用期间，重复告警的间隔
+      alert-interval-ms: 300000
+  course-search:
+    # direct=应用事务提交后写 ES；canal=只由 Canal Kafka 消费者写 ES
+    sync-mode: ${AITUTOR_COURSE_SEARCH_SYNC_MODE:direct}
+    endpoint: ${AITUTOR_COURSE_SEARCH_ENDPOINT:http://localhost:9200}
+    index: ${AITUTOR_COURSE_SEARCH_INDEX:teacher-custom-course-v2}
+    embedding:
+      endpoint: ${AITUTOR_COURSE_SEARCH_EMBEDDING_ENDPOINT:http://localhost:8081}
+      model: ${AITUTOR_COURSE_SEARCH_EMBEDDING_MODEL:BAAI/bge-small-zh-v1.5}
+      dimensions: ${AITUTOR_COURSE_SEARCH_EMBEDDING_DIMENSIONS:512}
+    kafka:
+      topic: ${AITUTOR_COURSE_SEARCH_KAFKA_TOPIC:course.search.changes}
+      group-id: ${AITUTOR_COURSE_SEARCH_KAFKA_GROUP_ID:course-search-sync}
+  # ===== 知识库与内部接口（成员E） =====
+  internal:
+    # 服务间内部令牌：与顶层 internal.token 是同一个 INTERNAL_TOKEN，不要另配。
+    # docker-compose.yml 会把 INTERNAL_TOKEN 映射成入库容器的 AITUTOR_INTERNAL_TOKEN。
+    token: ${INTERNAL_TOKEN:请填写与ai-service/.env一致的48位随机串}
+  knowledge:
+    # Python 入库服务地址（docker compose 默认把容器 8000 映射到宿主 127.0.0.1:8010；
+    # 后端也容器化后改为 Docker 内部地址 http://ai-service:8000）
+    ai-service-base-url: ${AITUTOR_KNOWLEDGE_AI_SERVICE_URL:http://localhost:8010}
+    ingest-estimated-seconds: 60
+
+# ========= 反爬虫 / 接口频控（可选，不配置时使用代码内置默认值） =========
+# 修改后重启后端生效；阈值需结合校园 NAT、实际并发量调整。
+# anti-crawler:
+#   enabled: true
+#   add-security-headers: true
+#   rules:
+#     - name: auth
+#       paths: [/api/v1/auth/login, /api/v1/auth/register, /api/v1/auth/sms/code, /api/v1/auth/sms/login, /api/v1/auth/refresh]
+#       limit: 10
+#       window-seconds: 60
+#     - name: ai
+#       paths: [/api/v1/ai/**]
+#       limit: 30
+#       window-seconds: 60
+#     - name: api
+#       paths: [/api/**, /ws/**]
+#       limit: 300
+#       window-seconds: 60
+#   ban:
+#     enabled: true
+#     violation-threshold: 10
+#     violation-window-seconds: 300
+#     duration-seconds: 600
+#   user-agent:
+#     enabled: true
+#     block-empty: true
+#     blocked-keywords: [python-requests, python-urllib, scrapy, wget, curl/, httpclient, okhttp, go-http-client, java/, libwww-perl, phantomjs, headlesschrome, selenium, playwright, puppeteer, postmanruntime, insomnia]
+#   login:
+#     enabled: true
+#     max-failures: 5
+#     max-ip-failures: 30
+#     window-seconds: 900
+#     lock-seconds: 900
+
+# ========= 日志落盘目录 =========
+# 相对后端进程工作目录；团队约定在 backend 目录下启动，日志落 backend/logs。
+# 需要落到别处（如容器内 /app/logs）时设置环境变量 LOG_DIR，logback 与本配置共用该变量。
+logging:
+  file:
+    path: ${LOG_DIR:./logs}
+
+# ========= 写接口业务日志校验 =========
+# enabled：是否统计并检查写接口有没有输出业务日志；
+# enforce：缺失时是否直接返回 9999。事务在切面校验前已提交，生产开启会把
+#          「实际成功」的请求报成失败，因此只建议开发/测试置 true。
+log:
+  biz-check:
+    enabled: true
+    enforce: true
+
+# ========= 服务间内部接口凭证（接口文档 17.6 / 17.7） =========
+# /internal/** 仅供 Python AI 服务（ai-service）在容器内网调用，对外由 Nginx 一律返回 404。
+# 调用方必须带请求头 X-Internal-Token，值须与本配置完全一致，否则被 InternalTokenInterceptor 拒绝。
+#
+# 【必须与 ai-service 保持一致】
+#   ai-service/.env 中的 INTERNAL_TOKEN 必须填与下面 token 相同的值，否则 Python 侧调不通
+#   /internal/chat/sessions/{id}/context 与 /internal/chat/messages。
+#
+# 【未配置的后果】
+#   token 为空时服务端会直接拒绝所有 /internal/** 请求（记 ERROR 日志），
+#   不会退化为无鉴权的开放接口，但数字人 AI 答疑链路会不可用。
+#
+# 生成方式（PowerShell，48 位随机串）：
+#   -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
+internal:
+  token: ${INTERNAL_TOKEN:请填写与ai-service/.env一致的48位随机串}
+  # 上下文接口默认返回的最近消息条数上限，避免 token 预算失控
+  context-message-limit: 20

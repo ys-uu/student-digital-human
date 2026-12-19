@@ -1,0 +1,142 @@
+package com.edu.aitutor.module.course;
+
+import com.edu.aitutor.common.ErrorCode;
+import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.security.SecurityUtils;
+import com.edu.aitutor.module.course.CourseData.CustomCourse;
+import com.edu.aitutor.module.course.CourseData.CourseCursorPage;
+import com.edu.aitutor.module.course.CourseData.CourseSearchPage;
+import com.edu.aitutor.module.course.CourseData.NewCourse;
+import com.edu.aitutor.module.course.CourseData.Publication;
+import com.edu.aitutor.module.course.CourseData.PublishedCourse;
+import com.edu.aitutor.module.course.CourseData.Reaction;
+import com.edu.aitutor.module.course.CourseData.ReactionType;
+import com.edu.aitutor.module.course.CourseData.UpdateCourse;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1")
+public class CourseController {
+    private static final String TEACHER = "@ss.hasRole('teacher')";
+    private static final String STUDENT = "@ss.hasRole('student')";
+    private final CourseService courses;
+
+    public CourseController(CourseService courses) {
+        this.courses = courses;
+    }
+
+    @GetMapping("/student/custom-courses/recommendations")
+    @PreAuthorize(STUDENT)
+    public Result<List<PublishedCourse>> recommendations(@RequestParam(required = false) @Min(1) @Max(6) Integer subjectType) {
+        return Result.success(courses.recommendations(SecurityUtils.currentUserId(), subjectType));
+    }
+
+    @GetMapping("/student/custom-courses/search")
+    @PreAuthorize(STUDENT)
+    public Result<CourseSearchPage> searchPublishedCourses(@RequestParam @NotBlank @Size(max = 100) String keyword,
+                                                           @RequestParam(required = false) @Min(1) @Max(6) Integer subjectType,
+                                                           @RequestParam(defaultValue = "0") @Min(0) @Max(100) int page,
+                                                           @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return Result.success(courses.searchPublishedCourses(SecurityUtils.currentUserId(), keyword, subjectType, page, size));
+    }
+
+    @GetMapping("/student/custom-courses/search/cursor")
+    @PreAuthorize(STUDENT)
+    public Result<CourseCursorPage> searchPublishedCoursesAfter(
+            @RequestParam @NotBlank @Size(max = 100) String keyword,
+            @RequestParam(required = false) @Min(1) @Max(6) Integer subjectType,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(required = false) @Size(max = 8192) String cursor) {
+        return Result.success(courses.searchPublishedCoursesAfter(SecurityUtils.currentUserId(), keyword,
+                subjectType, size, cursor));
+    }
+
+    @DeleteMapping("/student/custom-courses/search/cursor")
+    @PreAuthorize(STUDENT)
+    public Result<Void> closePublishedCourseSearchCursor(@RequestParam @NotBlank @Size(max = 8192) String cursor) {
+        courses.closePublishedCourseSearchCursor(SecurityUtils.currentUserId(), cursor);
+        return Result.success(null);
+    }
+
+    @GetMapping("/student/custom-courses/suggestions")
+    @PreAuthorize(STUDENT)
+    public Result<List<String>> suggestPublishedCourses(@RequestParam @NotBlank @Size(max = 100) String keyword,
+                                                        @RequestParam(required = false) @Min(1) @Max(6) Integer subjectType) {
+        return Result.success(courses.suggestPublishedCourses(SecurityUtils.currentUserId(), keyword, subjectType));
+    }
+
+    @GetMapping("/student/custom-courses/{courseId}")
+    @PreAuthorize(STUDENT)
+    public Result<PublishedCourse> publishedCourse(@PathVariable @Positive long courseId) {
+        return Result.success(courses.publishedCourse(SecurityUtils.currentUserId(), courseId));
+    }
+
+    @GetMapping("/student/custom-courses/selected")
+    @PreAuthorize(STUDENT)
+    public Result<List<PublishedCourse>> selectedCourses() {
+        return Result.success(courses.selectedCourses(SecurityUtils.currentUserId()));
+    }
+
+    @PutMapping("/student/custom-courses/{courseId}/reactions/{type}")
+    @PreAuthorize(STUDENT)
+    public Result<PublishedCourse> react(@PathVariable @Positive long courseId, @PathVariable ReactionType type,
+                                         @Valid @RequestBody Reaction reaction) {
+        return Result.success(courses.react(SecurityUtils.currentUserId(), courseId, type, reaction));
+    }
+
+    @PostMapping("/courses")
+    @PreAuthorize(TEACHER)
+    public Result<CustomCourse> create(@Valid @RequestBody NewCourse form) {
+        return Result.success(courses.create(SecurityUtils.currentUserId(), form));
+    }
+
+    @GetMapping("/teacher/custom-courses")
+    @PreAuthorize(TEACHER)
+    public Result<List<CustomCourse>> recentCustomCourses() {
+        return Result.success(courses.recentCustomCourses(SecurityUtils.currentUserId()));
+    }
+
+    @OperationLog(title = "编辑自建课程", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @PutMapping("/teacher/custom-courses/{courseId}")
+    @PreAuthorize(TEACHER)
+    public Result<CustomCourse> updateCustomCourse(@PathVariable @Positive long courseId,
+                                                    @Valid @RequestBody UpdateCourse form) {
+        return Result.success(courses.updateCustomCourse(SecurityUtils.currentUserId(), courseId, form));
+    }
+
+    @PutMapping("/teacher/custom-courses/{courseId}/publication")
+    @PreAuthorize(TEACHER)
+    public Result<CustomCourse> setPublication(@PathVariable @Positive long courseId,
+                                               @Valid @RequestBody Publication publication) {
+        return Result.success(courses.setPublication(SecurityUtils.currentUserId(), courseId, publication.published()));
+    }
+
+    @ExceptionHandler({HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class})
+    public Result<Void> invalidInput() {
+        return Result.error(ErrorCode.PARAM_ERROR, "请检查课程请求的参数格式和取值");
+    }
+}

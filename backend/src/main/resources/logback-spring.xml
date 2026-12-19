@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  日志落盘配置：
+  - CONSOLE     控制台输出，本地开发直接可见；
+  - FILE        全量日志（INFO 起），按天 + 单文件 50MB 滚动，保留 30 天；
+  - ERROR_FILE  仅 ERROR 级别，单独文件，排查问题直接看它，保留 90 天；
+  - ASYNC_FILE  可选异步包装（默认注释），切换方法见 FILE 下方的说明。
+  日志根目录默认 ./logs，相对后端进程工作目录；团队约定在 backend 目录下启动，
+  日志落 backend/logs。需要改到别处（如容器内）时设置环境变量 LOG_DIR 覆盖。
+  LogController 读取异常日志时使用同一配置项 logging.file.path。
+-->
+<configuration>
+    <!-- 引入 Boot 的日志默认定义，其中注册了 %clr 彩色转换器；不引入时自建配置里 %clr 会解析失败 -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <property name="LOG_PATH" value="${LOG_DIR:-./logs}"/>
+    <property name="APP_NAME" value="aitutor"/>
+    <!--
+      注册输出侧脱敏 converter，pattern 中用 %mask(%msg%n) 包裹正文。
+      两个坑（logback 1.5.38 实测，均有 LayoutProbe 复现）：
+        1. 属性名必须是 class，converterClass 已废弃，注册会失败；
+        2. 换行 %n 必须写在 %mask(...) 内部，写在外面会被当成普通文本输出字面量 "%n"，
+           日志于是「多条并成一行」。
+    -->
+    <conversionRule conversionWord="mask"
+                    class="com.edu.aitutor.framework.log.LogMaskingConverter"/>
+    <!-- 文件日志格式：时间 线程 [traceId] 级别 logger - 脱敏正文；traceId 取不到时输出 -（%X 的默认值语法是 %X{key:-default}，这里默认值就是 -） -->
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:--}] %-5level %logger{36} - %mask(%msg%n)"/>
+    <!-- 控制台专用：带颜色。文件仍用 LOG_PATTERN，避免把 ANSI 转义序列写进日志文件 -->
+    <property name="CONSOLE_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %clr([%thread]){faint} %clr([%X{traceId:--}]){magenta} %clr(%-5level){TRACE=blue,DEBUG=cyan,INFO=green,WARN=yellow,ERROR=boldRed} %clr(%logger{36}){cyan} - %mask(%msg%n)"/>
+
+    <!-- 统计业务日志条数，供写接口切面做“必须有业务日志”的校验；不影响日志本身输出 -->
+    <turboFilter class="com.edu.aitutor.framework.log.BizLogCounterFilter"/>
+
+    <!-- 控制台 -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>${CONSOLE_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 全量文件：按天 + 单文件大小滚动，保留 30 天 -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APP_NAME}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>2GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 错误日志单独文件：ThresholdFilter 只放行 ERROR 及以上 -->
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APP_NAME}-error.log</file>
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>ERROR</level>
+        </filter>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/${APP_NAME}-error.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>90</maxHistory>
+            <!-- 错误日志同样设置总量上限，避免长期运行无界增长（与全量日志 2GB 对齐） -->
+            <totalSizeCap>2GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!--
+      异步日志开关（默认关闭，当前直接使用上面的同步 FILE）：
+      切换步骤：
+        1. 取消下面 ASYNC_FILE 整段注释；
+        2. 把 root 里的 <appender-ref ref="FILE"/> 改成 <appender-ref ref="ASYNC_FILE"/>。
+      说明：
+        - ASYNC_FILE 只包装全量文件 FILE；ERROR_FILE 保持同步，避免关键错误在队列中丢失。
+        - AsyncAppender 入队时会快照线程名和 MDC，traceId 不会丢或串。
+        - queueSize 为队列容量；discardingThreshold=0 表示队列未满前不按级别丢弃；
+          neverBlock=false 表示队列满时阻塞业务线程而不是直接丢日志；
+          maxFlushTime 为关闭时等待队列落盘的最长毫秒数。
+    -->
+    <!--
+    <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>false</neverBlock>
+        <maxFlushTime>3000</maxFlushTime>
+        <appender-ref ref="FILE"/>
+    </appender>
+    -->
+
+
+    <!--
+      按需 DEBUG 开关（全局统一入口，默认关闭以保持 INFO 不刷屏）：
+      排查时取消对应注释、重启后端即可，用完记得注释回去。
+      - 只看某个模块的 SQL：把 logger 设到具体 mapper 包
+      - 看整个项目的 DEBUG：用根包 com.edu.aitutor
+    <logger name="com.edu.aitutor.module.dashboard.mapper" level="DEBUG"/>
+    <logger name="com.edu.aitutor" level="DEBUG"/>
+    -->
+
+
+    <!--
+      ERROR 阈值告警：60 秒窗口内出现 10 条 ERROR 即输出一条 WARN 告警，
+      两次告警间隔至少 5 分钟。告警 logger 名为 com.edu.aitutor.ERROR_ALERT，
+      外部通知系统可按该 logger 订阅；阈值通过下方参数调整。
+    -->
+    <appender name="ERROR_ALERT" class="com.edu.aitutor.framework.log.ErrorAlertAppender">
+        <windowSeconds>60</windowSeconds>
+        <threshold>10</threshold>
+        <cooldownSeconds>300</cooldownSeconds>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+        <!-- 切换异步日志：注释上一行 FILE，取消下一行注释，并同时取消上方 ASYNC_FILE 整段注释 -->
+        <!-- <appender-ref ref="ASYNC_FILE"/> -->
+        <appender-ref ref="ERROR_FILE"/>
+        <appender-ref ref="ERROR_ALERT"/>
+    </root>
+</configuration>

@@ -1,0 +1,431 @@
+# ============================================================
+# 本项目本地开发容器编排（v1.4）
+# 中间件：MySQL + MongoDB + Redis + MinIO + Qdrant + Embedding(Infinity) + Kafka + Nginx
+# 应用服务：Python ai-service（文档入库流水线）已纳入本文件；
+#           Java backend 仍由 IDE / java -jar 启动，后续容器化后再纳入。
+# 启动：在本文件所在目录执行 docker compose up -d
+# 停止：docker compose down（需同时清空数据卷才加 -v，请勿随意使用）
+# 说明：当前 Nginx 已按服务名预留路由，应用未启动时对应路径返回 502 属正常。
+# ============================================================
+services:
+  # -------- 关系型数据库：账号、课程、班级等强关系数据 --------
+  mysql:
+    image: mysql:8.0
+    container_name: aitutor-mysql
+    restart: unless-stopped
+    ports:
+      # 宿主 3306 被 Windows 服务 mysqlzt 占用，本项目 mysql 映射到 3307；容器内仍为 3306
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: "ai_tutor"
+      MYSQL_USER: "ai_tutor"
+      MYSQL_PASSWORD: "ai-tutor-local"
+      TZ: Asia/Shanghai
+    # 字符集与后端表定义保持一致
+    command:
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_general_ci
+      --default-authentication-plugin=mysql_native_password
+      --log-bin=mysql-bin
+      --binlog-format=ROW
+      --binlog-row-image=FULL
+      --server-id=1
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动（空数据卷）自动建库导表：清空数据卷后启用下一行，脚本位于 docs/sql/
+      # - ./docs/sql/ai_tutor.sql:/docker-entrypoint-initdb.d/ai_tutor.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p123456"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - aitutor-net
+
+  # -------- 文档型数据库：私信消息（含图片/音频/文件等媒体元数据） --------
+  # 选型理由：
+  #   1) 消息体结构随类型变化（文本/图片/文件/音频字段差异大），文档模型天然适配，
+  #      无需像 MySQL 那样加一堆可为空的列；
+  #   2) 单会话内按 seq 顺序追加、按区间查询，MongoDB 的复合索引完全胜任；
+  #   3) 消息量随时间线性增长，MongoDB 水平分片比 MySQL 分库分表更简单。
+  # 注意：媒体文件本体不放这里，仍存 MinIO；本库只存 URL 与元数据（行业标准做法）。
+  mongo:
+    image: mongo:7
+    container_name: aitutor-mongo
+    restart: unless-stopped
+    ports:
+      # 宿主 27017 若被占用可改左侧端口，后端 mongo.port 同步即可
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: "root"
+      MONGO_INITDB_ROOT_PASSWORD: "123456"
+      TZ: Asia/Shanghai
+    volumes:
+      - mongo-data:/data/db
+      # 仅在数据卷首次初始化时自动执行；已有数据卷需手动用 mongosh 执行该脚本
+      - ./docs/mongo/init-private-chat.js:/docker-entrypoint-initdb.d/init-private-chat.js:ro
+    healthcheck:
+      # 带认证的 ping，确保容器真正可服务而不只是进程活着
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - aitutor-net
+
+  # -------- 缓存 --------
+  redis:
+    image: redis:7-alpine
+    container_name: aitutor-redis
+    restart: unless-stopped
+    ports:
+      # 宿主 6379 被 Windows 服务 rediszt3 占用，本项目 redis 映射到 6381；容器内仍为 6379
+      - "6381:6379"
+    # AOF 持久化，重启容器后数据不丢；本地开发不设密码
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - aitutor-net
+
+  # -------- 对象存储 --------
+  # 说明：MinIO 官方社区镜像已于 2026 年归档、停止匿名拉取，改用 Chainguard 从
+  # MinIO 源码构建并持续维护的镜像（非 root，内置 mc 客户端），S3 API 完全兼容
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: aitutor-minio
+    restart: unless-stopped
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # 管理控制台
+    environment:
+      # 开发环境默认凭证（均为 8 位）；生产环境必须替换为强密码并改用 env 文件注入
+      MINIO_ROOT_USER: "minioadmin"
+      MINIO_ROOT_PASSWORD: "minioadmin"
+      TZ: Asia/Shanghai
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - aitutor-net
+
+  # 一次性任务：MinIO 就绪后创建业务桶，幂等可重复执行
+  # 复用 chainguard/minio 镜像（自带 mc 与 sh），通过覆盖 entrypoint 执行建桶
+  minio-init:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: aitutor-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 minioadmin minioadmin &&
+      mc mb --ignore-existing local/documents &&
+      mc mb --ignore-existing local/avatars &&
+      mc mb --ignore-existing local/chat-media &&
+      echo 'buckets ready' &&
+      exit 0;
+      "
+    restart: "no"
+    networks:
+      - aitutor-net
+
+  # -------- 向量库 --------
+  # 经华为云 SWR 的 ddn-k8s 同步代理拉取 Docker Hub 官方镜像，锁定稳定版 v1.18.2
+  qdrant:
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/qdrant/qdrant:v1.18.2
+    container_name: aitutor-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"  # HTTP REST
+      - "6334:6334"  # gRPC
+    volumes:
+      - qdrant-data:/qdrant/storage
+    healthcheck:
+      # 新版镜像不含 wget/curl，改用 bash 内置 /dev/tcp 发起 HTTP 检查
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q 'healthz check passed' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - aitutor-net
+
+  # -------- 已发布教师自建课程全文检索 --------
+  # 本机开发实例关闭 ES 安全认证，仅绑定回环地址；生产部署必须启用认证与 TLS。
+  elasticsearch:
+    image: aitutor-elasticsearch:8.17.3-ik
+    build:
+      context: ./docker/elasticsearch
+      args:
+        ELASTIC_VERSION: 8.17.3
+    container_name: aitutor-elasticsearch
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      TZ: Asia/Shanghai
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 30s
+    networks:
+      - aitutor-net
+
+  # -------- Embedding 向量化服务（本地自托管，零调用费） --------
+  # Infinity 提供 OpenAI 兼容接口；模型 bge-small-zh-v1.5（512 维，CPU 友好）
+  # 镜像经华为云 SWR 的 ddn-k8s 同步代理拉取（同一 Infinity，仅来源不同）
+  embedding:
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/michaelf34/infinity:latest
+    container_name: aitutor-embedding
+    restart: unless-stopped
+    ports:
+      - "8081:7997"
+    environment:
+      # 模型首次下载使用国内 Hugging Face 镜像，避免直连超时
+      HF_ENDPOINT: "https://hf-mirror.com"
+      # 下载完成后可设为 1，避免启动时检查不可达的 Hugging Face 主站
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-0}"
+      TZ: Asia/Shanghai
+    command: ["v2", "--model-id", "BAAI/bge-small-zh-v1.5", "--port", "7997"]
+    volumes:
+      # 镜像内 HF_HOME=/app/.cache/huggingface，卷须挂载到该路径才能持久化模型
+      - hf-cache:/app/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7997/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 120s   # 首次需下载模型，给足启动窗口
+    networks:
+      - aitutor-net
+
+  # -------- AI 服务（Python，文档入库流水线：MinIO -> 切片向量化 -> Qdrant -> 回调 Java） --------
+  # 同一镜像用 ROLE 参数区分两个进程（见 ai-service/Dockerfile）：
+  #   · 本服务（ai-service）：python -m ingest.server，文档入库流水线
+  #   · ai-service-sse      ：uvicorn app.main:app，前端 /api/v1/ai/** 的 SSE 答疑
+  # 日志走容器 stdout（docker compose logs -f ai-service）
+  # Java 后端在宿主机运行时，须把宿主端口（默认 8010）配置到后端 ai-service-base-url，
+  # 并通过环境变量 AITUTOR_JAVA_INTERNAL_BASE_URL 告知容器内服务回调宿主机后端的地址
+  # （宿主机后端换了端口时，启动前用环境变量覆盖为 http://host.docker.internal:<端口>）。
+  ai-service:
+    build:
+      context: ./ai-service
+      args:
+        # 入库流水线只用标准库，ROLE=ingest 仅用于健康检查路径
+        ROLE: ingest
+    image: aitutor-ai-service:local
+    container_name: aitutor-ai-service
+    restart: unless-stopped
+    ports:
+      # 只绑定回环地址，防止 /internal/** 暴露到局域网；宿主 8000 被占用时默认用 8010
+      - "127.0.0.1:${AI_SERVICE_PORT:-8010}:8000"
+    extra_hosts:
+      # 使容器可访问宿主机上的 Java 后端（Docker Desktop 自带，Linux 需显式声明）
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      minio:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      # 容器内监听 0.0.0.0:8000，与 Nginx 预留上游 ai-service:8000 一致
+      INGEST_HOST: 0.0.0.0
+      INGEST_PORT: "8000"
+      # 入库流水线用的令牌。复用 Java 端的同一个 INTERNAL_TOKEN：
+# 全队只需维护一个变量，避免多一个 AITUTOR_INTERNAL_TOKEN 漏配导致入库回调 401。
+      AITUTOR_INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-dev-internal-token-2026}
+      # Java 后端在宿主机时的回调地址；后端容器化后改为 http://backend:8080
+      AITUTOR_JAVA_INTERNAL_BASE_URL: ${AITUTOR_JAVA_INTERNAL_BASE_URL:-http://host.docker.internal:8080}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_INGEST_ACCESS_KEY: ${MINIO_INGEST_ACCESS_KEY:-minioadmin}
+      MINIO_INGEST_SECRET_KEY: ${MINIO_INGEST_SECRET_KEY:-minioadmin}
+      MINIO_INGEST_ALLOWED_BUCKETS: documents
+      AITUTOR_KNOWLEDGE_EMBEDDING_ENDPOINT: http://embedding:7997
+      AITUTOR_KNOWLEDGE_EMBEDDING_MODEL: BAAI/bge-small-zh-v1.5
+      AITUTOR_KNOWLEDGE_EMBEDDING_DIMENSIONS: "512"
+      AITUTOR_QDRANT_ENDPOINT: http://qdrant:6333
+      # 必须与 ai-service/.env 的 QDRANT_COLLECTION 一致（SSE 答疑读这个 collection）。
+      # 曾经两边一个写 chunks_bge_small_zh、一个读 knowledge_chunks，
+      # 导致「入库成功但答疑永远检索不到」，排查成本极高，这里统一为 knowledge_chunks。
+      AITUTOR_KNOWLEDGE_QDRANT_COLLECTION: ${QDRANT_COLLECTION:-knowledge_chunks}
+    networks:
+      - aitutor-net
+
+  # -------- AI 答疑服务（Python FastAPI，SSE 流式对话，接口文档 17.5.1） --------
+  # 与上面的入库流水线共用同一个镜像，靠 command 切成 uvicorn。
+  # 端口对外暴露在宿主 8000：前端 vite.config.js 的 /api/v1/ai 代理写死 localhost:8000，
+  # Nginx 侧 /api/v1/ai/ 也 proxy 到 ai-service:8000（服务名保持 ai-service 不改）。
+  ai-service-sse:
+    build:
+      context: ./ai-service
+      args:
+        # 让镜像 HEALTHCHECK 探测 /healthz 而不是入库服务的 /health
+        ROLE: sse
+    image: aitutor-ai-service:local
+    container_name: aitutor-ai-service-sse
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${AI_SERVICE_SSE_PORT:-8000}:8000"
+    extra_hosts:
+      # 容器内访问宿主机上的 Java 后端
+      - "host.docker.internal:host-gateway"
+    # 覆盖镜像 HEALTHCHECK：镜像里按 ROLE 区分探测路径，但 ROLE 会被下面 environment
+    # 的「同名份量」覆盖成 ingest（compose 里 environment 优先级高于 Dockerfile ENV），
+    # 结果容器一直去探 /health 报 unhealthy。这里直接写死答疑服务的 /healthz。
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      embedding:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      # 注意：app/config.py 用「变量名」读取（JWT_SECRET / LLM_API_KEY / INTERNAL_TOKEN），
+      # 不读 ai-service/.env（容器只 COPY 了 app/ 与 ingest/，没有 .env）。
+      # 这三个值必须与宿主机 application-dev.yaml、.env 保持一致。
+      JWT_SECRET: "${JWT_SECRET:?必须在工程根 .env 中配置 JWT_SECRET 且与 Java 一致}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?必须在工程根 .env 中配置 INTERNAL_TOKEN}"
+      LLM_API_KEY: "${LLM_API_KEY:?必须在工程根 .env 中配置 LLM_API_KEY}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com/v1}"
+      LLM_MODEL: "${LLM_MODEL:-deepseek-chat}"
+      # 容器网络内用服务名：redis 内部固定 6379（宿主映射的 6381 在容器内不可用）
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # Java 跑在宿主机 8080（后端尚未容器化）
+      JAVA_BASE_URL: "${JAVA_BASE_URL:-http://host.docker.internal:8080}"
+      # RAG：与入库流水线写同一个 collection，否则「入库成功但检索不到」
+      EMBEDDING_URL: http://embedding:7997
+      EMBEDDING_MODEL: BAAI/bge-small-zh-v1.5
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-knowledge_chunks}
+      RAG_ENABLED: "true"
+      RAG_TOP_K: "5"
+      RAG_SCORE_THRESHOLD: "0.5"
+      WEB_SEARCH_ENABLED: "false"
+    networks:
+      - aitutor-net
+
+  # -------- 消息队列 --------
+  # Kafka（KRaft 单节点，无需 ZooKeeper）；分别为容器内 Canal 和宿主机后端提供 listener。
+  # 镜像经 DaoCloud 公共代理拉取 Docker Hub 官方镜像。
+  kafka:
+    image: docker.m.daocloud.io/apache/kafka:3.8.1
+    container_name: aitutor-kafka
+    restart: unless-stopped
+    ports:
+      - "9092:9092"   # Kafka 客户端通信端口
+    environment:
+      TZ: Asia/Shanghai
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      # Kafka 镜像以 uid 1000 运行；挂载父目录 /tmp，避免子目录命名卷初始化后不可写。
+      - kafka-data:/tmp
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - aitutor-net
+
+  # -------- MySQL binlog -> Kafka：仅在 Canal 同步模式启用 --------
+  # 凭证由调用环境注入 CANAL_DB_USERNAME / CANAL_DB_PASSWORD；不在 Compose 中保存。
+  canal:
+    image: canal/canal-server:v1.1.7
+    container_name: aitutor-canal
+    restart: unless-stopped
+    profiles: ["canal"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      canal.serverMode: kafka
+      canal.destinations: example
+      canal.mq.servers: kafka:29092
+      canal.mq.topic: course.search.changes
+      canal.mq.flatMessage: "true"
+      canal.instance.master.address: mysql:3306
+      canal.instance.dbUsername: ${CANAL_DB_USERNAME:-}
+      canal.instance.dbPassword: ${CANAL_DB_PASSWORD:-}
+      canal.instance.connectionCharset: UTF-8
+      canal.instance.filter.regex: ai_tutor[.]teacher_custom_course,ai_tutor[.]sys_user
+      canal.instance.mysql.slaveId: "1235"
+      canal.instance.gtidon: "false"
+    volumes:
+      - canal-data:/home/admin/canal-server/conf/example
+    networks:
+      - aitutor-net
+
+  # -------- 统一入口 --------
+  # 宿主 80 被 IIS(W3SVC) 占用，开发环境映射 8090；生产环境映射 80
+  # 使用本地已有的 nginx:1.20（debian 基础，配置语法与 alpine 版一致）
+  nginx:
+    image: nginx:1.20
+    container_name: aitutor-nginx
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - aitutor-net
+
+# -------- 数据卷 --------
+volumes:
+  mysql-data:
+  mongo-data:
+  redis-data:
+  minio-data:
+  qdrant-data:
+  elasticsearch-data:
+  hf-cache:
+  kafka-data:
+  canal-data:
+
+# -------- 内部网络（服务间容器名互访） --------
+networks:
+  aitutor-net:
+    driver: bridge
