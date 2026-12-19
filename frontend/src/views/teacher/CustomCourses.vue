@@ -25,34 +25,45 @@
       <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
       <el-table v-loading="loading" :data="courses" row-key="id" empty-text="暂无自建课">
         <el-table-column prop="courseName" label="课程名称" min-width="150" />
+        <el-table-column label="课程号" width="140">
+          <template #default="{ row }">
+            <span class="course-code">{{ row.courseCode }}</span>
+            <el-button link type="primary" @click.stop="copyCourseCode(row.courseCode)">复制</el-button>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.publishedAt ? 'success' : 'info'" size="small">
+              {{ row.publishedAt ? '已发布' : '未发布' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="college" label="学院" min-width="110" />
         <el-table-column prop="credit" label="学分" width="65" />
         <el-table-column label="学科" min-width="80">
           <template #default="{ row }">{{ courseSubjects[row.subjectType - 1] }}</template>
         </el-table-column>
-        <el-table-column label="状态" min-width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.publishedAt ? 'success' : 'info'">{{ row.publishedAt ? '已发布' : '草稿' }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" min-width="230">
+        <el-table-column prop="chapterCount" label="章节" width="70" align="center" />
+        <el-table-column prop="knowledgePointCount" label="知识点" width="80" align="center" />
+        <el-table-column prop="classCount" label="班级" width="70" align="center" />
+        <el-table-column prop="studentCount" label="学生" width="70" align="center" />
+        <el-table-column label="操作" min-width="290">
           <template #default="{ row }">
             <div class="row-actions" @click.stop>
+              <el-button type="primary" link @click="goDetail(row)">班级与任务</el-button>
               <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
               <el-button type="primary" link @click="goKnowledge(row)">知识点维护</el-button>
-              <el-button v-if="!row.publishedAt" type="primary" link :loading="updating.has(row.id)" @click="updatePublication(row, true)">
-                发布给学生
-              </el-button>
-              <el-popconfirm v-else title="下架后，学生将无法查看该课程。确定下架？" @confirm="updatePublication(row, false)">
-                <template #reference>
-                  <el-button type="danger" link :loading="updating.has(row.id)">下架</el-button>
-                </template>
-              </el-popconfirm>
+              <el-button v-if="!row.publishedAt" type="success" link :loading="publishing.has(row.id)"
+                @click="togglePublication(row)">发布</el-button>
+              <el-button v-else type="warning" link :loading="publishing.has(row.id)"
+                @click="togglePublication(row)">下架</el-button>
             </div>
           </template>
         </el-table-column>
       </el-table>
-      <p class="table-tip">点击课程行可进入编辑界面；课程发布后学生才能看到。</p>
+      <p class="table-tip">
+        课程归属教师，每门课有唯一课程号：点击「发布」后课程进入学生端课程中心展示；学生可输入课程号或课程名称查找课程并申请加入其教学班，也可以在「班级与入班申请」中凭班级号申请加入。
+      </p>
     </section>
 
     <el-dialog v-model="open" :title="editId ? '编辑自建课' : '创建自建课'" width="min(500px, 94vw)" destroy-on-close
@@ -104,10 +115,10 @@ const courses = ref([])
 const open = ref(false)
 const editId = ref(null)
 const saving = ref(false)
+const publishing = reactive(new Set())
 const loading = ref(false)
 const listError = ref('')
 const formError = ref('')
-const updating = reactive(new Set())
 let lastSubmission
 
 async function loadCourses() {
@@ -150,8 +161,38 @@ function handleRowClick(row) {
 function goKnowledge(row) {
   router.push({
     path: '/teacher/knowledge-points',
-    query: { courseId: row.id, customCourse: 1 }
+    query: { courseId: row.id, customCourse: 1, group: 'kb' }
   })
+}
+
+function goDetail(row) {
+  router.push(`/teacher/custom-courses/${row.id}`)
+}
+
+async function togglePublication(row) {
+  if (publishing.has(row.id)) return
+  publishing.add(row.id)
+  try {
+    const published = !row.publishedAt
+    const updated = await setCoursePublication(row.id, published)
+    ElMessage.success(published ? '课程已发布，学生可在课程中心查看' : '课程已下架')
+    if (updated) Object.assign(row, updated)
+    await loadCourses()
+  } catch (error) {
+    ElMessage.error(enrollmentError(error))
+  } finally {
+    publishing.delete(row.id)
+  }
+}
+
+async function copyCourseCode(code) {
+  if (!code) return
+  try {
+    await navigator.clipboard.writeText(code)
+    ElMessage.success('课程号已复制：' + code)
+  } catch (e) {
+    ElMessage.warning('请手动复制课程号：' + code)
+  }
 }
 
 function newRequestId() {
@@ -175,10 +216,10 @@ async function save() {
   const payload = { ...form, courseName }
   try {
     if (editId.value) {
-      const updated = await updateCustomCourse(editId.value, payload)
+      await updateCustomCourse(editId.value, payload)
       open.value = false
       ElMessage.success('课程修改已保存')
-      courses.value = courses.value.map((item) => (item.id === updated.id ? updated : item))
+      await loadCourses()
     } else {
       const signature = JSON.stringify(payload)
       if (lastSubmission?.signature !== signature) lastSubmission = { signature, requestId: newRequestId() }
@@ -195,20 +236,6 @@ async function save() {
   }
 }
 
-async function updatePublication(course, published) {
-  if (updating.has(course.id)) return
-  updating.add(course.id)
-  try {
-    const updated = await setCoursePublication(course.id, published)
-    courses.value = courses.value.map((item) => item.id === updated.id ? updated : item)
-    ElMessage.success(published ? '已发布给学生' : '课程已下架')
-  } catch (error) {
-    ElMessage.error(enrollmentError(error))
-  } finally {
-    updating.delete(course.id)
-  }
-}
-
 onMounted(() => {
   loadCourses()
   for (const [target, fetchRows] of [[teaching, listTeachingCourses], [templates, listCourseTemplates], [colleges, listColleges]]) {
@@ -221,6 +248,7 @@ onMounted(() => {
 .course-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .course-heading h2 { margin: 0; }
 .form-error { color: var(--el-color-danger); }
+.course-code { font-weight: 600; letter-spacing: 0.5px; }
 .course-link { color: var(--el-color-primary); cursor: pointer; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .row-actions :deep(.el-button + .el-button) { margin-left: 0; }

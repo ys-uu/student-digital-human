@@ -43,6 +43,13 @@ export function listKnowledgePoints(courseId, params = {}, customCourse = false)
   })
 }
 
+// 手动新增单个知识点（挂到指定章节）
+export function addKnowledgePoint(courseId, data, customCourse = false) {
+  return request.post(`/api/v1/admin/knowledge-points/courses/${courseId}/knowledge-points`, data, {
+    params: { customCourse }
+  })
+}
+
 // 调整知识点标签与重要度（只传需要修改的字段）
 export function updateKnowledgePointTags(kpId, data) {
   return request.patch(`/api/v1/admin/knowledge-points/${kpId}/tags`, data)

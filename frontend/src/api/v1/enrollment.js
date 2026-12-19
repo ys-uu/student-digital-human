@@ -35,6 +35,9 @@ export const listStudentClasses = (params) => enrollmentRequest({ url: '/api/v1/
 export const requestJoin = (id) => enrollmentRequest({
   url: `/api/v1/student/classes/${id}/join-requests`, method: 'post'
 })
+export const joinClassByCode = (classCode) => enrollmentRequest({
+  url: '/api/v1/student/classes/join-by-code', method: 'post', data: { classCode }
+})
 export const listTeacherClasses = () => enrollmentRequest({ url: '/api/v1/teacher/classes' })
 export const listTeacherClassStudents = (id) => enrollmentRequest({ url: `/api/v1/teacher/classes/${id}/students` })
 export const getPendingSummary = () => enrollmentRequest({ url: '/api/v1/teacher/class-join-requests/summary' })

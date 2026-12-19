@@ -272,6 +272,20 @@ public class EnrollmentService {
         return RequestStatus.PENDING;
     }
 
+    /** 学生凭教师提供的班级号申请加入班级（班级归属自建课或开课记录均可） */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RequestStatus requestJoinByCode(String classCode, long studentId) {
+        String code = classCode == null ? "" : classCode.strip();
+        if (code.isEmpty()) {
+            throw invalid("请输入班级号");
+        }
+        Long classId = enrollment.classIdByCode(code);
+        if (classId == null) {
+            throw missing("班级号不存在或班级已停用");
+        }
+        return requestJoin(classId, studentId);
+    }
+
     @TransactionalEventListener
     public void notifyTeachers(JoinRequested event) {
         Map<String, Object> payload = Map.of(

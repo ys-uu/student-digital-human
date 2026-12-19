@@ -11,7 +11,16 @@
 
 .hw-container { max-width: 1120px; margin: 0 auto; }
 .hw-container.narrow { max-width: 940px; }
-.hw-back { color: var(--accent); font-size: 14px; text-decoration: none; }
+.hw-back {
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: none;
+}
 .hw-back:hover { text-decoration: underline; }
 .hw-header, .hw-panel {
   margin: 16px 0;

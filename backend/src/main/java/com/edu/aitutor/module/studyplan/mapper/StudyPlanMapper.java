@@ -18,9 +18,9 @@ import java.util.List;
 public interface StudyPlanMapper {
 
     /** 新建计划，回填自增主键 */
-    @Insert("insert into study_plan (user_id, course_id, plan_type, title, source_type, " +
+    @Insert("insert into study_plan (user_id, course_id, custom_course_id, plan_type, title, source_type, " +
             "start_date, end_date, status, progress, item_count, finished_count) " +
-            "values (#{userId}, #{courseId}, #{planType}, #{title}, #{sourceType}, " +
+            "values (#{userId}, #{courseId}, #{customCourseId}, #{planType}, #{title}, #{sourceType}, " +
             "#{startDate}, #{endDate}, #{status}, #{progress}, #{itemCount}, #{finishedCount})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(StudyPlan plan);
@@ -31,7 +31,8 @@ public interface StudyPlanMapper {
 
     /** 9.1 当前学生的计划列表（支持按课程/类型/状态过滤） */
     @Select("""
-            select sp.id as planId, sp.course_id as courseId, cc.course_name as courseName,
+            select sp.id as planId, sp.course_id as courseId,
+                   coalesce(cc.course_name, tcc.course_name) as courseName,
                    sp.plan_type as planType, sp.title, sp.source_type as sourceType,
                    sp.start_date as startDate, sp.end_date as endDate, sp.status, sp.progress,
                    sp.item_count as itemCount, sp.finished_count as finishedCount,
@@ -39,6 +40,7 @@ public interface StudyPlanMapper {
             from study_plan sp
             left join course c on c.id = sp.course_id and c.is_deleted = 0
             left join course_catalog cc on cc.id = c.catalog_id and cc.is_deleted = 0
+            left join teacher_custom_course tcc on tcc.id = sp.custom_course_id
             where sp.user_id = #{userId} and sp.is_deleted = 0
               and (#{courseId} is null or sp.course_id = #{courseId})
               and (#{planType} is null or sp.plan_type = #{planType})
@@ -80,4 +82,8 @@ public interface StudyPlanMapper {
             where c.id = #{courseId} and c.is_deleted = 0
             """)
     String selectCourseName(@Param("courseId") Long courseId);
+
+    /** 查教师自建课名称（计划关联自建课时展示用） */
+    @Select("select course_name from teacher_custom_course where id = #{customCourseId}")
+    String selectCustomCourseName(@Param("customCourseId") Long customCourseId);
 }

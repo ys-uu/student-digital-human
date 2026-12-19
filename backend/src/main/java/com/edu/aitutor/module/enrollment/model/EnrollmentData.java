@@ -65,6 +65,13 @@ public final class EnrollmentData {
     public record Account(String id, String userNo, String realName) {}
     public record ClassInfo(String id, String classCode, String className, int status, String ownerTeacherName, String college) {}
     public record TeacherClassView(String id, String classCode, String className, int studentCount) {}
+    /** 教师为自建课创建教学班：名称必填，学院缺省取课程所属学院 */
+    public record NewCustomClass(@NotBlank @Size(max = 50) String className,
+                                 @Size(max = 100) String college) {}
+    /** 自建课下的教学班：班级号用于学生凭号申请加入 */
+    public record CustomClassView(String id, String classCode, String className, long studentCount, long pendingCount) {}
+    /** 学生凭班级号申请入班 */
+    public record JoinByCode(@NotBlank @Size(max = 32) String classCode) {}
     public record CourseCatalogView(String id, String courseCode, String courseName, String college, BigDecimal credit,
                                     int courseCategory, Integer subjectType, String coverUrl, String intro, int status) {}
     public record Course(long catalogId, Long classId, Long teacherId, int status) {}

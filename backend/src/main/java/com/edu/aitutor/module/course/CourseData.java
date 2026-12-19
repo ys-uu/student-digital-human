@@ -26,8 +26,35 @@ public final class CourseData {
             @Size(max = 2000) String intro,
             @Positive Long sourceCatalogId) {}
 
-    public record CustomCourse(String id, String courseName, int subjectType, String college, BigDecimal credit,
-                               String intro, String sourceCatalogId, LocalDateTime createTime, LocalDateTime publishedAt) {}
+    public record CustomCourse(String id, String courseCode, String courseName, int subjectType, String college,
+                               BigDecimal credit, String intro, String sourceCatalogId, LocalDateTime createTime,
+                               LocalDateTime publishedAt) {}
+
+    /** 教师自建课列表项：附带课程号、章节、知识点、班级与学生统计，支撑「我教的课」与知识点维护联动 */
+    public record CustomCourseOverview(String id, String courseCode, String courseName, int subjectType,
+                                       String college, BigDecimal credit, String intro, String sourceCatalogId,
+                                       LocalDateTime createTime, LocalDateTime publishedAt, long chapterCount,
+                                       long knowledgePointCount, long classCount, long studentCount) {}
+
+    /** 学生查找教师自建课程的结果项：可按课程名称或课程号搜索到课程及其可申请班级 */
+    public record StudentCustomCourse(String courseId, String courseCode, String courseName, String teacherName,
+                                      String college, BigDecimal credit, String intro,
+                                      List<StudentCustomClass> classes) {}
+
+    /** 学生查找课程时携带的班级状态 */
+    public record StudentCustomClass(String id, String classCode, String className, String college, boolean joined,
+                                     com.edu.aitutor.module.enrollment.model.EnrollmentData.RequestStatus requestStatus,
+                                     boolean openForApplications) {}
+
+    /** 学生查找课程：课程行 */
+    public record StudentCustomCourseRow(String courseId, String courseCode, String courseName, String teacherName,
+                                         String college, BigDecimal credit, String intro) {}
+
+    /** 学生查找课程：班级行 */
+    public record StudentCustomClassRow(String courseId, String id, String classCode, String className, String college,
+                                        boolean joined,
+                                        com.edu.aitutor.module.enrollment.model.EnrollmentData.RequestStatus requestStatus,
+                                        boolean openForApplications) {}
 
     /** 编辑自建课：课程名称、学科必填，其余字段可空 */
     public record UpdateCourse(

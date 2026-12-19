@@ -61,7 +61,7 @@ public interface CourseGuideMapper {
             join course_catalog cc on cc.id = c.catalog_id and cc.is_deleted = 0
             left join class_info ci on ci.id = c.class_id and ci.is_deleted = 0
             left join sys_user u on u.id = c.teacher_id and u.is_deleted = 0
-            where c.id = #{courseId} and c.is_deleted = 0
+            where c.id = #{courseId} and c.is_deleted = 0 and c.status = 1
             """)
     CourseDetail findCourseDetail(@Param("courseId") long courseId);
 

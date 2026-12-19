@@ -99,6 +99,51 @@ public class KnowledgePointAdminService {
                 chapterId, keyword == null ? "" : keyword.trim());
     }
 
+    /** 手动新增单个知识点：校验章节归属与同章节重名，默认重要度 3、掌握阈值 60 */
+    public void addKnowledgePoint(long courseId, boolean customCourse, KnowledgePointCreateRequest request) {
+        requireCourseWritable(courseId, customCourse);
+        if (request == null || request.chapterId() == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择所属章节");
+        }
+        Long normalId = normalCourseId(courseId, customCourse);
+        Long customId = customCourseId(courseId, customCourse);
+        if (knowledgePointAdminMapper.findChapterId(normalId, customId, request.chapterId()) == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "所属章节不属于当前课程");
+        }
+        String kpName = trimToNull(request.kpName());
+        if (kpName == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "知识点名称不能为空");
+        }
+        if (kpName.length() > 100) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "知识点名称不能超过 100 个字符");
+        }
+        String kpCode = trimToNull(request.kpCode());
+        if (kpCode != null && kpCode.length() > 32) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "知识点编码不能超过 32 个字符");
+        }
+        int importance = request.importance() == null ? DEFAULT_IMPORTANCE : request.importance();
+        if (importance < 1 || importance > 5) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "重要度必须在 1～5 之间");
+        }
+        int threshold = request.masteryThreshold() == null ? DEFAULT_THRESHOLD : request.masteryThreshold();
+        if (threshold < 0 || threshold > 100) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "掌握阈值必须在 0～100 之间");
+        }
+        if (knowledgePointAdminMapper.countSameName(normalId, customId, request.chapterId(), kpName) > 0) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "该章节下已存在同名知识点");
+        }
+        int sortOrder = knowledgePointAdminMapper.maxSortOrder(normalId, customId, request.chapterId()) + 1;
+        knowledgePointAdminMapper.insertKnowledgePoint(normalId, customId, request.chapterId(), kpCode, kpName,
+                toFlag(request.isKey()), toFlag(request.isHard()), toFlag(request.isExamPoint()),
+                toFlag(request.isErrorProne()), importance, threshold, sortOrder);
+        log.info("手动新增知识点 courseId={} customCourse={} chapterId={} kpName={} operator={}",
+                courseId, customCourse, request.chapterId(), kpName, SecurityUtils.currentUserId());
+    }
+
+    private int toFlag(Boolean value) {
+        return Boolean.TRUE.equals(value) ? 1 : 0;
+    }
+
     /** 调整知识点标签与重要度（14.6），只更新传入的字段 */
     public void updateTags(long kpId, KnowledgePointTagUpdateRequest request) {
         KnowledgePointAdminMapper.KnowledgePointScope scope =

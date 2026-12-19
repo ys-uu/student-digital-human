@@ -15,7 +15,7 @@
 const GROUPS = {
   student: ['companion', 'guide', 'qa', 'homework', 'preview', 'class', 'exam', 'report'],
   teacher: ['kb', 'hw', 'plan', 'class'],
-  admin: ['course', 'plan', 'avatar', 'data', 'system']
+  admin: ['course', 'avatar', 'data', 'system']
 }
 
 /** 角色 → 工作台首页路径 */

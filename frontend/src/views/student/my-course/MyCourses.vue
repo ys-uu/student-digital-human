@@ -119,24 +119,44 @@
         </button>
       </div>
 
+      <!-- 未完成：按分类分列（对应学习日志上方的分类栏） -->
+      <div class="chipbar" v-if="activeTab === 'todo'">
+        <button
+          v-for="chip in todoChips"
+          :key="chip.key"
+          type="button"
+          class="chip"
+          :class="{ active: todoFilter === chip.key }"
+          @click="todoFilter = chip.key"
+        >
+          {{ chip.label }}
+          <em v-if="chip.count">{{ chip.count }}</em>
+        </button>
+      </div>
+
       <!-- 学习日志 -->
       <section v-show="activeTab === 'log'" class="panel">
+        <!-- 顶部四项：均针对当前登录学生在本课程内的数据 -->
         <div class="stat-strip">
           <div class="stat">
-            <span>累计学习时长</span>
+            <span>本课程学习时长</span>
             <b>{{ formatMinutes(detail.course?.studyMinutes) }}</b>
+            <small>近 7 天 {{ formatMinutes(detail.weekMinutes) }}</small>
           </div>
           <div class="stat">
-            <span>近 7 天学习</span>
-            <b>{{ formatMinutes(detail.weekMinutes) }}</b>
+            <span>我的学习计划</span>
+            <b class="primary">{{ planTotals.finished }}/{{ planTotals.total }}</b>
+            <small>共 {{ detail.plans?.length || 0 }} 个计划 · 完成 {{ planTotals.percent }}%</small>
           </div>
           <div class="stat">
-            <span>知识掌握度</span>
+            <span>我的作业提交</span>
+            <b class="primary">{{ homeworkTotals.submitted }}/{{ homeworkTotals.total }}</b>
+            <small>已提交 / 本课程作业总数</small>
+          </div>
+          <div class="stat">
+            <span>我的知识掌握度</span>
             <b class="primary">{{ detail.course?.masteryRate == null ? '暂无' : detail.course.masteryRate + '%' }}</b>
-          </div>
-          <div class="stat">
-            <span>记忆保持率</span>
-            <b class="primary">{{ detail.retention == null ? '暂无' : detail.retention + '%' }}</b>
+            <small>记忆保持率 {{ detail.retention == null ? '暂无' : detail.retention + '%' }}</small>
           </div>
         </div>
 
@@ -228,47 +248,64 @@
 
       <!-- 未完成 -->
       <section v-show="activeTab === 'todo'" class="panel">
-        <h3>未完成的学习任务</h3>
-
-        <template v-if="unfinishedGroups.length">
-          <div v-for="g in unfinishedGroups" :key="g.type" class="block type-block">
+        <template v-if="todoFilter !== 'homework'">
+          <h3>未完成的学习任务</h3>
+          <div v-for="g in visibleUnfinishedGroups" :key="g.type" class="block type-block">
             <h4 class="group-title">
               {{ g.label }}
               <em class="group-count">{{ g.plans.length }}</em>
             </h4>
             <table class="data-table">
               <thead>
-                <tr><th>计划</th><th>剩余任务</th><th>完成</th><th>进度</th></tr>
+                <tr><th>计划</th><th>剩余任务</th><th>完成</th><th>进度</th><th>操作</th></tr>
               </thead>
               <tbody>
-                <tr v-for="p in g.plans" :key="p.planId">
+                <tr
+                  v-for="p in g.plans"
+                  :key="p.planId"
+                  class="clickable-row"
+                  tabindex="0"
+                  @click="openPlanDetail(p.planId)"
+                  @keydown.enter="openPlanDetail(p.planId)"
+                >
                   <td class="ellipsis">{{ p.title }}</td>
                   <td>{{ Math.max((p.itemCount || 0) - (p.finishedCount || 0), 0) }}</td>
                   <td>{{ p.finishedCount }}/{{ p.itemCount }}</td>
                   <td>{{ p.progress || 0 }}%</td>
+                  <td><span class="row-link">查看详情</span></td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p v-if="!visibleUnfinishedGroups.length" class="empty-text">该课程的计划任务均已全部完成</p>
         </template>
-        <p v-else class="empty-text">该课程的计划任务均已全部完成</p>
 
-        <h3 class="gap">
-          未提交的作业
-          <em class="group-count" v-if="unsubmittedHomework.length">{{ unsubmittedHomework.length }}</em>
-        </h3>
-        <table v-if="unsubmittedHomework.length" class="data-table">
-          <thead>
-            <tr><th>作业</th><th>截止时间</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="h in unsubmittedHomework" :key="h.homeworkId">
-              <td class="ellipsis">{{ h.title }}</td>
-              <td>{{ formatTime(h.deadline) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="empty-text">该课程的作业均已提交</p>
+        <template v-if="todoFilter === 'all' || todoFilter === 'homework'">
+          <h3 class="gap">
+            未提交的作业
+            <em class="group-count" v-if="unsubmittedHomework.length">{{ unsubmittedHomework.length }}</em>
+          </h3>
+          <table v-if="unsubmittedHomework.length" class="data-table">
+            <thead>
+              <tr><th>作业</th><th>截止时间</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="h in unsubmittedHomework"
+                :key="h.homeworkId"
+                class="clickable-row"
+                tabindex="0"
+                @click="openHomeworkDetail(h.homeworkId)"
+                @keydown.enter="openHomeworkDetail(h.homeworkId)"
+              >
+                <td class="ellipsis">{{ h.title }}</td>
+                <td>{{ formatTime(h.deadline) }}</td>
+                <td><span class="row-link">去完成</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="empty-text">该课程的作业均已提交</p>
+        </template>
       </section>
 
       <!-- 成绩单 -->
@@ -300,9 +337,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listMyCourses, getMyCourseDetail } from '@/api/v1/myCourse'
+
+const router = useRouter()
 
 const loading = ref(false)
 const detailLoading = ref(false)
@@ -311,6 +351,30 @@ const selectedId = ref(null)
 const detail = reactive({})
 const activeTab = ref('log')
 const logFilter = ref('all')
+const todoFilter = ref('all')
+// 记住课程详情视图（课程、页签、筛选），从计划/作业详情返回时回到原来的“未完成”等页签
+const VIEW_STATE_KEY = 'student:my-courses:view'
+
+function saveViewState() {
+  try {
+    sessionStorage.setItem(VIEW_STATE_KEY, JSON.stringify({
+      courseId: selectedId.value ? Number(selectedId.value) : null,
+      activeTab: activeTab.value,
+      logFilter: logFilter.value,
+      todoFilter: todoFilter.value
+    }))
+  } catch (e) {
+    // 忽略存储不可用
+  }
+}
+
+function readViewState() {
+  try {
+    return JSON.parse(sessionStorage.getItem(VIEW_STATE_KEY) || 'null')
+  } catch (e) {
+    return null
+  }
+}
 
 const tabs = computed(() => [
   { key: 'log', label: '学习日志' },
@@ -333,6 +397,21 @@ const unfinishedPlans = computed(() => (detail.plans || []).filter((p) => (p.pro
 const unsubmittedHomework = computed(() => (detail.homework || []).filter((h) => (h.submitStatus || 0) === 0))
 const scoredHomework = computed(() => (detail.homework || []).filter((h) => h.totalScore != null))
 
+/** 本课程该学生的学习计划任务汇总 */
+const planTotals = computed(() => {
+  const plans = detail.plans || []
+  const total = plans.reduce((sum, p) => sum + Number(p.itemCount || 0), 0)
+  const finished = plans.reduce((sum, p) => sum + Number(p.finishedCount || 0), 0)
+  return { total, finished, percent: total ? Math.min(100, Math.round((finished * 100) / total)) : 0 }
+})
+
+/** 本课程该学生的作业提交汇总 */
+const homeworkTotals = computed(() => {
+  const homework = detail.homework || []
+  const submitted = homework.filter((h) => Number(h.submitStatus || 0) >= 1).length
+  return { total: homework.length, submitted }
+})
+
 /** 未完成任务按计划类型分组：预习 / 复习 / 备考，无数据的分组不展示 */
 const unfinishedGroups = computed(() =>
   [
@@ -343,6 +422,33 @@ const unfinishedGroups = computed(() =>
     .map((g) => ({ ...g, plans: unfinishedPlans.value.filter((p) => Number(p.planType) === g.type) }))
     .filter((g) => g.plans.length)
 )
+
+/** 未完成分类栏：全部 / 预习 / 复习 / 备考 / 作业 */
+const todoChips = computed(() => {
+  const countByType = (type) => unfinishedPlans.value.filter((p) => Number(p.planType) === type).length
+  return [
+    { key: 'all', label: '全部', count: unfinishedPlans.value.length + unsubmittedHomework.value.length },
+    { key: '1', label: '预习', count: countByType(1) },
+    { key: '2', label: '复习', count: countByType(2) },
+    { key: '3', label: '备考', count: countByType(3) },
+    { key: 'homework', label: '作业', count: unsubmittedHomework.value.length }
+  ]
+})
+
+const visibleUnfinishedGroups = computed(() => {
+  if (todoFilter.value === 'all' || todoFilter.value === 'homework') return unfinishedGroups.value
+  return unfinishedGroups.value.filter((g) => String(g.type) === todoFilter.value)
+})
+
+function openPlanDetail(planId) {
+  if (!planId) return
+  router.push(`/student/plans/${planId}`)
+}
+
+function openHomeworkDetail(homeworkId) {
+  if (!homeworkId) return
+  router.push(`/homework/${homeworkId}`)
+}
 
 function planPercent(c) {
   const total = Number(c.planItemCount || 0)
@@ -415,11 +521,12 @@ async function loadCourses() {
   }
 }
 
-async function openCourse(courseId) {
+async function openCourse(courseId, restore = null) {
   if (!courseId) return
   selectedId.value = courseId
-  activeTab.value = 'log'
-  logFilter.value = 'all'
+  activeTab.value = restore?.activeTab || 'log'
+  logFilter.value = restore?.logFilter || 'all'
+  todoFilter.value = restore?.todoFilter || 'all'
   detailLoading.value = true
   try {
     const res = await getMyCourseDetail(courseId)
@@ -443,7 +550,15 @@ function backToList() {
   Object.keys(detail).forEach((k) => delete detail[k])
 }
 
-onMounted(loadCourses)
+watch([selectedId, activeTab, logFilter, todoFilter], saveViewState)
+
+onMounted(async () => {
+  await loadCourses()
+  const saved = readViewState()
+  if (saved?.courseId && courses.value.some((c) => Number(c.courseId) === Number(saved.courseId))) {
+    await openCourse(Number(saved.courseId), saved)
+  }
+})
 </script>
 
 <style scoped>
@@ -608,6 +723,30 @@ onMounted(loadCourses)
   color: #8f9bab;
 }
 
+.stat small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #8f9bab;
+}
+
+.clickable-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.clickable-row:hover,
+.clickable-row:focus-visible {
+  background: #f2f7ff;
+  outline: none;
+}
+
+.row-link {
+  color: #2f6feb;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* ===== 详情：横幅 ===== */
 .course-hero {
   position: relative;
@@ -756,6 +895,17 @@ onMounted(loadCourses)
   border-color: #2f6feb;
   color: #2f6feb;
   background: #eef4ff;
+}
+
+.chip em {
+  margin-left: 4px;
+  font-style: normal;
+  font-size: 11px;
+  color: #8f9bab;
+}
+
+.chip.active em {
+  color: #2f6feb;
 }
 
 /* ===== 内容面板 ===== */

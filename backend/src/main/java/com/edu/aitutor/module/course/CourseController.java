@@ -4,6 +4,7 @@ import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.common.Result;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.course.CourseData.CustomCourse;
+import com.edu.aitutor.module.course.CourseData.CustomCourseOverview;
 import com.edu.aitutor.module.course.CourseData.CourseCursorPage;
 import com.edu.aitutor.module.course.CourseData.CourseSearchPage;
 import com.edu.aitutor.module.course.CourseData.NewCourse;
@@ -11,7 +12,10 @@ import com.edu.aitutor.module.course.CourseData.Publication;
 import com.edu.aitutor.module.course.CourseData.PublishedCourse;
 import com.edu.aitutor.module.course.CourseData.Reaction;
 import com.edu.aitutor.module.course.CourseData.ReactionType;
+import com.edu.aitutor.module.course.CourseData.StudentCustomCourse;
 import com.edu.aitutor.module.course.CourseData.UpdateCourse;
+import com.edu.aitutor.module.enrollment.model.EnrollmentData.CustomClassView;
+import com.edu.aitutor.module.enrollment.model.EnrollmentData.NewCustomClass;
 import com.edu.aitutor.framework.log.annotation.BusinessType;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
 import jakarta.validation.Valid;
@@ -88,6 +92,13 @@ public class CourseController {
         return Result.success(courses.suggestPublishedCourses(SecurityUtils.currentUserId(), keyword, subjectType));
     }
 
+    /** 学生按课程名称或课程号查找教师自建课程，并查看可申请加入的班级 */
+    @GetMapping("/student/custom-courses/discover")
+    @PreAuthorize(STUDENT)
+    public Result<List<StudentCustomCourse>> discoverCustomCourses(@RequestParam @NotBlank @Size(max = 100) String keyword) {
+        return Result.success(courses.discoverCustomCourses(SecurityUtils.currentUserId(), keyword));
+    }
+
     @GetMapping("/student/custom-courses/{courseId}")
     @PreAuthorize(STUDENT)
     public Result<PublishedCourse> publishedCourse(@PathVariable @Positive long courseId) {
@@ -115,8 +126,24 @@ public class CourseController {
 
     @GetMapping("/teacher/custom-courses")
     @PreAuthorize(TEACHER)
-    public Result<List<CustomCourse>> recentCustomCourses() {
+    public Result<List<CustomCourseOverview>> recentCustomCourses() {
         return Result.success(courses.recentCustomCourses(SecurityUtils.currentUserId()));
+    }
+
+    /** 自建课的教学班列表：教师通过班级组织学生、查看班级号与学生数 */
+    @GetMapping("/teacher/custom-courses/{courseId}/classes")
+    @PreAuthorize(TEACHER)
+    public Result<List<CustomClassView>> customCourseClasses(@PathVariable @Positive long courseId) {
+        return Result.success(courses.customCourseClasses(SecurityUtils.currentUserId(), courseId));
+    }
+
+    /** 为自建课创建教学班，自动生成班级号供学生凭号加入 */
+    @OperationLog(title = "创建教学班", businessType = BusinessType.INSERT)
+    @PostMapping("/teacher/custom-courses/{courseId}/classes")
+    @PreAuthorize(TEACHER)
+    public Result<CustomClassView> createCustomClass(@PathVariable @Positive long courseId,
+                                                     @Valid @RequestBody NewCustomClass form) {
+        return Result.success(courses.createCustomClass(SecurityUtils.currentUserId(), courseId, form));
     }
 
     @OperationLog(title = "编辑自建课程", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)

@@ -97,6 +97,13 @@ const router = createRouter({
       meta: { roles: ['teacher'] }
     },
     {
+      path: '/teacher/custom-courses/:courseId',
+      name: 'teacher-custom-course-detail',
+      component: () => import('@/views/teacher/CustomCourseDetail.vue'),
+      // 自建课详情：班级管理、知识点联动、按班级发布学习任务
+      meta: { roles: ['teacher'] }
+    },
+    {
       path: '/teacher/join-requests',
       name: 'teacher-enrollment',
       component: () => import('@/views/teacher/ClassJoinRequests.vue'),

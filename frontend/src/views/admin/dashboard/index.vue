@@ -42,7 +42,7 @@
 
       <section class="panel cell-trend">
         <div class="panel-head">
-          <span>学习行为趋势</span>
+          <span>学生活跃趋势</span>
           <em>近 {{ days }} 天</em>
         </div>
         <div class="panel-body">
@@ -50,40 +50,20 @@
         </div>
       </section>
 
-      <section class="panel cell-donut">
-        <div class="panel-head">
-          <span>知识掌握分布</span>
-          <em>全校</em>
-        </div>
-        <div class="panel-body">
-          <EChart :option="donutOption" />
-        </div>
-      </section>
-
       <section class="panel cell-rank">
         <div class="panel-head">
           <span>课程学习排行</span>
-          <em>有效时长</em>
+          <em>在学人数</em>
         </div>
         <div class="panel-body">
           <EChart :option="rankOption" />
         </div>
       </section>
 
-      <section class="panel cell-weak">
-        <div class="panel-head">
-          <span>薄弱知识点 Top 10</span>
-          <em>平均掌握度</em>
-        </div>
-        <div class="panel-body">
-          <EChart :option="weakOption" />
-        </div>
-      </section>
-
       <section class="panel cell-live">
         <div class="panel-head">
           <span>运营动态</span>
-          <em>注册 / 作业 / 通知</em>
+          <em>注册 / 开课 / 班级 / 入班</em>
         </div>
         <div class="panel-body scroll">
           <LiveFeed :events="overview.liveEvents" />
@@ -102,7 +82,6 @@
                 <th>班级</th>
                 <th>学生数</th>
                 <th>人均时长</th>
-                <th>平均掌握度</th>
               </tr>
             </thead>
             <tbody>
@@ -110,10 +89,9 @@
                 <td>{{ row.name }}</td>
                 <td>{{ row.students }}</td>
                 <td>{{ row.avgMinutes }} 分钟</td>
-                <td>{{ row.avgMastery }} 分</td>
               </tr>
               <tr v-if="!overview.classCompare.length">
-                <td colspan="4" class="empty">暂无数据</td>
+                <td colspan="3" class="empty">暂无数据</td>
               </tr>
             </tbody>
           </table>
@@ -169,10 +147,8 @@ const courseOptions = [
 function emptyOverview() {
   return {
     summary: {},
-    learningTrend: [],
-    masteryDistribution: [],
+    activeTrend: [],
     courseRanking: [],
-    weakPoints: [],
     classCompare: [],
     warnings: [],
     aiUsage: { sceneDistribution: [] },
@@ -189,13 +165,6 @@ const TOOLTIP = {
   backgroundColor: 'rgba(15, 23, 42, 0.94)',
   borderColor: 'rgba(56, 189, 248, 0.3)',
   textStyle: { color: '#E2E8F0', fontSize: 12 }
-}
-
-const masteryColors = {
-  薄弱: '#F87171',
-  一般: '#FBBF24',
-  良好: '#38BDF8',
-  优秀: '#34D399'
 }
 
 const metrics = computed(() => {
@@ -222,16 +191,7 @@ const metrics = computed(() => {
       hint: `注册学生 ${Number(s.registeredStudents || 0)}`
     },
     {
-      label: '今日作业提交率',
-      value: Number(s.homeworkSubmitRate || 0),
-      unit: '%',
-      decimals: 1,
-      hint: Number(s.homeworkExpectedToday || 0) > 0
-        ? `已交 ${Number(s.homeworkSubmittedToday || 0)} / 应交 ${Number(s.homeworkExpectedToday || 0)}`
-        : '今日暂无作业'
-    },
-    {
-      label: '待处理预警',
+      label: '预警学生数',
       value: Number(s.pendingWarnings || 0),
       unit: '人',
       hint: '需跟进学情'
@@ -240,10 +200,10 @@ const metrics = computed(() => {
 })
 
 const trendOption = computed(() => {
-  const list = overview.value.learningTrend || []
+  const list = overview.value.activeTrend || []
   return {
     backgroundColor: 'transparent',
-    grid: { left: 52, right: 52, top: 44, bottom: 32 },
+    grid: { left: 52, right: 24, top: 44, bottom: 32 },
     tooltip: { trigger: 'axis', ...TOOLTIP },
     legend: {
       top: 4,
@@ -263,26 +223,20 @@ const trendOption = computed(() => {
     yAxis: [
       {
         type: 'value',
-        name: '分钟',
+        name: '人',
+        minInterval: 1,
         nameTextStyle: { color: LABEL, fontSize: 11 },
         splitLine: { lineStyle: { color: SPLIT } },
-        axisLabel: { color: LABEL, fontSize: 11 }
-      },
-      {
-        type: 'value',
-        name: '次',
-        nameTextStyle: { color: LABEL, fontSize: 11 },
-        splitLine: { show: false },
         axisLabel: { color: LABEL, fontSize: 11 }
       }
     ],
     series: [
       {
-        name: '学习时长',
+        name: '活跃学生数',
         type: 'line',
         smooth: true,
         symbol: 'none',
-        data: list.map((i) => i.studyMinutes),
+        data: list.map((i) => i.activeStudents),
         lineStyle: { width: 2, color: '#38BDF8' },
         areaStyle: {
           color: {
@@ -299,42 +253,12 @@ const trendOption = computed(() => {
         }
       },
       {
-        name: '答疑次数',
+        name: '新增注册学生',
         type: 'line',
         smooth: true,
         symbol: 'none',
-        yAxisIndex: 1,
-        data: list.map((i) => i.qaCount),
+        data: list.map((i) => i.newStudents),
         lineStyle: { width: 2, color: '#34D399' }
-      }
-    ]
-  }
-})
-
-const donutOption = computed(() => {
-  const list = overview.value.masteryDistribution || []
-  return {
-    backgroundColor: 'transparent',
-    tooltip: { trigger: 'item', ...TOOLTIP, formatter: '{b}: {c} ({d}%)' },
-    legend: {
-      bottom: 0,
-      itemWidth: 10,
-      itemHeight: 10,
-      textStyle: { color: LABEL, fontSize: 12 }
-    },
-    series: [
-      {
-        type: 'pie',
-        radius: ['46%', '68%'],
-        center: ['50%', '42%'],
-        itemStyle: { borderColor: '#0F1A2B', borderWidth: 2 },
-        label: { color: '#CBD5E1', fontSize: 11, formatter: '{b}\n{d}%' },
-        labelLine: { lineStyle: { color: AXIS } },
-        data: list.map((item) => ({
-          name: item.name,
-          value: item.value,
-          itemStyle: { color: masteryColors[item.name] || '#38BDF8' }
-        }))
       }
     ]
   }
@@ -348,6 +272,7 @@ const rankOption = computed(() => {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, ...TOOLTIP },
     xAxis: {
       type: 'value',
+      minInterval: 1,
       splitLine: { lineStyle: { color: SPLIT } },
       axisLabel: { color: LABEL, fontSize: 11 }
     },
@@ -364,38 +289,7 @@ const rankOption = computed(() => {
         barWidth: 12,
         data: list.map((i) => i.value),
         itemStyle: { color: '#38BDF8', borderRadius: [0, 6, 6, 0] },
-        label: { show: true, position: 'right', color: LABEL, fontSize: 11 }
-      }
-    ]
-  }
-})
-
-const weakOption = computed(() => {
-  const list = [...(overview.value.weakPoints || [])].reverse()
-  return {
-    backgroundColor: 'transparent',
-    grid: { left: 104, right: 48, top: 8, bottom: 8 },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, ...TOOLTIP },
-    xAxis: {
-      type: 'value',
-      max: 100,
-      splitLine: { lineStyle: { color: SPLIT } },
-      axisLabel: { color: LABEL, fontSize: 11 }
-    },
-    yAxis: {
-      type: 'category',
-      data: list.map((i) => i.name),
-      axisLine: { lineStyle: { color: AXIS } },
-      axisTick: { show: false },
-      axisLabel: { color: LABEL, fontSize: 11 }
-    },
-    series: [
-      {
-        type: 'bar',
-        barWidth: 10,
-        data: list.map((i) => i.value),
-        itemStyle: { color: '#F87171', borderRadius: [0, 5, 5, 0] },
-        label: { show: true, position: 'right', color: LABEL, fontSize: 11 }
+        label: { show: true, position: 'right', color: LABEL, fontSize: 11, formatter: '{c} 人' }
       }
     ]
   }
@@ -601,7 +495,7 @@ onUnmounted(stopPolling)
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: 104px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-rows: 104px minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 14px;
   padding: 14px;
 }
@@ -609,7 +503,7 @@ onUnmounted(stopPolling)
 .metric-row {
   grid-column: span 12;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
   min-height: 0;
 }
@@ -618,15 +512,7 @@ onUnmounted(stopPolling)
   grid-column: span 8;
 }
 
-.cell-donut {
-  grid-column: span 4;
-}
-
 .cell-rank {
-  grid-column: span 4;
-}
-
-.cell-weak {
   grid-column: span 4;
 }
 
@@ -635,11 +521,11 @@ onUnmounted(stopPolling)
 }
 
 .cell-class {
-  grid-column: span 6;
+  grid-column: span 4;
 }
 
 .cell-warn {
-  grid-column: span 6;
+  grid-column: span 4;
 }
 
 .panel {

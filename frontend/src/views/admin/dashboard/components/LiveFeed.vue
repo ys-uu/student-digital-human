@@ -56,11 +56,15 @@ defineProps({
   background: #34d399;
 }
 
-.dot.homework {
+.dot.course {
+  background: #38bdf8;
+}
+
+.dot.class {
   background: #fbbf24;
 }
 
-.dot.notice {
+.dot.join {
   background: #a78bfa;
 }
 

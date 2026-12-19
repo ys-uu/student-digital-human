@@ -238,6 +238,20 @@ public interface KnowledgePointAdminMapper {
                    @Param("isErrorProne") Integer isErrorProne,
                    @Param("importance") Integer importance);
 
+    /** 按主键校验章节是否属于当前课程 */
+    @Select("""
+            <script>
+            select id from chapter where id = #{chapterId} and is_deleted = 0
+            <choose>
+              <when test='customCourseId != null'> and custom_course_id = #{customCourseId} and course_id is null</when>
+              <otherwise> and course_id = #{courseId} and custom_course_id is null</otherwise>
+            </choose>
+            </script>
+            """)
+    Long findChapterId(@Param("courseId") Long courseId,
+                       @Param("customCourseId") Long customCourseId,
+                       @Param("chapterId") long chapterId);
+
     record CourseOption(long courseId, String courseName, String className, String teacherName,
                         Long teacherId, boolean customCourse) {
     }

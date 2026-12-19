@@ -106,8 +106,50 @@
                 style="width: 100%"
               />
             </el-form-item>
-            <el-form-item label="知识点ID">
-              <el-input v-model="form.kpIds" placeholder="多个用逗号分隔，如 1,2,3" />
+            <el-form-item label="关联课程">
+              <el-select
+                v-model="form.courseKey"
+                clearable
+                filterable
+                :loading="kpLoading"
+                placeholder="可选，选择后任务将关联到该课程"
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="item in courseOptions"
+                  :key="item.key"
+                  :value="item.key"
+                  :label="item.label"
+                />
+              </el-select>
+              <p class="field-hint">可选择正式任课课程或自建课，选择后下方知识点只展示该课程的内容</p>
+            </el-form-item>
+            <el-form-item label="知识点">
+              <el-select
+                v-model="form.kpIds"
+                multiple
+                filterable
+                clearable
+                collapse-tags
+                collapse-tags-tooltip
+                :placeholder="kpLoading ? '知识点加载中…' : '可选，不选则不生成复习提醒'"
+                style="width: 100%"
+                :loading="kpLoading"
+              >
+                <el-option-group
+                  v-for="group in kpGroups"
+                  :key="group.label"
+                  :label="group.label"
+                >
+                  <el-option
+                    v-for="kp in group.options"
+                    :key="kp.id"
+                    :value="kp.id"
+                    :label="`${kp.chapterNo || ''} ${kp.kpName}`.trim()"
+                  />
+                </el-option-group>
+              </el-select>
+              <p class="field-hint">下拉选择课程下的知识点，可多选，也可不选（不选则仅创建计划、不生成记忆曲线提醒）</p>
             </el-form-item>
             <el-form-item label="首次提醒">
               <el-date-picker
@@ -159,6 +201,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listPublishableStudents, publishStudyPlan, publishToClass } from '@/api/v1/studyPlan'
 import { listTeacherClasses, listTeacherClassStudents, enrollmentError } from '@/api/v1/enrollment'
+import { listKnowledgePoints, listMaintainableCourses } from '@/api/v1/knowledgePoint'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
@@ -175,6 +218,14 @@ const classStudents = ref([])
 const classStudentsLoading = ref(false)
 // 发布名单：默认全班选中，点击学生即可取消对其发布
 const selectedStudentIds = ref([])
+// 可按课程分组选择的知识点下拉（来自知识点维护的课程与知识点）
+const allKpGroups = ref([])
+const kpLoading = ref(false)
+// 课程下拉：key 形如 official:课程id / custom:自建课id，用于发布时关联 course_id 或 custom_course_id
+const courseOptions = computed(() => allKpGroups.value.map((group) => ({ key: group.key, label: group.label })))
+// 选择了课程时只展示该课程的知识点，否则展示全部可维护课程的知识点
+const kpGroups = computed(() => allKpGroups.value
+  .filter((group) => group.options.length && (!form.courseKey || group.key === form.courseKey)))
 
 const resultDisplay = computed(() => {
   if (!result.value) return []
@@ -208,7 +259,8 @@ const form = reactive({
   planType: 2,
   startDate: '',
   endDate: '',
-  kpIds: '1',
+  courseKey: '',
+  kpIds: [],
   firstRemindAt: '',
   remindContent: ''
 })
@@ -234,7 +286,8 @@ function resetForm() {
   form.planType = 2
   form.startDate = fmtDate(now)
   form.endDate = ''
-  form.kpIds = '1'
+  form.courseKey = ''
+  form.kpIds = []
   form.firstRemindAt = fmtDateTime(remind)
   form.remindContent = ''
   result.value = null
@@ -306,12 +359,35 @@ watch(() => form.target, (target) => {
   if (target === 'class') selectDefaultClass()
 })
 
-function parseKpIds(text) {
-  const ids = String(text || '')
-    .split(/[,，\s]+/)
-    .map((s) => Number(s))
-    .filter((n) => Number.isInteger(n) && n > 0)
-  return [...new Set(ids)]
+// 切换关联课程后，清理不属于当前可选范围的知识点
+watch(() => form.courseKey, () => {
+  const allowed = new Set(kpGroups.value.flatMap((group) => group.options.map((kp) => kp.id)))
+  form.kpIds = form.kpIds.filter((id) => allowed.has(id))
+})
+
+async function loadKnowledgePointOptions() {
+  kpLoading.value = true
+  try {
+    const res = await listMaintainableCourses()
+    const courses = res.code === 200 ? (res.data || []) : []
+    const groups = await Promise.all(courses.map(async (course) => {
+      const key = `${course.customCourse ? 'custom' : 'official'}:${course.courseId}`
+      const suffix = course.customCourse ? '自建课' : (course.className || '')
+      const label = suffix ? `${course.courseName}（${suffix}）` : course.courseName
+      try {
+        const kpRes = await listKnowledgePoints(course.courseId, {}, !!course.customCourse)
+        const options = kpRes.code === 200 ? (kpRes.data || []) : []
+        return { key, label, options }
+      } catch (e) {
+        return { key, label, options: [] }
+      }
+    }))
+    allKpGroups.value = groups
+  } catch (e) {
+    ElMessage.warning('加载知识点列表失败：' + (e.response?.data?.msg || e.message))
+  } finally {
+    kpLoading.value = false
+  }
 }
 
 async function handleSubmit() {
@@ -323,11 +399,7 @@ async function handleSubmit() {
     ElMessage.warning('请选择开始日期')
     return
   }
-  const kpIds = parseKpIds(form.kpIds)
-  if (!kpIds.length) {
-    ElMessage.warning('请至少填写一个有效的知识点ID')
-    return
-  }
+  const kpIds = [...new Set(form.kpIds || [])]
   if (form.target === 'class') {
     if (!form.classId) {
       ElMessage.warning('请选择班级')
@@ -346,7 +418,12 @@ async function handleSubmit() {
     return
   }
 
+  const [courseKind, courseRawId] = String(form.courseKey || '').split(':')
+  const linkedCourseId = courseKind === 'official' && courseRawId ? Number(courseRawId) : null
+  const linkedCustomCourseId = courseKind === 'custom' && courseRawId ? Number(courseRawId) : null
   const body = {
+    courseId: linkedCourseId,
+    customCourseId: linkedCustomCourseId,
     planType: form.planType,
     title: form.title.trim(),
     startDate: form.startDate,
@@ -380,6 +457,7 @@ resetForm()
 onMounted(() => {
   loadStudents()
   loadTeacherClasses()
+  loadKnowledgePointOptions()
 })
 </script>
 

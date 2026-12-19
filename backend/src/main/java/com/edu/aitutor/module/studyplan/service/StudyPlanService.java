@@ -14,6 +14,7 @@ import com.edu.aitutor.module.studyplan.dto.StudyPlanCreateRequest;
 import com.edu.aitutor.module.studyplan.entity.StudyPlan;
 import com.edu.aitutor.module.studyplan.mapper.StudyPlanMapper;
 import com.edu.aitutor.module.enrollment.mapper.EnrollmentMapper;
+import com.edu.aitutor.module.course.CourseMapper;
 import com.edu.aitutor.module.user.entity.User;
 import com.edu.aitutor.module.user.mapper.UserMapper;
 import jakarta.annotation.Resource;
@@ -69,6 +70,8 @@ public class StudyPlanService {
     @Resource
     private EnrollmentMapper enrollmentMapper;
     @Resource
+    private CourseMapper courseMapper;
+    @Resource
     private PermissionService permissionService;
 
     /**
@@ -104,7 +107,14 @@ public class StudyPlanService {
         if (plan == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学习计划不存在或无权查看");
         }
-        String courseName = plan.getCourseId() == null ? null : studyPlanMapper.selectCourseName(plan.getCourseId());
+        String courseName;
+        if (plan.getCourseId() != null) {
+            courseName = studyPlanMapper.selectCourseName(plan.getCourseId());
+        } else if (plan.getCustomCourseId() != null) {
+            courseName = studyPlanMapper.selectCustomCourseName(plan.getCustomCourseId());
+        } else {
+            courseName = null;
+        }
         List<PlanViewData.PlanTaskItem> tasks = reviewReminderMapper.findByPlanId(planId).stream()
                 .map(t -> new PlanViewData.PlanTaskItem(t.taskId(), t.kpId(), t.kpName(), t.stage(),
                         stageLabel(t.stage()), t.remindAt(), t.remindContent(), t.status(), t.finishedAt()))
@@ -135,6 +145,7 @@ public class StudyPlanService {
                         "只能给自己班级的学生发布学习任务，该学生不在你负责的班级中");
             }
         }
+        validateCourseRef(req);
         return publish(userId, req);
     }
 
@@ -142,7 +153,7 @@ public class StudyPlanService {
     public Map<String, Object> publish(Long userId, StudyPlanCreateRequest req) {
         requireStudent(userId);
         StudyPlan plan = createPlanForStudent(userId, req);
-        int kpCount = req.getKpTasks().size();
+        int kpCount = kpCount(req);
         int reminderCount = kpCount * STAGE_OFFSET_DAYS.length;
 
         log.info("学习计划发布成功 planId={} userId={} kpCount={} reminderCount={} operator={}",
@@ -152,7 +163,9 @@ public class StudyPlanService {
         data.put("planId", plan.getId());
         data.put("kpCount", kpCount);
         data.put("reminderCount", reminderCount);
-        data.put("tip", "已发布计划并为 " + kpCount + " 个知识点生成 " + reminderCount + " 条记忆曲线提醒");
+        data.put("tip", kpCount == 0
+                ? "已发布计划（未选择知识点，不生成记忆曲线提醒）"
+                : "已发布计划并为 " + kpCount + " 个知识点生成 " + reminderCount + " 条记忆曲线提醒");
         return data;
     }
 
@@ -187,7 +200,8 @@ public class StudyPlanService {
         for (Long studentId : studentIds) {
             requireStudent(studentId);
         }
-        int kpCount = req.getKpTasks().size();
+        validateCourseRef(req);
+        int kpCount = kpCount(req);
         int reminderCount = kpCount * STAGE_OFFSET_DAYS.length;
         for (Long studentId : studentIds) {
             createPlanForStudent(studentId, req);
@@ -202,8 +216,10 @@ public class StudyPlanService {
         data.put("kpCount", kpCount);
         data.put("reminderCountPerStudent", reminderCount);
         data.put("reminderTotal", total);
-        data.put("tip", "已向班级 " + classId + " 的 " + studentIds.size()
-                + " 名学生各发布 1 份计划，共生成 " + total + " 条记忆曲线提醒");
+        data.put("tip", total == 0
+                ? "已向班级 " + classId + " 的 " + studentIds.size() + " 名学生各发布 1 份计划（未选择知识点，不生成记忆曲线提醒）"
+                : "已向班级 " + classId + " 的 " + studentIds.size()
+                    + " 名学生各发布 1 份计划，共生成 " + total + " 条记忆曲线提醒");
         return data;
     }
 
@@ -212,12 +228,13 @@ public class StudyPlanService {
         if (req.getEndDate() != null && req.getEndDate().isBefore(req.getStartDate())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "结束日期不能早于开始日期");
         }
-        int kpCount = req.getKpTasks().size();
+        int kpCount = kpCount(req);
         int reminderCount = kpCount * STAGE_OFFSET_DAYS.length;
 
         StudyPlan plan = new StudyPlan();
         plan.setUserId(userId);
         plan.setCourseId(req.getCourseId());
+        plan.setCustomCourseId(req.getCustomCourseId());
         plan.setPlanType(req.getPlanType());
         plan.setTitle(req.getTitle().trim());
         plan.setSourceType(2); // 2 手动创建（教师/学生发布）
@@ -230,27 +247,64 @@ public class StudyPlanService {
         plan.setFinishedCount(0);
         studyPlanMapper.insert(plan);
 
-        for (KpTaskItem item : req.getKpTasks()) {
-            LocalDateTime baseTime = item.getRemindAt() != null
-                    ? item.getRemindAt()
-                    : req.getStartDate().atTime(DEFAULT_REMIND_TIME);
-            String baseContent = item.getRemindContent() == null || item.getRemindContent().isBlank()
-                    ? DEFAULT_CONTENT
-                    : item.getRemindContent().trim();
+        if (req.getKpTasks() != null) {
+            for (KpTaskItem item : req.getKpTasks()) {
+                LocalDateTime baseTime = item.getRemindAt() != null
+                        ? item.getRemindAt()
+                        : req.getStartDate().atTime(DEFAULT_REMIND_TIME);
+                String baseContent = item.getRemindContent() == null || item.getRemindContent().isBlank()
+                        ? DEFAULT_CONTENT
+                        : item.getRemindContent().trim();
 
-            for (int i = 0; i < STAGE_OFFSET_DAYS.length; i++) {
-                ReviewReminder reminder = new ReviewReminder();
-                reminder.setPlanId(plan.getId());
-                reminder.setUserId(userId);
-                reminder.setKpId(item.getKpId());
-                reminder.setStage(i + 1);
-                reminder.setRemindAt(baseTime.plusDays(STAGE_OFFSET_DAYS[i]));
-                reminder.setRemindContent(baseContent + "（" + STAGE_LABELS[i] + "）");
-                reminder.setStatus(0);
-                reviewReminderMapper.insert(reminder);
+                for (int i = 0; i < STAGE_OFFSET_DAYS.length; i++) {
+                    ReviewReminder reminder = new ReviewReminder();
+                    reminder.setPlanId(plan.getId());
+                    reminder.setUserId(userId);
+                    reminder.setKpId(item.getKpId());
+                    reminder.setStage(i + 1);
+                    reminder.setRemindAt(baseTime.plusDays(STAGE_OFFSET_DAYS[i]));
+                    reminder.setRemindContent(baseContent + "（" + STAGE_LABELS[i] + "）");
+                    reminder.setStatus(0);
+                    reviewReminderMapper.insert(reminder);
+                }
             }
         }
         return plan;
+    }
+
+    /** 知识点清单可空：未选择知识点时返回 0，不生成记忆曲线提醒 */
+    private int kpCount(StudyPlanCreateRequest req) {
+        return req.getKpTasks() == null ? 0 : req.getKpTasks().size();
+    }
+
+    /**
+     * 校验学习计划关联的课程：正式开课记录 course.id 与自建课 custom_course_id 二选一，均可空。
+     * 教师只能关联自己负责的课程；教务可关联任意存在的课程。
+     */
+    private void validateCourseRef(StudyPlanCreateRequest req) {
+        boolean hasOfficial = req.getCourseId() != null;
+        boolean hasCustom = req.getCustomCourseId() != null;
+        if (hasOfficial && hasCustom) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "一次只能关联一门课程");
+        }
+        boolean admin = permissionService.hasRole("admin");
+        long teacherId = SecurityUtils.currentUserId();
+        if (hasOfficial) {
+            if (studyPlanMapper.selectCourseName(req.getCourseId()) == null) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "关联的课程不存在或已删除");
+            }
+            if (!admin && !enrollmentMapper.teacherHasOfficialCourse(teacherId, req.getCourseId())) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "只能关联自己负责的课程");
+            }
+        }
+        if (hasCustom) {
+            if (studyPlanMapper.selectCustomCourseName(req.getCustomCourseId()) == null) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "关联的课程不存在或已删除");
+            }
+            if (!admin && !courseMapper.ownsCustomCourse(teacherId, req.getCustomCourseId())) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "只能关联自己的自建课程");
+            }
+        }
     }
 
     /**

@@ -20,8 +20,12 @@ public interface ClassJoinMapper {
             ))
             """;
 
+    /** 开放申请的班级：存在启用中的开课记录，或班级归属教师的自建课 */
     String OPEN_CLASS = """
-            (exists (select 1 from course c where c.class_id = ci.id and c.status = 1 and c.is_deleted = 0)
+            ((exists (select 1 from course c where c.class_id = ci.id and c.status = 1 and c.is_deleted = 0)
+              or exists (select 1 from teacher_custom_course tcc
+                         join sys_user tu on tu.id = tcc.teacher_id and tu.role = 2 and tu.status = 1 and tu.is_deleted = 0
+                         where tcc.id = ci.custom_course_id and tcc.published_at is not null))
              and exists (select 1 from sys_user u where
             """ + REVIEWER + "))";
 
@@ -40,7 +44,9 @@ public interface ClassJoinMapper {
               )
               and (#{college} = '' or trim(ci.college) = #{college}
                 or exists (select 1 from course c join course_catalog cc on cc.id = c.catalog_id
-                    where c.class_id = ci.id and c.status = 1 and c.is_deleted = 0 and trim(cc.college) = #{college}))
+                    where c.class_id = ci.id and c.status = 1 and c.is_deleted = 0 and trim(cc.college) = #{college})
+                or exists (select 1 from teacher_custom_course tcc
+                    where tcc.id = ci.custom_course_id and trim(tcc.college) = #{college}))
               and (#{scope} = 'ALL' or (#{scope} = 'JOINED' and cm.id is not null)
                 or (#{scope} = 'PENDING' and cm.id is null and r.status = 'PENDING')
                 or (#{scope} = 'AVAILABLE' and cm.id is null and coalesce(r.status, '') <> 'PENDING' and
@@ -49,7 +55,9 @@ public interface ClassJoinMapper {
               and (#{keyword} = '' or locate(#{keyword}, ci.class_code) > 0 or locate(#{keyword}, ci.class_name) > 0
                 or exists (select 1 from course c join course_catalog cc on cc.id = c.catalog_id
                     where c.class_id = ci.id and c.status = 1 and c.is_deleted = 0
-                      and locate(#{keyword}, cc.course_name) > 0))
+                      and locate(#{keyword}, cc.course_name) > 0)
+                or exists (select 1 from teacher_custom_course tcc
+                    where tcc.id = ci.custom_course_id and locate(#{keyword}, tcc.course_name) > 0))
             """;
 
     String TEACHER_PENDING = """
@@ -78,12 +86,30 @@ public interface ClassJoinMapper {
             left join sys_user u on u.id = c.teacher_id and u.role = 2 and u.status = 1 and u.is_deleted = 0
             where c.status = 1 and c.is_deleted = 0 and c.class_id in
             <foreach collection="classIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-            order by cc.course_name, c.id
+            union all
+            select ci.id as class_id, null as course_id, tcc.course_name, tu.real_name as teacher_name,
+                   tcc.college, tcc.credit, null as academic_term
+            from class_info ci
+            join teacher_custom_course tcc on tcc.id = ci.custom_course_id
+            left join sys_user tu on tu.id = tcc.teacher_id and tu.role = 2 and tu.status = 1 and tu.is_deleted = 0
+            where ci.status = 1 and ci.is_deleted = 0 and ci.id in
+            <foreach collection="classIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            order by course_name, class_id
             </script>
             """)
     List<ClassCourse> classCourses(@Param("classIds") List<Long> classIds);
 
-    @Select("select exists(select 1 from course where class_id = #{classId} and status = 1 and is_deleted = 0)")
+    /**
+     * 班级是否可开放申请：存在启用中的开课记录，或归属教师的自建课（班级由教师创建并设置 owner_teacher_id）。
+     */
+    @Select("""
+            select exists(select 1 from course where class_id = #{classId} and status = 1 and is_deleted = 0)
+                or exists(select 1 from class_info ci
+                          join teacher_custom_course tcc on tcc.id = ci.custom_course_id
+                          join sys_user u on u.id = tcc.teacher_id and u.role = 2 and u.status = 1 and u.is_deleted = 0
+                          where ci.id = #{classId} and ci.status = 1 and ci.is_deleted = 0
+                            and tcc.published_at is not null)
+            """)
     boolean hasActiveCourse(long classId);
 
     @Select("""
