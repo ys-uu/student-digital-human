@@ -305,6 +305,37 @@ public class ChatService {
         return toSessionVO(updated != null ? updated : session);
     }
 
+    // ==================== 6.9 删除会话 ====================
+
+    /**
+     * 删除（逻辑删除）会话：学生清理自己的历史对话。
+     *
+     * <p>设计要点：</p>
+     * <ol>
+     *   <li><b>只删自己的</b>：先走 {@link #requireOwnedSession} 校验归属，
+     *       他人的 sessionId 一律 403，避免遍历 id 删别人的对话；</li>
+     *   <li><b>逻辑删除</b>：只置 {@code is_deleted = 1}，会话与消息记录保留，
+     *       既便于审计与误删排查，也不破坏已有的引用统计；</li>
+     *   <li><b>幂等</b>：已删除的会话再次删除返回 404，不报 500。</li>
+     * </ol>
+     *
+     * @return 删除结果摘要（sessionId / deleted=true）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> deleteSession(Long sessionId, Long userId) {
+        requireOwnedSession(sessionId, userId);
+        int affected = chatSessionMapper.softDelete(sessionId, userId);
+        if (affected == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "会话不存在或已删除");
+        }
+        log.info("[AI会话] 会话已删除 sessionId={} userId={}", sessionId, userId);
+
+        Map<String, Object> vo = new LinkedHashMap<>();
+        vo.put("sessionId", String.valueOf(sessionId));
+        vo.put("deleted", true);
+        return vo;
+    }
+
     // ==================== 内部工具 ====================
 
     /** 校验会话存在且属于该用户 */

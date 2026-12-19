@@ -74,4 +74,14 @@ public interface ChatSessionMapper {
     int updateCourseAndKb(@Param("id") Long id,
                           @Param("courseId") Long courseId,
                           @Param("kbId") Long kbId);
+
+    /**
+     * 逻辑删除会话（学生删除自己的历史对话）。
+     * <p>
+     * 只置 is_deleted = 1：会话与消息记录保留，便于审计与误删排查；
+     * 列表/详情查询本来就带 {@code is_deleted = 0}，删除后即从界面上消失。
+     */
+    @Update("update chat_session set is_deleted = 1, update_time = current_timestamp "
+            + "where id = #{id} and user_id = #{userId} and is_deleted = 0")
+    int softDelete(@Param("id") Long id, @Param("userId") Long userId);
 }

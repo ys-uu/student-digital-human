@@ -13,6 +13,7 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -102,6 +103,20 @@ public class ChatController {
     @OperationLog(title = "结束 AI 会话", businessType = BusinessType.UPDATE)
     public Result<Map<String, Object>> closeSession(@PathVariable @Positive(message = "sessionId 必须为正整数") Long sessionId) {
         return Result.success(chatService.closeSession(sessionId, SecurityUtils.currentUserId()));
+    }
+
+    // ==================== 6.6.1 删除会话 ====================
+
+    /**
+     * 删除（逻辑删除）自己的历史会话。
+     *
+     * <p>前端在会话列表项上提供删除按钮，弹确认框后再调用本接口；
+     * 服务端校验会话归属，删除只置 is_deleted=1，消息记录保留。</p>
+     */
+    @DeleteMapping("/chat/sessions/{sessionId}")
+    @OperationLog(title = "删除 AI 会话", businessType = BusinessType.DELETE)
+    public Result<Map<String, Object>> deleteSession(@PathVariable @Positive(message = "sessionId 必须为正整数") Long sessionId) {
+        return Result.success(chatService.deleteSession(sessionId, SecurityUtils.currentUserId()));
     }
 
     // ==================== 6.7 课程对应的知识库 ====================
