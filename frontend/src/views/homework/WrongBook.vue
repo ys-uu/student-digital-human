@@ -1,7 +1,7 @@
 <template>
   <main class="hw-workspace">
     <div class="hw-container narrow">
-      <RouterLink class="es-back hw-back" to="/homework">← 返回作业列表</RouterLink>
+      <RouterLink class="es-back hw-back" to="/student?group=homework">← 返回作业与习题</RouterLink>
       <header class="hw-header">
         <h1>错题本</h1>
         <div v-if="stats" class="hw-toolbar">
@@ -13,10 +13,11 @@
       </header>
       <section class="hw-panel">
         <div class="hw-toolbar">
+          <CourseFilter @change="changeCourse" />
           <span id="topic-filter">知识点</span>
           <el-select v-model="kp" aria-labelledby="topic-filter" filterable style="width: min(100%, 285px)" @change="changeFilter">
             <el-option label="全部知识点" value="" />
-            <el-option v-for="topic in topics" :key="topic.id" :label="topic.label" :value="topic.id" />
+            <el-option v-for="topic in visibleTopics" :key="topic.id" :label="topic.label" :value="topic.id" />
           </el-select>
           <span id="mastery-filter">掌握状态</span>
           <el-select v-model="mastery" aria-labelledby="mastery-filter" style="width: 145px" @change="changeFilter">
@@ -60,17 +61,13 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { backToConsole } from '@/utils/consoleNav'
+import CourseFilter from './CourseFilter.vue'
 import PracticeDialog from './PracticeDialog.vue'
 import { getWrongTopics, getWrongBook, getWrongStats, setWrongMastery } from '@/api/v1/homework'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { homeworkData } from './shared'
 
-// 错题本属于「作业与习题」分组：返回学生工作台并带回来源分组
-const route = useRoute()
-const backTarget = computed(() => backToConsole({ role: 'student', route }))
 import './workspace.css'
 
 const user = useUserStore()
@@ -82,6 +79,18 @@ const total = ref(0)
 const practice = ref(null)
 const kp = ref('')
 const topics = ref([])
+const courseId = ref('')
+const courseName = ref('')
+const visibleTopics = computed(() => courseName.value
+  ? topics.value.filter(topic => topic.label.startsWith(courseName.value + ' · '))
+  : topics.value)
+
+function changeCourse(id, name) {
+  courseId.value = id
+  courseName.value = name
+  kp.value = ''
+  changeFilter()
+}
 const mastery = ref('')
 const rows = ref([])
 const stats = ref(null)
@@ -95,7 +104,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const filters = { kp_id: kp.value || undefined }
+    const filters = { course_id: courseId.value || undefined, kp_id: kp.value || undefined }
     const [pageData, counts, choices] = await Promise.all([
       homeworkData(getWrongBook({ ...filters, mastery_status: mastery.value === '' ? undefined : mastery.value, page: page.value, page_size: pageSize })),
       homeworkData(getWrongStats(filters)),

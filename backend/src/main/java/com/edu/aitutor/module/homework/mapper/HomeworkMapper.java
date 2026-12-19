@@ -58,25 +58,37 @@ public interface HomeworkMapper {
             """)
     int membership(@Param("classId") Long classId, @Param("studentId") long studentId);
 
+    String TEACHER_FILTER = """
+            from homework h join course c on c.id = h.course_id and c.is_deleted = 0
+            join course_catalog cc on cc.id = c.catalog_id
+            where h.teacher_id = #{teacherId} and h.is_deleted = 0 and h.status in (1, 2)
+              and (#{courseId} is null or h.course_id = #{courseId})
+              and (#{completed} is null or #{completed} = (
+                  exists (select 1 from class_member cm where cm.class_id = coalesce(h.class_id, c.class_id)
+                          and cm.member_type = 1 and cm.is_deleted = 0)
+                  and not exists (
+                      select 1 from class_member cm where cm.class_id = coalesce(h.class_id, c.class_id)
+                        and cm.member_type = 1 and cm.is_deleted = 0
+                        and not exists (select 1 from homework_submission s where s.homework_id = h.id
+                            and s.user_id = cm.user_id and s.is_deleted = 0 and s.submit_status >= 2)
+                  )
+              ))
+            """;
+
     @Select("""
             select h.id, h.course_id, cc.course_name, h.title, h.deadline, h.status, h.homework_type,
                    (select count(*) from homework_submission s where s.homework_id = h.id
                        and s.is_deleted = 0 and s.submit_status >= 2) as submission_count,
                    (select count(*) from homework_question hq join question q on q.id = hq.question_id and q.is_deleted = 0
                       where hq.homework_id = h.id and hq.is_deleted = 0) as question_count
-            from homework h join course c on c.id = h.course_id and c.is_deleted = 0
-            join course_catalog cc on cc.id = c.catalog_id
-            where h.teacher_id = #{teacherId} and h.is_deleted = 0 and h.status in (1, 2)
-            order by h.publish_at desc, h.id desc limit #{limit} offset #{offset}
-            """)
-    List<TeacherSummary> teacherList(@Param("teacherId") long teacherId, @Param("limit") int limit,
+            """ + TEACHER_FILTER + " order by h.publish_at desc, h.id desc limit #{limit} offset #{offset}")
+    List<TeacherSummary> teacherList(@Param("teacherId") long teacherId, @Param("courseId") Long courseId,
+                                     @Param("completed") Boolean completed, @Param("limit") int limit,
                                      @Param("offset") long offset);
 
-    @Select("""
-            select count(*) from homework h join course c on c.id = h.course_id and c.is_deleted = 0
-            where h.teacher_id = #{teacherId} and h.is_deleted = 0 and h.status in (1, 2)
-            """)
-    long teacherCount(long teacherId);
+    @Select("select count(*) " + TEACHER_FILTER)
+    long teacherCount(@Param("teacherId") long teacherId, @Param("courseId") Long courseId,
+                      @Param("completed") Boolean completed);
 
     @Insert("""
             insert into homework (course_id, class_id, teacher_id, title, description, homework_type,

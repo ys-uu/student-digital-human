@@ -49,13 +49,13 @@ public class TeacherHomeworkService {
         return homework.courses(teacher).stream().map(views::course).toList();
     }
 
-    public PageResult<Summary> list(long teacher, int page, int size) {
+    public PageResult<Summary> list(long teacher, int page, int size, Long courseId, Boolean completed) {
         LocalDateTime now = now();
-        List<Summary> list = homework.teacherList(teacher, size, (page - 1L) * size).stream()
+        List<Summary> list = homework.teacherList(teacher, courseId, completed, size, (page - 1L) * size).stream()
                 .map(row -> new Summary(id(row.id()), new Course(id(row.courseId()), row.courseName(), null, null),
                         row.title(), atZone(row.deadline()), HomeworkAccess.displayStatus(row.status(), row.deadline(), now),
                         row.homeworkType(), row.submissionCount(), row.questionCount())).toList();
-        return new PageResult<>(homework.teacherCount(teacher), list);
+        return new PageResult<>(homework.teacherCount(teacher, courseId, completed), list);
     }
 
     public Detail detail(long teacher, long homeworkId) {
@@ -127,8 +127,13 @@ public class TeacherHomeworkService {
         log.info("删除作业成功 homeworkId={} teacherId={}", homeworkId, teacher);
     }
 
-    public PageResult<Submission> submissions(long teacher, long homeworkId, int page, int size) {
-        access.teacher(homeworkId, teacher);
+    public PageResult<Submission> submissions(long teacher, long homeworkId, int page, int size, boolean completed) {
+        var assignment = access.teacher(homeworkId, teacher);
+        if (!completed) {
+            Long classId = assignment.classId();
+            var missing = submissions.missing(homeworkId, classId, size, (page - 1L) * size);
+            return new PageResult<>(submissions.missingCount(homeworkId, classId), missing);
+        }
         List<Submission> list = submissions.submissions(homeworkId, size, (page - 1L) * size)
                 .stream().map(views::submission).toList();
         return new PageResult<>(submissions.submittedCount(homeworkId), list);

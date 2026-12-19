@@ -36,9 +36,12 @@ public class TeacherHomeworkController {
 
     @GetMapping("/teacher/homeworks")
     @PreAuthorize(TEACHER + "'homework:list')")
-    public Result<PageResult<Summary>> list(@RequestParam(defaultValue = "1") @Min(1) int page,
+    public Result<PageResult<Summary>> list(
+            @RequestParam(name = "course_id", required = false) @Positive Long courseId,
+            @RequestParam(required = false) Boolean completed,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
                                             @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) int size) {
-        return Result.success(service.list(user(), page, size));
+        return Result.success(service.list(user(), page, size, courseId, completed));
     }
 
     @GetMapping("/teacher/homeworks/{homeworkId}")
@@ -72,10 +75,11 @@ public class TeacherHomeworkController {
     @GetMapping("/teacher/homeworks/{homeworkId}/submissions")
     @PreAuthorize(TEACHER + "'homework:grade')")
     public Result<PageResult<Submission>> submissions(@PathVariable @Positive long homeworkId,
+                                                       @RequestParam(defaultValue = "true") boolean completed,
                                                        @RequestParam(defaultValue = "1") @Min(1) int page,
                                                        @RequestParam(name = "page_size", defaultValue = "20")
                                                        @Min(1) @Max(100) int size) {
-        return Result.success(service.submissions(user(), homeworkId, page, size));
+        return Result.success(service.submissions(user(), homeworkId, page, size, completed));
     }
 
     @GetMapping("/teacher/homeworks/submissions/{submissionId}")

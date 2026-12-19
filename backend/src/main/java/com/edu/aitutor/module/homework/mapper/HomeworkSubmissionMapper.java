@@ -23,6 +23,25 @@ public interface HomeworkSubmissionMapper {
     @Select(SUBMISSION_FIELDS + " where s.homework_id = #{homeworkId} and s.user_id = #{studentId} and s.is_deleted = 0")
     Submission studentSubmission(@Param("homeworkId") long homeworkId, @Param("studentId") long studentId);
 
+    String MISSING = """
+            from class_member cm join sys_user u on u.id = cm.user_id
+            left join homework_submission s on s.homework_id = #{id} and s.user_id = cm.user_id and s.is_deleted = 0
+            where cm.class_id = #{classId} and cm.member_type = 1 and cm.is_deleted = 0
+              and coalesce(s.submit_status, 0) < 2
+            """;
+
+    @Select("""
+            select null as submission_id, cast(#{id} as char) as homework_id, cast(cm.user_id as char) as user_id,
+                   u.real_name as student_name, coalesce(s.submit_status, 0) as submit_status,
+                   null as start_at, null as submit_at, null as objective_score, null as subjective_score,
+                   null as total_score, 0 as grade_status, null as teacher_comment
+            """ + MISSING + " order by cm.user_id limit #{limit} offset #{offset}")
+    List<com.edu.aitutor.module.homework.vo.HomeworkViews.Submission> missing(
+            @Param("id") long id, @Param("classId") Long classId, @Param("limit") int limit, @Param("offset") long offset);
+
+    @Select("select count(*) " + MISSING)
+    long missingCount(@Param("id") long id, @Param("classId") Long classId);
+
     @Select(SUBMISSION_FIELDS + """
             where s.homework_id = #{id} and s.is_deleted = 0 and s.submit_status >= 2
             order by s.submit_at desc, s.id desc limit #{limit} offset #{offset}
