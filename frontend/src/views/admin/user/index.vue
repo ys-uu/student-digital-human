@@ -1,5 +1,10 @@
 ﻿<template>
   <div class="user-page">
+    <!-- 返回上级 -->
+    <RouterLink class="es-back" :to="'/admin?group=system'">
+      <span aria-hidden="true">←</span>返回权限与系统
+    </RouterLink>
+
     <div class="page-header">
       <div>
         <h2>用户管理</h2>

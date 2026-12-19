@@ -105,11 +105,20 @@ class IngestPipeline:
                     {
                         "id": vector_id,
                         "vector": vector,
+                        # 契约（与 app/services/rag_service.py 对齐）：
+                        #   1) content —— 检索命中后直接拼进提示词，缺了会被 _to_chunks 丢弃，
+                        #      表现为「向量相似度够、但永远检索无命中」；
+                        #   2) is_deleted —— 检索侧 filter 强制要求 is_deleted=false，缺字段即被过滤掉。
+                        # 注意 kb_id / document_id 保持整数：qdrant_client 的 payload 索引是
+                        # integer，delete_by_document / count 也都按 int 过滤，类型必须一致。
                         "payload": {
                             "kb_id": job.kb_id,
                             "document_id": job.document_id,
                             "chunk_index": chunk.chunk_index,
                             "source_page": chunk.source_page,
+                            "content": chunk.content,
+                            "content_summary": chunk.content_summary,
+                            "is_deleted": False,
                         },
                     }
                 )

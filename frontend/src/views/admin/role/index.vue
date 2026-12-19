@@ -1,5 +1,10 @@
-<template>
+﻿<template>
   <div class="role-page">
+    <!-- 返回上级 -->
+    <RouterLink class="es-back" :to="'/admin?group=system'">
+      <span aria-hidden="true">←</span>返回权限与系统
+    </RouterLink>
+
     <div class="page-header">
       <h2>角色管理</h2>
       <el-button v-permission="['system:role:save']" type="primary" @click="handleAdd">新增角色</el-button>

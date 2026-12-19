@@ -1,8 +1,8 @@
-<template>
+﻿<template>
   <main class="homework-page">
     <div class="homework-content">
       <div class="homework-navigation">
-        <RouterLink class="back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
+        <RouterLink class="es-back back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
         <RouterLink v-if="canView" class="back" to="/wrongbook">错题本</RouterLink>
       </div>
 
@@ -181,8 +181,8 @@ onMounted(() => {
 .homework-navigation { display: flex; justify-content: space-between; gap: 12px; }
 .title-link { color: inherit; text-decoration: none; }
 .title-link:hover { color: var(--accent); text-decoration: underline; }
-.back { color: var(--accent); font-size: 14px; text-decoration: none; }
-.back:hover { text-decoration: underline; }
+/* 返回链接统一走全局 .es-back */
+.back { margin-bottom: 8px; }
 
 .page-header {
   display: flex;

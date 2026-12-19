@@ -1,16 +1,35 @@
 <template>
-  <div class="ai-chat-page">
+  <div class="es-page ai-chat-page">
     <!-- ============ 左侧：会话列表 + 数字人形象 ============ -->
     <aside class="ai-sidebar">
       <!-- 数字人形象与欢迎语：对应 FR-01 统一入口 -->
       <div class="avatar-card">
-        <!-- 有真实形象图时用图，没有则回退到 emoji + 渐变底 -->
-        <div class="avatar-face" :class="[`emo-${emotion}`, { 'has-image': avatarImage, [`style-${avatar.avatarStyle || 1}`]: !avatarImage }]">
-          <img v-if="avatarImage" :src="avatarImage" :alt="avatar.configName || '学习伙伴'" />
-          <span v-else class="avatar-emoji">{{ avatarEmoji }}</span>
+        <!-- 头部行：返回按钮独占一行，避免与头像挤在一起 -->
+        <div class="avatar-card__head">
+          <RouterLink class="es-back avatar-back" :to="backTarget">
+            <span aria-hidden="true">←</span>返回
+          </RouterLink>
         </div>
-        <div class="avatar-name">{{ avatar.configName || '学习伙伴' }}</div>
-        <div class="avatar-greeting">{{ greetingText }}</div>
+
+        <!-- 形象主体：可点进入「形象与情绪」 -->
+        <div class="avatar-card__body">
+          <RouterLink
+            class="avatar-face-link"
+            :to="personaEntry"
+            :title="personaLinkTitle"
+            :aria-label="personaLinkTitle"
+          >
+            <div class="avatar-face" :class="[`emo-${emotion}`, { 'has-image': avatarImage, [`style-${avatar.avatarStyle || 1}`]: !avatarImage }]">
+              <img v-if="avatarImage" :src="avatarImage" :alt="avatar.configName || '学习伙伴'" />
+              <span v-else class="avatar-emoji">{{ avatarEmoji }}</span>
+            </div>
+          </RouterLink>
+
+          <RouterLink class="avatar-name avatar-name-link" :to="personaEntry" :title="personaLinkTitle">
+            {{ avatar.configName || '学习伙伴' }}
+          </RouterLink>
+          <p class="avatar-greeting">{{ greetingText }}</p>
+        </div>
       </div>
 
       <el-button type="primary" class="new-session-btn" :loading="creating" @click="handleCreateSession">
@@ -31,6 +50,17 @@
             <span class="scene-tag">{{ sceneLabel(item.sceneType) }}</span>
             <span class="session-time">{{ formatTime(item.lastMessageAt || item.createdAt) }}</span>
           </div>
+          <!-- 删除按钮：默认隐藏，悬停或键盘聚焦时显示，避免误触；
+               .stop 阻止冒泡，否则会同时触发外层的「切换会话」 -->
+          <button
+            class="session-del"
+            type="button"
+            title="删除该对话"
+            :disabled="deletingId === item.sessionId"
+            @click.stop="handleDeleteSession(item)"
+          >
+            <el-icon><Delete /></el-icon>
+          </button>
         </div>
         <el-empty v-if="!listLoading && !sessions.length" description="还没有对话，点上方新建" :image-size="60" />
       </div>
@@ -259,11 +289,40 @@ import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
 const router = useRouter()
-import { ElMessage } from 'element-plus'
-import { Plus, Document, WarningFilled, Link } from '@element-plus/icons-vue'
+
+// ---------- 页面标题与返回 ----------
+// 按《前端页面规范》§7：内页必须能回到上级，且带回来源分组（?group=），刷新/分享不丢位置。
+// 「数字人对话」属于学生工作台的「数字人陪伴」分组（FR-01）。
+const homePath = computed(() => {
+  const role = userStore.roleName
+  if (role === 'teacher') return '/teacher'
+  if (role === 'admin') return '/admin'
+  return '/student'
+})
+
+const backTarget = computed(() =>
+  backToConsole({ role: userStore.roleName, home: homePath.value, route })
+)
+
+// 点数字人形象 → 「形象与情绪」页。
+// 带上 from=ai-chat，让形象页知道自己是「从对话页进来的」，
+// 返回时回到本页并保留当前会话与来源分组，而不是回工作台。
+const personaEntry = computed(() => {
+  const query = { from: 'ai-chat' }
+  if (route.query.group) query.group = route.query.group
+  if (currentSessionId.value) query.sessionId = currentSessionId.value
+  return { path: '/digital-human', query }
+})
+
+const personaLinkTitle = computed(
+  () => `修改数字人形象与情绪（当前：${avatar.configName || '学习伙伴'}）`
+)
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Document, WarningFilled, Link, Delete } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { withAction } from '@/utils/trace'
 import { renderMarkdown } from '@/utils/renderMarkdown'
+import { backToConsole } from '@/utils/consoleNav'
 // 内置数字人 Q 版形象（由 scripts/draw_avatar.py 生成）
 import qAvatarDefault from '@/assets/avatar/digital-human-q.png'
 // 形象与情绪：3 风格 × 6 表情资源 + 情绪规则（见 utils/persona.js）
@@ -277,8 +336,10 @@ import {
   getSessionDetail,
   submitFeedback,
   listCourses,
+  listStudentCourses,
   getCourseKb,
-  switchSessionCourseKb
+  switchSessionCourseKb,
+  deleteSession
 } from '@/api/aiChatApi'
 
 const userStore = useUserStore()
@@ -319,6 +380,55 @@ const courseOptions = ref([])
 const currentSession = computed(() =>
   sessions.value.find((s) => String(s.sessionId) === String(currentSessionId.value))
 )
+
+// ---------- 删除历史对话 ----------
+// 正在删除的会话 id：用于按钮 loading/禁用，避免连点
+const deletingId = ref('')
+
+/**
+ * 删除一条历史对话。
+ * 二次确认后才真正调接口，防止误触；删除的是当前打开的会话时，
+ * 顺便清空右侧对话区并回落到通用问答状态，不留下已删除会话的残影。
+ */
+async function handleDeleteSession(item) {
+  const title = item.title || '未命名会话'
+  try {
+    await ElMessageBox.confirm(
+      `确定删除「${title}」吗？删除后该对话不再出现在列表中。`,
+      '删除对话',
+      {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消',
+        confirmButtonClass: 'el-button--danger'
+      }
+    )
+  } catch (e) {
+    // 取消 / 关闭弹窗：什么都不做
+    return
+  }
+
+  deletingId.value = item.sessionId
+  try {
+    const res = await deleteSession(item.sessionId)
+    if (res.code !== 200) {
+      ElMessage.error(res.msg || '删除失败')
+      return
+    }
+    ElMessage.success('对话已删除')
+    // 本地先移除，避免等列表接口回来才有反馈
+    sessions.value = sessions.value.filter((s) => String(s.sessionId) !== String(item.sessionId))
+    if (String(item.sessionId) === String(currentSessionId.value)) {
+      currentSessionId.value = ''
+      messages.value = []
+    }
+    await loadSessions()
+  } catch (e) {
+    ElMessage.error(e.message || '删除失败')
+  } finally {
+    deletingId.value = ''
+  }
+}
 
 // ---------- 对话中切换课程知识库 ----------
 const switchingKb = ref(false)
@@ -508,12 +618,31 @@ function courseLabel(c) {
 
 async function loadCourses() {
   try {
-    const data = await listCourses()
-    const list = Array.isArray(data) ? data : data?.list || []
+    // 数据源改用「学生在读课程」（/api/v1/student/courses，按 class_member 入班记录取），
+    // 而不是「自建课已选列表」（/student/custom-courses/selected）。
+    // 后者要求教师先发布自建课、学生再主动点选课，两者都为空时下拉恒为「无数据」，
+    // 与用户「已加入班级」的直觉不符；前者是学生工作台同款数据，入班即能看到课。
+    const data = await listStudentCourses()
+    // 注意：request.js 的响应拦截器返回的是 response.data，
+    // 即后端 Result 报文本身 { code, data:{ total, list }, msg }，
+    // 因此课程数组在 data.data.list 上。早期这里误当成裸数据（data.list）读取，
+    // 结果 list 恒为空数组，下拉框一直显示「无数据」。
+    if (data && data.code !== undefined && data.code !== 200) {
+      throw new Error(data.msg || `课程接口返回 code=${data.code}`)
+    }
+    const payload = data && data.data !== undefined ? data.data : data
+    const list = Array.isArray(payload) ? payload : payload?.list || []
+    // 统一成 { id, courseName, teacherName } 结构：/student/courses 的主键字段叫 courseId，
+    // 而下拉框与切换接口都按 id 取值，这里做一次归一，避免模板里到处判断字段名。
+    const normalized = list.map((c) => ({
+      ...c,
+      id: c.courseId ?? c.id,
+      courseName: c.courseName ?? c.title ?? c.name,
+    }))
     // 并行补上每门课程的 kbId，供头部下拉按 kbId 反查课程；
     // 单门查询失败不影响其它课程，也不阻断页面。
     const enriched = await Promise.all(
-      list.map(async (c) => {
+      normalized.map(async (c) => {
         try {
           const res = await getCourseKb(c.id)
           return { ...c, kbId: res?.code === 200 ? res.data?.kbId || null : null }
@@ -522,6 +651,8 @@ async function loadCourses() {
         }
       })
     )
+    // 没有挂知识库的课程放在后面，方便老师/学生优先选到能带引用的课程
+    enriched.sort((a, b) => Number(Boolean(b.kbId)) - Number(Boolean(a.kbId)))
     courseOptions.value = enriched
   } catch (e) {
     console.warn('[ai-chat] 课程列表加载失败', e)
@@ -815,7 +946,23 @@ async function handleFeedback(msg, value) {
 
 // ---------- 生命周期 ----------
 onMounted(async () => {
-  await Promise.all([loadAvatar(), loadSessions(), loadCourses()])
+  // 用 allSettled 而不是 all：课程下拉、会话列表、形象配置三者互不依赖，
+  // 任何一个失败都不该把另外两个一起拖死（曾经 loadAvatar 抛错导致课程下拉恒为空）。
+  const settled = await Promise.allSettled([loadAvatar(), loadSessions(), loadCourses()])
+  settled.forEach((r, i) => {
+    if (r.status === 'rejected') {
+      const name = ['loadAvatar', 'loadSessions', 'loadCourses'][i]
+      console.warn(`[ai-chat] ${name} 初始化失败`, r.reason)
+    }
+  })
+  // 课程列表兜底重试：首次可能因为 token 未就绪或后端重启而失败，静默补一次
+  if (!courseOptions.value.length) {
+    try {
+      await loadCourses()
+    } catch (e) {
+      console.warn('[ai-chat] 课程列表重试仍失败', e)
+    }
+  }
 
   // 从「快捷提问」页跳转过来：带上 sessionId 与首个问题
   const routedSessionId = route.query.sessionId ? String(route.query.sessionId) : ''
@@ -854,10 +1001,47 @@ onBeforeUnmount(() => {
   display: flex;
   height: calc(100vh - 100px);
   min-height: 520px;
-  gap: 16px;
-  padding: 16px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   box-sizing: border-box;
 }
+
+/* 返回按钮：胶囊形轻量按钮，占卡片头部行，不再绝对定位压住头像 */
+.avatar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1;
+  text-decoration: none;
+  transition: color 0.15s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.avatar-back:hover {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-border);
+}
+.avatar-back:active {
+  color: var(--color-primary-active);
+  background: var(--color-primary-soft);
+}
+.avatar-back:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+/* 箭头单独控制位移，悬浮时略微左移，强化「返回」的语义 */
+.avatar-back > span[aria-hidden] {
+  display: inline-block;
+  transition: transform 0.15s;
+}
+.avatar-back:hover > span[aria-hidden] { transform: translateX(-2px); }
 
 /* ---------- 左侧 ---------- */
 .ai-sidebar {
@@ -873,9 +1057,27 @@ onBeforeUnmount(() => {
 }
 
 .avatar-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   text-align: center;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #f0f2f5;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border, #f0f2f5);
+}
+
+/* 头部行：返回按钮右对齐，独占一行，不与头像抢空间 */
+.avatar-card__head {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+/* 形象主体：头像 + 名字 + 欢迎语，垂直居中排列 */
+.avatar-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .avatar-face {
@@ -924,12 +1126,38 @@ onBeforeUnmount(() => {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-2.5px); }
 }
-.avatar-name { font-weight: 600; color: #303133; margin-bottom: 4px; }
+.avatar-name { font-weight: 600; font-size: var(--text-md); color: var(--color-text-strong); margin: 0; }
+
+/* 形象可点：进入「形象与情绪」页修改。
+   悬停时轻微放大 + 加一圈主色描边，给「这里能点」的视觉提示（§5.3）。 */
+.avatar-face-link {
+  display: inline-block;
+  border-radius: 50%;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.avatar-face-link:hover { transform: scale(1.04); }
+.avatar-face-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+.avatar-face-link .avatar-face { margin-bottom: 8px; }
+.avatar-name-link {
+  display: inline-block;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: color 0.15s;
+}
+.avatar-name-link:hover { color: var(--color-primary); text-decoration: underline; }
+.avatar-name-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
+}
 .avatar-greeting {
-  font-size: 12px;
-  color: #909399;
-  line-height: 1.5;
-  padding: 0 4px;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  line-height: 1.6;
+  padding: 0 var(--space-2);
 }
 
 .new-session-btn { width: 100%; }
@@ -941,6 +1169,7 @@ onBeforeUnmount(() => {
 }
 
 .session-item {
+  position: relative;
   padding: 9px 10px;
   border-radius: 8px;
   cursor: pointer;
@@ -949,6 +1178,33 @@ onBeforeUnmount(() => {
 }
 .session-item:hover { background: #f5f7fa; }
 .session-item.active { background: #ecf2ff; }
+
+/* 删除按钮：默认隐藏，悬停或键盘聚焦时才出现，降低误触概率 */
+.session-del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #909399;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+.session-item:hover .session-del,
+.session-del:focus-visible { opacity: 1; }
+.session-del:hover { color: #f56c6c; background: #fef0f0; }
+.session-del:disabled { cursor: not-allowed; color: #c0c4cc; }
+/* 删除按钮占据右侧空间，标题右移避免文字被按钮压住 */
+.session-item .session-title { padding-right: 26px; }
 
 .session-title {
   font-size: 13px;

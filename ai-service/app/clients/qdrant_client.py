@@ -56,7 +56,10 @@ async def search(
         "with_payload": True,
         "filter": {
             "must": [
-                {"key": "kb_id", "match": {"value": str(kb_id)}},
+                # kb_id 必须是整数：入库侧（ingest/qdrant_client.py）把该字段建成
+                # integer 索引，payload 里存的是 int。Qdrant 的 match 是精确匹配，
+                # 这里写 str(kb_id) 会对不上，表现为「入库成功但永远检索无命中」。
+                {"key": "kb_id", "match": {"value": int(kb_id)}},
                 {"key": "is_deleted", "match": {"value": False}},
             ]
         },

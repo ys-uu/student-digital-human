@@ -106,12 +106,25 @@ public class FileServiceImpl implements FileService {
     public DownloadUrlVO downloadUrl(Long id) {
         FileRecord record = getOwnedRecord(id);
         Duration expiry = Duration.ofSeconds(minioProperties.getPresignExpiry());
-        String url = fileStorageService.presignedGetUrl(
-                record.getBucketName(), record.getObjectKey(), expiry);
+        // 用附件方式签发：浏览器直接下载成文件（文件名取原始文件名），
+        // 不在标签页里当纯文本渲染——否则 md / txt 这类文件会因缺 charset 显示成乱码。
+        String url = fileStorageService.presignedDownloadUrl(
+                record.getBucketName(), record.getObjectKey(), resolveDownloadName(record), expiry);
         DownloadUrlVO vo = new DownloadUrlVO();
         vo.setDownloadUrl(url);
         vo.setExpiresIn(minioProperties.getPresignExpiry());
         return vo;
+    }
+
+    /** 下载文件名：优先原始文件名，缺失时用 objectKey 的文件名部分兜底 */
+    private String resolveDownloadName(FileRecord record) {
+        String name = record.getFileName();
+        if (name == null || name.isBlank()) {
+            String key = record.getObjectKey() == null ? "" : record.getObjectKey();
+            int slash = key.lastIndexOf('/');
+            name = slash >= 0 ? key.substring(slash + 1) : key;
+        }
+        return (name == null || name.isBlank()) ? ("file-" + record.getId()) : name;
     }
 
     @Override

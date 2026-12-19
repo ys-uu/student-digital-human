@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <main class="hw-workspace">
     <div class="hw-container narrow">
-      <RouterLink class="hw-back" to="/homework">← 返回作业列表</RouterLink>
+      <RouterLink class="es-back hw-back" to="/homework">← 返回作业列表</RouterLink>
       <header class="hw-header">
         <h1>错题本</h1>
         <div v-if="stats" class="hw-toolbar">
@@ -49,10 +49,16 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { backToConsole } from '@/utils/consoleNav'
 import { getWrongBook, getWrongStats, setWrongMastery } from '@/api/v1/homework'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { homeworkData } from './shared'
+
+// 错题本属于「作业与习题」分组：返回学生工作台并带回来源分组
+const route = useRoute()
+const backTarget = computed(() => backToConsole({ role: 'student', route }))
 import './workspace.css'
 
 const user = useUserStore()

@@ -1,6 +1,11 @@
 <template>
   <div class="persona-page">
     <!-- 左：实时预览（点表情可试听） -->
+    <!-- 返回数字人陪伴：§7 内页必须能回到上级 -->
+    <RouterLink class="es-back dh-back" :to="backTarget">
+      <span aria-hidden="true">←</span>{{ backText }}
+    </RouterLink>
+
     <section class="preview-panel">
       <div class="preview-stage" :style="{ background: currentStyle.color + '18' }">
         <img
@@ -61,32 +66,9 @@
           </div>
         </el-form-item>
 
-        <el-form-item label="音色">
-          <el-select v-model="form.voiceId" style="width: 100%">
-            <el-option v-for="v in VOICES" :key="v.value" :label="v.label" :value="v.value" />
-          </el-select>
-          <div class="form-hint">{{ currentVoice.desc }}</div>
-        </el-form-item>
-
-        <el-form-item label="语气">
-          <el-radio-group v-model="form.toneStyle">
-            <el-radio-button v-for="t in TONES" :key="t.value" :value="t.value">{{ t.label }}</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-
-        <el-form-item label="语速">
-          <div class="rate-row">
-            <el-slider
-              v-model="form.speechRate"
-              :min="0.5"
-              :max="2"
-              :step="0.1"
-              :format-tooltip="(v) => `${v.toFixed(1)}x`"
-            />
-            <span class="rate-value">{{ Number(form.speechRate).toFixed(1) }}x</span>
-          </div>
-          <div class="form-hint">0.5x 稳而清晰，1.0x 自然，2.0x 快速回放式讲解。</div>
-        </el-form-item>
+        <!-- 音色 / 语气 / 语速 已移除：本期 AI 对话只做文字流式问答，
+             不向模型投递音频，也不做 TTS 播放（TTS/ASR 属于 §4.1 二期），
+             留着这三项只会让人误以为能配语音。后端字段保留但不再由界面提交。 -->
 
         <el-form-item label="学科风格">
           <el-select v-model="form.subjectStyle" style="width: 100%" clearable placeholder="不指定">
@@ -120,6 +102,8 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { backToConsole } from '@/utils/consoleNav'
 import { ElMessage } from 'element-plus'
 
 import { getAvatarConfig, updateAvatarConfig } from '@/api/aiChatApi'
@@ -133,18 +117,8 @@ import {
 } from '@/utils/persona'
 
 // ---------- 字典 ----------
-const VOICES = [
-  { value: 'female_warm', label: '温柔女声', desc: '默认音色，语速平稳，适合长时间陪伴讲解。' },
-  { value: 'female_bright', label: '清亮女声', desc: '音调略高，更有活力，适合鼓励式反馈。' },
-  { value: 'male_steady', label: '沉稳男声', desc: '低沉清晰，适合公式推导与严谨讲解。' },
-  { value: 'male_young', label: '年轻男声', desc: '语气轻快，接近同龄学长的口吻。' }
-]
-
-const TONES = [
-  { value: 1, label: '温和' },
-  { value: 2, label: '幽默' },
-  { value: 3, label: '严谨' }
-]
+// VOICES / TONES 已随「音色 / 语气 / 语速」表单项一起移除：本期不做语音能力，
+// 后端 avatar_config 里 voice_id / tone_style / speech_rate 三列保留但仍按默认值落库。
 
 const SUBJECTS = [
   { value: 'math', label: '数学' },
@@ -185,10 +159,33 @@ const currentEmotion = computed(
   () => EMOTIONS.find((e) => e.key === currentEmotionKey.value) || EMOTIONS[0]
 )
 
+const route = useRoute()
+
+// 从哪来，回哪去：
+//   1) 从「数字人对话」页点形象进来的（?from=ai-chat）→ 回 /ai-chat，
+//      并保留当时的会话与来源分组，用户改完形象能接着聊；
+//   2) 其余情况（工作台「形象与情绪」入口）→ 回工作台并带回来源分组。
+const cameFromChat = computed(() => route.query.from === 'ai-chat')
+
+const backTarget = computed(() => {
+  if (cameFromChat.value) {
+    const query = {}
+    if (route.query.group) query.group = route.query.group
+    if (route.query.sessionId) query.sessionId = route.query.sessionId
+    return { path: '/ai-chat', query }
+  }
+  return backToConsole({ role: 'student', route })
+})
+
+// 返回按钮上的文字也跟着来源走，避免「返回对话」却写成「返回工作台」
+const backText = computed(() => (cameFromChat.value ? '返回对话' : '返回数字人陪伴'))
+
 const form = reactive({
   configName: '学习伙伴',
   avatarStyle: 1,
   avatarImageUrl: '',
+  // 语音相关字段不再出现在界面上，但提交时仍按默认值原样回传，
+  // 避免把后端已有的配置覆盖成 null（后端列保留，等二期做 TTS 再接界面）。
   voiceId: 'female_warm',
   toneStyle: 1,
   speechRate: 1,
@@ -199,9 +196,6 @@ const form = reactive({
 
 const currentStyle = computed(
   () => AVATAR_STYLES.find((s) => s.value === resolveStyle(form.avatarStyle)) || AVATAR_STYLES[0]
-)
-const currentVoice = computed(
-  () => VOICES.find((v) => v.value === form.voiceId) || VOICES[0]
 )
 
 /** 预览图：表情图优先，没有表情资源时退回风格主图 */
@@ -241,7 +235,8 @@ async function loadConfig() {
       form.configName = d.configName || '学习伙伴'
       form.avatarStyle = resolveStyle(d.avatarStyle)
       form.avatarImageUrl = d.avatarImageUrl || ''
-      form.voiceId = VOICES.some((v) => v.value === d.voiceId) ? d.voiceId : 'female_warm'
+      // 语音字段界面已移除，但读回时仍保留后端已有值，保存时不至于被默认值覆盖
+      form.voiceId = d.voiceId || 'female_warm'
       form.toneStyle = d.toneStyle || 1
       form.speechRate = Number(d.speechRate ?? 1)
       form.subjectStyle = d.subjectStyle || ''
@@ -304,9 +299,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+
+/* 返回按钮：横跨两栏，独占页面首行 */
+.dh-back { grid-column: 1 / -1; justify-self: start; }
+
 .persona-page {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
+  grid-auto-rows: min-content;
   gap: 20px;
   padding: 20px;
   max-width: 1180px;
@@ -409,10 +409,6 @@ onBeforeUnmount(() => {
 .style-name { font-size: 13px; color: #303133; margin-top: 4px; }
 .style-desc { font-size: 11px; color: #a8abb2; line-height: 1.5; margin-top: 4px; }
 
-.rate-row { display: flex; align-items: center; gap: 14px; width: 100%; }
-.rate-row :deep(.el-slider) { flex: 1; }
-.rate-value { font-size: 13px; color: #606266; width: 40px; }
-
 .form-hint { font-size: 12px; color: #a8abb2; line-height: 1.6; margin-top: 4px; }
 
 .rule-list { display: grid; gap: 8px; width: 100%; }
@@ -431,7 +427,10 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 900px) {
-  .persona-page { grid-template-columns: 1fr; }
+  
+/* 返回按钮：横跨两栏，独占页面首行 */
+
+.persona-page { grid-template-columns: 1fr; }
   .preview-panel { position: static; }
 }
 </style>

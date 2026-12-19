@@ -1,5 +1,10 @@
-<template>
+﻿<template>
   <div class="plan-page">
+    <!-- 返回上级 -->
+    <RouterLink class="es-back" :to="'/student?group=guide'">
+      <span aria-hidden="true">←</span>返回学生工作台
+    </RouterLink>
+
     <header class="page-header">
       <div>
         <h2>{{ pageTitle }}</h2>

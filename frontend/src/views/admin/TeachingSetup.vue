@@ -1,5 +1,5 @@
-<template>
-  <EnrollmentWorkspace title="课程与班级管理" back="/admin">
+﻿<template>
+  <EnrollmentWorkspace title="课程与班级管理" back="/admin?group=course">
     <section class="enrollment-panel">
       <el-alert v-if="error" class="enrollment-alert" :title="error" type="error" :closable="false" show-icon />
       <el-select v-model="college" clearable filterable placeholder="全部学院" aria-label="按学院筛选" style="max-width:260px">

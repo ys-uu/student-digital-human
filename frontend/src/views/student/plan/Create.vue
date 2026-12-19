@@ -1,5 +1,10 @@
-<template>
+﻿<template>
   <div class="plan-page">
+    <!-- 返回上级 -->
+    <RouterLink class="es-back" :to="'/student/plans'">
+      <span aria-hidden="true">←</span>返回计划列表
+    </RouterLink>
+
     <header class="page-header">
       <div>
         <h2>创建学习计划</h2>

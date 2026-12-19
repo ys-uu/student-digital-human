@@ -66,6 +66,11 @@ export function getCourseKb(courseId) {
   return request.get('/api/v1/chat/course-kb', { params: { courseId } })
 }
 
+/** 6.9 删除历史会话（逻辑删除，服务端校验归属） */
+export function deleteSession(sessionId) {
+  return request.delete(`/api/v1/chat/sessions/${sessionId}`)
+}
+
 /**
  * 6.8 对话中切换课程知识库。
  *
@@ -79,3 +84,10 @@ export function switchSessionCourseKb(sessionId, courseId) {
 }
 
 export { listSelectedCourses as listCourses } from '@/api/v1/courses'
+
+/**
+ * 学生在读课程（按入班记录 class_member 取）。
+ * AI 对话页的「课程」下拉用它：入班即可见，不依赖教师自建课 + 学生选课两个前置动作。
+ * 返回 { total, list:[{ courseId, courseName, teacherName, classId, ... }] }。
+ */
+export { listCourses as listStudentCourses } from '@/api/v1/courseGuide'

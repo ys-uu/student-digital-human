@@ -75,7 +75,7 @@ python -m ingest.server
 | `AITUTOR_KNOWLEDGE_EMBEDDING_DIMENSIONS` | `512` | 向量维度，需与 Qdrant 集合一致 |
 | `INGEST_EMBEDDING_BATCH_SIZE` | `16` | 每批 Embedding 条数 |
 | `AITUTOR_QDRANT_ENDPOINT` | `http://localhost:6333` | Qdrant 地址 |
-| `AITUTOR_KNOWLEDGE_QDRANT_COLLECTION` | `chunks_bge_small_zh` | 集合名（带模型标识） |
+| `AITUTOR_KNOWLEDGE_QDRANT_COLLECTION` | `knowledge_chunks` | 集合名，须与答疑侧 `QDRANT_COLLECTION` 一致 |
 | `INGEST_CHUNK_SIZE` | `500` | 切片窗口字符数 |
 | `INGEST_CHUNK_OVERLAP` | `80` | 相邻切片重叠字符数 |
 | `INGEST_MAX_OBJECT_BYTES` | `10485760` | 单个文档大小上限（10 MB） |
@@ -103,8 +103,9 @@ Java 侧回调地址为 `PUT {AITUTOR_JAVA_INTERNAL_BASE_URL}/internal/documents
 3. **切片**：固定窗口 `500` 字符、相邻重叠 `80` 字符，优先在窗口后半段标点/换行处断开；
    生成 `chunkIndex / content / contentSummary(前 80 字) / sourcePage / tokenCount(字符数近似)`。
 4. **向量化**：`POST {embedding}/embeddings`（OpenAI 兼容，模型 `BAAI/bge-small-zh-v1.5`，512 维）。
-5. **写入 Qdrant**：集合 `chunks_bge_small_zh`（Cosine，512 维）；point ID 为 UUID；
-   payload 为 `kb_id / document_id / chunk_index / source_page`，其中 `kb_id`、`document_id` 建整数索引。
+5. **写入 Qdrant**：集合 `knowledge_chunks`（Cosine，512 维）；point ID 为 UUID；
+   payload 为 `kb_id / document_id / chunk_index / source_page / content / content_summary / is_deleted`，其中 `kb_id`、`document_id` 建整数索引。
+   `content` 与 `is_deleted` 是**答疑侧检索的硬性依赖**：缺 `content` 会被 `rag_service._to_chunks` 丢弃，缺 `is_deleted` 会被检索 filter 过滤掉，表现为「向量相似度够但永远检索无命中」。
    **先按 `document_id` 删除旧向量再写入**，保证重复入库/重试不产生重复切片。
 6. **回调 Java**：成功后把 `vectorId`（即 Qdrant point UUID）、`chunkIndex`、`content`、`contentSummary`、
    `sourcePage`、`tokenCount` 回传落库；任意环节异常则清理该文档向量并回调失败原因。

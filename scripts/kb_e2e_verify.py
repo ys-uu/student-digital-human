@@ -188,7 +188,9 @@ def main():
     parser.add_argument("--qdrant-url", default=os.environ.get("AITUTOR_QDRANT_ENDPOINT", "http://localhost:6333"))
     parser.add_argument("--embedding-url", default=os.environ.get("AITUTOR_KNOWLEDGE_EMBEDDING_ENDPOINT", "http://127.0.0.1:8081"))
     parser.add_argument("--embedding-model", default=os.environ.get("AITUTOR_KNOWLEDGE_EMBEDDING_MODEL", "BAAI/bge-small-zh-v1.5"))
-    parser.add_argument("--collection", default=os.environ.get("AITUTOR_KNOWLEDGE_QDRANT_COLLECTION", "chunks_bge_small_zh"))
+    # 集合名必须与入库侧（ingest/config.py）和答疑侧（app/config.py）一致，
+    # 统一为 knowledge_chunks；旧名 chunks_bge_small_zh 会导致脚本查不到已入库的向量。
+    parser.add_argument("--collection", default=os.environ.get("AITUTOR_KNOWLEDGE_QDRANT_COLLECTION", "knowledge_chunks"))
     parser.add_argument("--teacher", default="T20001")
     parser.add_argument("--in-course-student", default="S2024001")
     parser.add_argument("--out-course-student", default="S2024005")

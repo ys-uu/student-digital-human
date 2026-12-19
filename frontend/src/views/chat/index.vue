@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="chat-page">
     <!-- ============ 左栏：联系人 / 会话列表 ============ -->
     <aside class="side">
@@ -10,9 +10,6 @@
             <span :class="['conn', status]">{{ statusText }}</span>
           </div>
         </div>
-        <button class="back" title="返回工作台" @click="goBack">
-          <Icon name="route" />
-        </button>
       </header>
 
       <div class="tabs">
@@ -64,6 +61,12 @@
             </div>
           </article>
         </template>
+      </div>
+
+      <div class="side-foot">
+        <RouterLink class="es-back" :to="backTarget">
+          <span aria-hidden="true">←</span>返回工作台
+        </RouterLink>
       </div>
     </aside>
 
@@ -189,7 +192,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { usePrivateSocket } from '@/composables/usePrivateSocket'
@@ -199,9 +202,17 @@ import {
   getUploadUrl, putFileToMinio
 } from '@/api/v1/private'
 import Icon from '@/components/Icon.vue'
+import { backToConsole } from '@/utils/consoleNav'
 
 const router = useRouter()
 const userStore = useUserStore()
+const route = useRoute()
+
+// 私信页：学生回 /student，教师回 /teacher，都带回来源分组
+const backTarget = computed(() => {
+  const role = userStore.roleName === 'teacher' ? 'teacher' : userStore.roleName === 'admin' ? 'admin' : 'student'
+  return backToConsole({ role, route })
+})
 
 /** 当前登录用户标识：用于区分"我发的"与"对方发的"消息 */
 const myId = computed(() => userStore.userInfo?.userId || userStore.userInfo?.id || '')
@@ -801,9 +812,6 @@ function genId() {
   return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
 }
 
-function goBack() {
-  router.back()
-}
 
 onMounted(loadSessions)
 onUnmounted(() => setActiveConversation(null))
@@ -824,8 +832,6 @@ onUnmounted(() => setActiveConversation(null))
 .brand-txt .conn.live::before { background: #34c759; }
 .brand-txt .conn.connecting::before { background: #f5b955; }
 .brand-txt .conn.fallback::before { background: #ff8f6b; }
-.back { width: 30px; height: 30px; border: 1px solid var(--border, #e3e9f4); border-radius: 8px; background: transparent; cursor: pointer; color: var(--muted, #6c7893); display: grid; place-items: center; }
-.back:hover { background: #f0f4fb; }
 
 .tabs { display: flex; gap: 6px; padding: 0 16px 10px; }
 .tabs button { flex: 1; padding: 7px 0; border: none; border-radius: 8px; background: transparent; font-size: 13px; color: var(--muted, #6c7893); cursor: pointer; position: relative; }
@@ -945,4 +951,12 @@ onUnmounted(() => setActiveConversation(null))
   .side { width: 100%; flex: 0 0 45vh; border-right: none; border-bottom: 1px solid var(--border, #e3e9f4); }
   .msg { max-width: 86%; }
 }
+
+/* 左栏底部：返回工作台按钮固定在侧栏最下方，不挤占会话列表 */
+.side-foot {
+  margin-top: auto;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border, #e3e9f4);
+}
+.side-foot .es-back { width: 100%; justify-content: center; }
 </style>

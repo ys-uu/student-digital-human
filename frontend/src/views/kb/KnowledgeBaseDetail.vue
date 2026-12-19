@@ -580,7 +580,18 @@ async function openDownload() {
   detail.downloading = true
   try {
     const data = ensureOk(await getDownloadUrl(detail.data.fileId), '获取下载地址失败')
-    if (data?.downloadUrl) window.open(data.downloadUrl, '_blank', 'noopener')
+    if (data?.downloadUrl) {
+      // 后端签发的已是附件下载 URL（response-content-disposition=attachment），
+      // 用 <a download> 触发可保证浏览器走下载器并沿用原始文件名；
+      // 直接 window.open 时部分浏览器仍会把 md/txt 当纯文本渲染，导致中文乱码。
+      const a = document.createElement('a')
+      a.href = data.downloadUrl
+      a.download = detail.data.docName || detail.data.fileName || 'document'
+      a.rel = 'noopener'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+    }
   } catch (e) {
     ElMessage.error(e?.message || '获取下载地址失败')
   } finally {
