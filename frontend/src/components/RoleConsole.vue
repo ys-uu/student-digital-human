@@ -67,10 +67,10 @@
       </div>
     </aside>
 
-    <main class="main">
+    <main class="main" :class="{ 'dashboard-main': showDashboard }">
       <header class="topbar">
         <div class="title-wrap">
-          <h1>{{ current.title }}</h1>
+          <h1>{{ showTeachingSetup ? '课程与班级管理' : current.title }}</h1>
           <p>{{ current.desc }}</p>
         </div>
         <div class="top-right">
@@ -137,6 +137,8 @@
 
       <!-- 预习与复习：已接入真实数据，替换占位卡片 -->
       <PreviewReview v-else-if="showPreviewView" />
+      <AdminDashboard v-else-if="showDashboard" embedded />
+      <TeachingSetup v-else-if="showTeachingSetup" embedded />
 
       <template v-else>
       <section class="cards" aria-label="功能入口">
@@ -193,11 +195,16 @@ const { unreadCount } = usePrivateSocket()
 const meta = computed(() => menus[props.role].meta)
 const groups = computed(() => menus[props.role].groups)
 
+const AdminDashboard = defineAsyncComponent(() => import('../views/admin/dashboard/index.vue'))
+const showDashboard = computed(() => props.role === 'admin' && activeKey.value === 'data')
+
 /** 顶层分组与 URL ?group= 同步：刷新/分享不丢当前位置 */
 const activeKey = ref(
   groups.value.some((g) => g.key === route.query.group) ? route.query.group : groups.value[0].key
 )
 const current = computed(() => groups.value.find((g) => g.key === activeKey.value) || groups.value[0])
+const TeachingSetup = defineAsyncComponent(() => import('../views/admin/TeachingSetup.vue'))
+const showTeachingSetup = computed(() => props.role === 'admin' && activeKey.value === 'course')
 
 /** 预习与复习（FR-05）已接入真实数据，用专门页面替换通用占位卡片 */
 const PreviewReview = defineAsyncComponent(() => import('../views/student/preview/PreviewReview.vue'))
@@ -497,6 +504,15 @@ const handleLogout = async () => {
   padding: var(--space-4) var(--space-5);
   overflow: auto;
   min-width: 0;
+}
+
+.dashboard-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-main > .topbar {
+  flex: none;
 }
 
 .topbar {

@@ -1,7 +1,7 @@
 <template>
-  <div ref="screenRef" class="screen">
+  <div ref="screenRef" class="screen" :class="{ embedded }">
     <header class="screen-header">
-      <div class="brand">
+      <div v-if="!embedded" class="brand">
         <span class="brand-dot"></span>
         <h1>AI 助教教务数据大屏</h1>
       </div>
@@ -23,11 +23,11 @@
         <span class="updated">{{ generatedAt }}</span>
         <button class="ctl btn" @click="loadSnapshot">刷新</button>
         <button class="ctl btn" @click="toggleFullscreen">全屏</button>
-        <button class="ctl btn" @click="router.push(backToConsole({ role: 'admin', route }))">返回</button>
+        <button v-if="!embedded" class="ctl btn" @click="router.push(backToConsole({ role: 'admin', route }))">返回</button>
       </div>
     </header>
 
-    <main v-loading="loading" class="grid">
+    <div v-loading="loading" class="grid">
       <div class="metric-row">
         <MetricCard
           v-for="item in metrics"
@@ -114,7 +114,7 @@
           </ul>
         </div>
       </section>
-    </main>
+    </div>
   </div>
 </template>
 
@@ -132,6 +132,8 @@ import LiveFeed from './components/LiveFeed.vue'
 const router = useRouter()
 // 「返回」要把来源分组带回工作台，否则会落到默认分组（数据统计之外的组）
 const route = useRoute()
+defineProps({ embedded: Boolean })
+
 const screenRef = ref(null)
 const loading = ref(false)
 const days = ref(7)
@@ -395,6 +397,17 @@ onUnmounted(stopPolling)
   overflow: hidden;
 }
 
+.screen.embedded {
+  container-type: inline-size;
+  overflow: auto;
+}
+
+.screen.embedded:not(:fullscreen) {
+  flex: 1 0 700px;
+  height: auto;
+  border-radius: 14px;
+}
+
 .screen-header {
   display: flex;
   align-items: center;
@@ -643,5 +656,20 @@ onUnmounted(stopPolling)
   text-align: center;
   color: #64748b;
   padding: 12px 0;
+}
+
+@container (max-width: 980px) {
+  .grid {
+    flex: none;
+    grid-template-rows: auto;
+    grid-auto-rows: 300px;
+  }
+  .grid > * { grid-column: 1 / -1; }
+  .metric-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+    grid-auto-rows: 104px;
+  }
+  .ctl { max-width: 100%; }
+  .toolbar { min-width: 0; }
 }
 </style>

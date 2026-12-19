@@ -1,5 +1,6 @@
 ﻿<template>
-  <main class="enrollment-workspace">
+  <slot v-if="embedded" />
+  <main v-else class="enrollment-workspace">
     <div class="enrollment-container">
       <!-- ← 返回上级：统一使用全局 .es-back 胶囊按钮（§3 复用组件） -->
       <RouterLink class="es-back enrollment-back" :to="back">
@@ -13,6 +14,7 @@
 
 <script setup>
 defineProps({
+  embedded: Boolean,
   title: { type: String, required: true },
   /** 可以是路径字符串，也可以是带 query 的 router location 对象 */
   back: { type: [String, Object], required: true }

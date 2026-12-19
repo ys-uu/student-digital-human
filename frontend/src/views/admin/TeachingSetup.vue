@@ -1,5 +1,5 @@
 ﻿<template>
-  <EnrollmentWorkspace title="课程与班级管理" back="/admin?group=course">
+  <EnrollmentWorkspace :embedded="embedded" title="课程与班级管理" back="/admin?group=course">
     <section class="enrollment-panel">
       <el-alert v-if="error" class="enrollment-alert" :title="error" type="error" :closable="false" show-icon />
       <el-select v-model="college" clearable filterable placeholder="全部学院" aria-label="按学院筛选" style="max-width:260px">
@@ -194,6 +194,7 @@ import {
 } from '@/api/v1/enrollment'
 import { withAction } from '@/utils/trace'
 
+const props = defineProps({ embedded: Boolean })
 const route = useRoute()
 const tab = ref('classes')
 const busy = ref(false)
@@ -430,7 +431,7 @@ async function saveStudents() {
 }
 
 watch(() => route.query.tab, (value) => {
-  tab.value = ['courses', 'offerings'].includes(value) ? value : 'classes'
+  tab.value = ['classes', 'courses', 'offerings'].includes(value) ? value : (props.embedded ? 'courses' : 'classes')
 }, { immediate: true })
 onMounted(load)
 </script>
