@@ -64,11 +64,11 @@ public final class CourseData {
             @DecimalMin("0") @Digits(integer = 2, fraction = 1) BigDecimal credit,
             @Size(max = 2000) String intro) {}
 
-    public record PublishedCourse(String id, String courseName, int subjectType, String college, BigDecimal credit,
+    public record PublishedCourse(String id, String courseCode, String courseName, int subjectType, String college, BigDecimal credit,
                                   String intro, String teacherName, double heat, long selectedCount,
                                   boolean liked, boolean favorite, boolean selected) {
         PublishedCourse withHeat(double value) {
-            return new PublishedCourse(id, courseName, subjectType, college, credit, intro, teacherName, value,
+            return new PublishedCourse(id, courseCode, courseName, subjectType, college, credit, intro, teacherName, value,
                     selectedCount, liked, favorite, selected);
         }
     }

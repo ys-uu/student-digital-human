@@ -26,12 +26,12 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -297,8 +297,9 @@ public class TeacherAnalyticsService {
             if (exist == null) {
                 byUser.put(risk.userId(), risk);
             } else {
-                String merged = Set.of((exist.signal() + "；" + risk.signal()).split("；")).stream()
+                String merged = Arrays.stream((exist.signal() + "；" + risk.signal()).split("；"))
                         .filter(s -> !s.isBlank())
+                        .distinct()
                         .collect(Collectors.joining("；"));
                 byUser.put(risk.userId(), new RiskStudent(risk.userId(), risk.userNo(),
                         risk.realName(), exist.className(), merged));
