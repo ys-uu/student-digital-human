@@ -425,3 +425,41 @@ textarea:focus-visible,
   font-size: var(--text-sm);
   --el-pagination-button-height: 32px;
 }
+/* ---------------------------------------------------------------------------
+   返回上级链接（.es-back）
+   用于内页顶部/侧栏回到上一级（《前端页面规范》§7 内页必须能回到上级）。
+   PageHeader 内部有一份同名 scoped 样式；这里是全局版本，
+   供不使用 PageHeader 的页面直接 <RouterLink class="es-back" :to="...">← 返回</RouterLink>。
+   --------------------------------------------------------------------------- */
+.es-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1;
+  text-decoration: none;
+  transition: color 0.15s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.es-back:hover {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-border);
+}
+.es-back:active { color: var(--color-primary-active); }
+.es-back:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+.es-back > span[aria-hidden] {
+  display: inline-block;
+  transition: transform 0.15s;
+}
+.es-back:hover > span[aria-hidden] { transform: translateX(-2px); }

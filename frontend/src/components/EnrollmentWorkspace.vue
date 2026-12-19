@@ -1,7 +1,10 @@
-<template>
+﻿<template>
   <main class="enrollment-workspace">
     <div class="enrollment-container">
-      <RouterLink class="enrollment-back" :to="back">← 返回工作台</RouterLink>
+      <!-- ← 返回上级：统一使用全局 .es-back 胶囊按钮（§3 复用组件） -->
+      <RouterLink class="es-back enrollment-back" :to="back">
+        <span aria-hidden="true">←</span>返回工作台
+      </RouterLink>
       <h1>{{ title }}</h1>
       <slot />
     </div>
@@ -24,7 +27,8 @@ defineProps({
   color: var(--text, #1f2937);
 }
 .enrollment-container { max-width: 1080px; margin: 0 auto; }
-.enrollment-back { color: var(--accent, #2563eb); text-decoration: none; }
+/* 复用 style.css 的全局 .es-back；这里只补与标题的间距 */
+.enrollment-back { display: inline-flex; margin-bottom: var(--space-2); }
 .enrollment-container h1 { margin: 14px 0 20px; color: inherit; font-size: clamp(25px, 4vw, 35px); }
 .enrollment-panel {
   padding: clamp(14px, 3vw, 24px);

@@ -1,5 +1,5 @@
-<template>
-  <EnrollmentWorkspace title="教学课程" back="/admin">
+﻿<template>
+  <EnrollmentWorkspace title="教学课程" back="/teacher?group=kb">
     <section class="enrollment-panel" style="margin-bottom: 20px">
       <div class="course-heading">
         <h2>我教的课</h2>

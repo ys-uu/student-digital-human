@@ -13,7 +13,9 @@
 
 /** 各角色工作台的合法分组，与 config/menus.js 的 key 保持一致 */
 const GROUPS = {
-  student: ['companion', 'guide', 'qa', 'homework', 'preview', 'class', 'exam', 'report'],
+  // 'my-courses' / 'plan' 不在侧栏分组里，但对应真实页面（我的课程、学习计划），
+  // 内页返回工作台时要能带上，否则会退回默认分组。
+  student: ['my-courses', 'companion', 'guide', 'qa', 'homework', 'preview', 'class', 'exam', 'report', 'plan'],
   teacher: ['kb', 'hw', 'plan', 'class'],
   admin: ['course', 'plan', 'avatar', 'data', 'system']
 }

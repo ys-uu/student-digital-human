@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="hw-back" to="/teacher/homework">← 返回作业管理</RouterLink>
+      <RouterLink class="es-back hw-back" to="/teacher?group=hw">← 返回作业管理</RouterLink>
       <header class="hw-header">
         <h1>{{ detail?.title || '提交与批改' }}</h1>
         <p v-if="detail" class="hw-muted">{{ detail.course.course_name }} · 满分 {{ detail.max_score }} · 截止 {{ formatTime(detail.deadline) }}</p>

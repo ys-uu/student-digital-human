@@ -1,4 +1,4 @@
-.hw-workspace {
+﻿.hw-workspace {
   box-sizing: border-box;
   min-height: 100vh;
   padding: clamp(18px, 4vw, 46px);
@@ -11,8 +11,8 @@
 
 .hw-container { max-width: 1120px; margin: 0 auto; }
 .hw-container.narrow { max-width: 940px; }
-.hw-back { color: var(--accent); font-size: 14px; text-decoration: none; }
-.hw-back:hover { text-decoration: underline; }
+/* 返回链接统一走 style.css 的全局 .es-back（胶囊按钮），这里只补与内容区的间距 */
+.hw-back { margin-bottom: 8px; }
 .hw-header, .hw-panel {
   margin: 16px 0;
   padding: clamp(16px, 3vw, 26px);

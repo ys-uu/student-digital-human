@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="hw-back" to="/admin">← 返回教师后台</RouterLink>
+      <RouterLink class="es-back hw-back" to="/teacher?group=hw">← 返回教师后台</RouterLink>
       <header class="hw-header">
         <div class="hw-toolbar hw-between">
           <div>

@@ -1,5 +1,10 @@
-<template>
+﻿<template>
   <div class="teacher-analytics">
+    <!-- 返回上级 -->
+    <RouterLink class="es-back" :to="'/teacher?group=class'">
+      <span aria-hidden="true">←</span>返回教师工作台
+    </RouterLink>
+
     <header class="page-header">
       <div>
         <h2>班级学情</h2>

@@ -1,8 +1,8 @@
-<template>
+﻿<template>
   <main class="hw-workspace">
     <div class="hw-container narrow">
       <div class="hw-toolbar hw-between">
-        <RouterLink class="hw-back" to="/homework">← 返回作业列表</RouterLink>
+        <RouterLink class="es-back hw-back" to="/homework">← 返回作业列表</RouterLink>
         <RouterLink class="hw-back" to="/wrongbook">错题本</RouterLink>
       </div>
       <el-alert v-if="error" class="hw-error" :title="error" type="error" show-icon :closable="false" />

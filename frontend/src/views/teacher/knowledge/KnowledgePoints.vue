@@ -1,5 +1,10 @@
-<template>
+﻿<template>
   <div class="kp-page">
+    <!-- 返回上级 -->
+    <RouterLink class="es-back" :to="'/teacher?group=kb'">
+      <span aria-hidden="true">←</span>返回教师工作台
+    </RouterLink>
+
     <header class="page-head">
       <div>
         <h2>知识点维护</h2>

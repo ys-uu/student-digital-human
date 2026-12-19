@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="hw-back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
+      <RouterLink class="es-back hw-back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
       <header class="hw-header">
         <p class="hw-muted">备考冲刺</p>
         <h1>试卷与题解</h1>

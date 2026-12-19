@@ -1,6 +1,11 @@
-<template>
+﻿<template>
   <div class="quick-ask-page">
     <div class="qa-inner">
+      <!-- 返回数字人陪伴：§7 内页必须能回到上级 -->
+      <RouterLink class="es-back" :to="backTarget">
+        <span aria-hidden="true">←</span>返回数字人陪伴
+      </RouterLink>
+
       <!-- 头部：数字人问候 -->
       <header class="qa-hero">
         <div class="ava-wrap">
@@ -81,10 +86,14 @@ import {
 } from '@element-plus/icons-vue'
 import { createSession, getAvatarConfig, listCourses, getCourseKb } from '@/api/aiChatApi'
 import { withAction } from '@/utils/trace'
+import { backToConsole } from '@/utils/consoleNav'
 import qAvatarDefault from '@/assets/avatar/digital-human-q.png'
 
 const router = useRouter()
 const route = useRoute()
+
+// 返回数字人陪伴：带回来源分组
+const backTarget = computed(() => backToConsole({ role: 'student', route }))
 
 const avatar = ref({})
 const greeting = ref('我是你的学习伙伴，选一个问题我马上帮你解答。')
