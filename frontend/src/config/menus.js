@@ -41,11 +41,10 @@ const student = {
     },
     {
       key: 'qa', title: 'AI 智能答疑', icon: 'help', tag: 'FR-03',
-      desc: '自然语言与拍照提问，按“思路→步骤→提示→总结”引导式作答。',
+      desc: '自然语言与图片提问，按“思路→步骤→提示→总结”引导式作答。',
       features: [
-        { name: '文字提问', desc: '自然语言描述问题，引导式多轮追问。', icon: 'help', prio: 'P0', tint: tint.blue },
-        { name: '拍照搜题', desc: '上传题目图片，OCR 识别后分步讲解。', icon: 'camera', prio: 'P0', tint: tint.coral },
-        { name: '多轮追问', desc: '不直接给答案，逐步提示直至独立解出。', icon: 'chat', prio: 'P0', tint: tint.mint }
+        { name: '文字提问', desc: '自然语言描述问题，引导式多轮追问。', icon: 'help', prio: 'P0', tint: tint.blue, path: '/ai-chat' },
+        { name: '图片搜题', desc: '上传题目图片，识别后分步讲解。', icon: 'camera', prio: 'P0', tint: tint.coral }
       ]
     },
     {
