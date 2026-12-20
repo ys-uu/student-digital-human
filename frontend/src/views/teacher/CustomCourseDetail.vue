@@ -1,8 +1,8 @@
 <template>
   <div class="course-detail">
+    <BackLink page-title="课程管理" />
     <header class="page-head">
       <div>
-        <el-button link type="primary" @click="router.push('/teacher/custom-courses')">← 返回教学课程</el-button>
         <h2>{{ course?.courseName || '课程管理' }}</h2>
         <p class="hint">
           <template v-if="course?.courseCode">
@@ -226,6 +226,7 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

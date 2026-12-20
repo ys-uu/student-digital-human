@@ -1,10 +1,13 @@
 <template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <BackLink class="hw-back" :to="'/student?group=homework'" />
-      <header class="hw-header">
-        <p class="hw-muted">作业与习题</p>
-        <h1>试卷与题解</h1>
+      <BackLink page-title="试卷与题解" class="hw-back" :to="'/student?group=homework'" />
+      <header class="card-hero">
+        <div>
+          <h1>试卷与题解</h1>
+          <p>按课程查找试卷，查看题目和配套解析</p>
+        </div>
+        <Icon name="doc" class="header-icon" aria-hidden="true" />
       </header>
 
       <section class="hw-panel" aria-label="试卷列表">
@@ -70,6 +73,7 @@
 </template>
 
 <script setup>
+import Icon from '@/components/Icon.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listExamCourses, listExamPapers } from '@/api/v1/examPapers'
@@ -133,6 +137,7 @@ async function loadCourses() {
 
 function applyFilters() {
   router.replace({ query: {
+    group: route.query.group,
     course_id: filters.course_id || undefined,
     paper_type: filters.paper_type || undefined,
     year: filters.year || undefined

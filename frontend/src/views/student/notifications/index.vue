@@ -1,5 +1,6 @@
 <template>
   <div class="notice-page">
+    <BackLink page-title="通知提醒" />
     <header class="page-header">
       <div>
         <h2>通知提醒</h2>
@@ -9,7 +10,6 @@
       </div>
       <div class="actions">
         <el-tag v-if="unread > 0" type="danger">未读 {{ unread }}</el-tag>
-        <RouterLink class="es-back" :to="backTarget">← 返回</RouterLink>
       </div>
     </header>
 
@@ -45,16 +45,12 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listNotifications, markNotificationRead, deleteMyNotification } from '@/api/v1/notification'
-import { backToConsole } from '@/utils/consoleNav'
 
-const router = useRouter()
-const route = useRoute()
 // 从工作台某个分组进来就回该分组，直接访问则回工作台首页
-const backTarget = computed(() => backToConsole({ role: 'student', route }))
 const loading = ref(false)
 const list = ref([])
 let timer = null

@@ -1,6 +1,9 @@
 package com.edu.aitutor.module.user.mapper;
 
+import com.edu.aitutor.module.user.dto.UserUpdateDTO;
 import com.edu.aitutor.module.user.entity.User;
+import com.edu.aitutor.module.user.vo.UserInfoVO.StudentProfile;
+import com.edu.aitutor.module.user.vo.UserInfoVO.TeacherProfile;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -12,6 +15,18 @@ import java.util.List;
 
 @Mapper
 public interface UserMapper {
+
+    @Select("""
+            select student_no, college, major, grade, class_name, enrollment_year, exam_target
+            from student_profile where user_id = #{id} and is_deleted = 0
+            """)
+    StudentProfile studentProfile(@Param("id") Long id);
+
+    @Select("""
+            select teacher_no, college, department, title, research_direction
+            from teacher_profile where user_id = #{id} and is_deleted = 0
+            """)
+    TeacherProfile teacherProfile(@Param("id") Long id);
 
     String COLUMNS = "id, user_no, password_hash, real_name, role, gender, phone, phone_verified, " +
             "email, avatar_url, status, last_login_at, last_login_ip, create_time, update_time, is_deleted";
@@ -65,9 +80,18 @@ public interface UserMapper {
     /**
      * 更新个人资料 / 密码
      */
-    @Update("update sys_user set real_name = #{realName}, avatar_url = #{avatarUrl}, phone = #{phone}, " +
-            "email = #{email}, password_hash = #{passwordHash} where id = #{id}")
-    int updateProfile(User user);
+    @Update("""
+            update sys_user set real_name = coalesce(#{patch.realName}, real_name),
+                avatar_url = coalesce(#{patch.avatarUrl}, avatar_url),
+                gender = coalesce(#{patch.gender}, gender),
+                phone = coalesce(#{patch.phone}, phone),
+                phone_verified = case when #{patch.phone} is null then phone_verified else 1 end,
+                email = coalesce(#{patch.email}, email),
+                password_hash = coalesce(#{newHash}, password_hash)
+            where id = #{id} and is_deleted = 0
+            """)
+    int updateProfile(@Param("id") Long id, @Param("patch") UserUpdateDTO patch,
+                      @Param("newHash") String newHash);
 
     /**
      * 管理端分页查询用户，role 取 sys_user_role 中的真实 RBAC 角色，支持按账号/姓名模糊搜索与状态过滤

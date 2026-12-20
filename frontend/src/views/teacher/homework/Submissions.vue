@@ -1,9 +1,7 @@
 <template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="es-back hw-back" :to="backTo" custom v-slot="{ href }">
-        <a class="es-back hw-back" :href="href" @click.prevent="goBack">← 返回</a>
-      </RouterLink>
+      <BackLink page-title="提交与批改" class="hw-back" />
       <header class="hw-header">
         <h1>{{ detail?.title || '提交与批改' }}</h1>
         <p v-if="detail" class="hw-muted">{{ detail.course.course_name }} · 满分 {{ detail.max_score }} · 截止 {{ formatTime(detail.deadline) }}</p>
@@ -111,8 +109,9 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
@@ -121,14 +120,6 @@ import { formatTime, gradeLabels, homeworkData, questionTypes, submissionLabels 
 import '@/views/homework/workspace.css'
 
 const route = useRoute()
-const router = useRouter()
-const previous = window.history.state?.back
-const backTo = previous || '/teacher/homework'
-function goBack() {
-  if (previous) router.back()
-  else router.replace(backTo)
-}
-
 const completed = ref(true)
 function changeStatus() {
   page.value = 1
@@ -241,7 +232,7 @@ onMounted(async () => {
 .breakdown { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 30px; margin: 20px 0; }
 .breakdown h3 { margin: 0; font-size: 16px; }
 .breakdown p { font-size: var(--text-sm); line-height: 1.6; }
-.band { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; font-size: 14px; }
+.band { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; font-size: var(--text-sm); }
 @media (max-width: 800px) { .breakdown { grid-template-columns: minmax(0, 1fr); } }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; }
 .metrics div { padding: 12px; border-radius: 10px; background: var(--surface-2); }

@@ -8,6 +8,8 @@ const tint = {
   coral: 'linear-gradient(135deg, #ffc4ae, #ff8f6b)'
 }
 
+const privateChat = { key: 'chat', title: '私信', icon: 'chat', features: [] }
+
 const student = {
   meta: {
     label: '学生'
@@ -78,7 +80,8 @@ const student = {
         { name: '记忆曲线', desc: '可视化记忆保持率与最佳复习时点。', icon: 'chart', prio: 'P0', tint: tint.violet },
         { name: '抽背默写', desc: '考点抽背、公式速记与默写批改。', icon: 'doc', prio: 'P0', tint: tint.mint }
       ]
-    }
+    },
+    privateChat
   ]
 }
 
@@ -132,7 +135,8 @@ const teacher = {
           path: '/teacher/study-plan'
         }
       ]
-    }
+    },
+    privateChat
   ]
 }
 

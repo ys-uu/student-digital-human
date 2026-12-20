@@ -15,8 +15,8 @@
 const GROUPS = {
   // 'my-courses' / 'plan' 不在侧栏分组里，但对应真实页面（我的课程、学习计划），
   // 内页返回工作台时要能带上，否则会退回默认分组。
-  student: ['my-courses', 'companion', 'guide', 'homework', 'preview', 'class', 'exam', 'report', 'plan'],
-  teacher: ['my-courses', 'kb', 'hw', 'plan', 'class'],
+  student: ['my-courses', 'companion', 'guide', 'homework', 'preview', 'class', 'exam', 'report', 'plan', 'chat'],
+  teacher: ['my-courses', 'kb', 'hw', 'plan', 'class', 'chat'],
   admin: ['course', 'avatar', 'data', 'system']
 }
 

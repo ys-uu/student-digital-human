@@ -1,7 +1,7 @@
 <template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <BackLink to="/student/plans" />
+    <BackLink page-title="计划详情" to="/student/plans" />
 
     <header class="page-header">
       <div>
@@ -12,8 +12,9 @@
         </p>
       </div>
       <div class="header-actions">
-        <el-button @click="router.back()">返回</el-button>
-        <el-button @click="load">刷新</el-button>
+        <el-button :disabled="deleting" @click="load">刷新</el-button>
+        <el-button v-if="detail.planId" type="danger" plain :loading="deleting"
+          :disabled="loading || finishingId !== null" @click="removePlan">删除计划</el-button>
       </div>
     </header>
 
@@ -92,14 +93,16 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { getPlanDetail } from '@/api/v1/studyPlan'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useBackTarget } from '@/composables/useBackTarget'
+import { deletePlan, getPlanDetail } from '@/api/v1/studyPlan'
 import { finishTask } from '@/api/v1/planTask'
 import BackLink from '@/components/BackLink.vue'
 import EmptyState from '@/components/states/EmptyState.vue'
 
-const route = useRoute()
 const router = useRouter()
+const { target } = useBackTarget()
+const route = useRoute()
 const planId = Number(route.params.planId)
 
 const loading = ref(false)
@@ -121,6 +124,29 @@ function taskStatusLabel(s) {
 }
 function taskStatusType(s) {
   return { 0: 'warning', 1: 'success', 2: 'info' }[s] || 'info'
+}
+
+const deleting = ref(false)
+
+async function removePlan() {
+  if (deleting.value || !detail.planId) return
+  const confirmed = await ElMessageBox.confirm(
+    '确定删除「' + detail.title + '」吗？该计划下的任务和复习提醒将一并移除，删除后无法恢复。',
+    '删除计划', { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+  ).then(() => true, () => false)
+  if (!confirmed) return
+  deleting.value = true
+  const destination = target.value
+  try {
+    const res = await deletePlan(planId)
+    if (res.code !== 200) return ElMessage.error(res.msg || '删除计划失败')
+    ElMessage.success('计划已删除')
+    if (Number(route.params.planId) === planId) await router.replace(destination)
+  } catch (error) {
+    ElMessage.error(error.response?.data?.msg || '删除计划失败，请稍后重试')
+  } finally {
+    deleting.value = false
+  }
 }
 
 async function load() {
@@ -188,7 +214,7 @@ onMounted(load)
   text-align: center;
 }
 .summary-card .label {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
   margin-bottom: var(--space-2);
 }
@@ -197,10 +223,10 @@ onMounted(load)
   font-weight: 600;
 }
 .summary-card .value-sm {
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 .muted {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 </style>

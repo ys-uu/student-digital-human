@@ -1,54 +1,89 @@
-<!--
-  BackLink —— 统一的「返回」入口
-  ---------------------------------------------------------------
-  《前端页面规范》§7 要求：每个内页都要能回到上级，不做死胡同页。
-
-  全站文案统一为「返回」（箭头 + 返回），不写具体上级名称：
-  按钮空间统一、多语言/改名时不用逐个页面改文案。
-  目标是哪个由 to / 路由 meta.back / role 决定，文案不随目标变化。
-
-  这是全站唯一的返回入口：PageHeader 与 EnrollmentWorkspace 内部也用它，
-  页面里不再手写 <RouterLink class="es-back" to="/写死的路径">。
-
-  用法（优先级从高到低）：
-    <BackLink />                                     // 读路由 meta.back.parent
-    <BackLink role="student" />                      // 无上级配置时回工作台，带当前 ?group=
-    <BackLink :to="{ name: 'student-plans' }" />     // 显式指定
-
-  解析不到目标时不渲染——宁可没有，也不做死链。
--->
 <template>
-  <RouterLink
-    v-if="target"
-    :class="['es-back', sizeClass]"
-    :to="target"
-  >
-    <span class="es-back__arrow" aria-hidden="true">←</span>{{ labelText }}
-  </RouterLink>
+  <div class="page-navigation">
+    <nav class="es-breadcrumb" aria-label="面包屑导航">
+      <RouterLink class="es-breadcrumb__link" :to="workspace" @click="onLocalBack?.()">{{ current.title }}</RouterLink>
+      <template v-for="(item, index) in trail" :key="index">
+        <span class="es-breadcrumb__sep" aria-hidden="true">/</span>
+        <RouterLink v-if="item.to" class="es-breadcrumb__link" :to="item.to">{{ item.text }}</RouterLink>
+        <span v-else class="es-breadcrumb__text" :aria-current="index === trail.length - 1 ? 'page' : undefined">{{ item.text }}</span>
+      </template>
+    </nav>
+    <a :href="onLocalBack ? router.resolve(workspace).href : href" class="es-back" :class="{ 'es-back--sm': size === 'sm' }" @click="handleBack">
+      <span class="es-back__arrow" aria-hidden="true">←</span>{{ text }}
+    </a>
+  </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useConsoleGroup } from '@/composables/useConsoleGroup'
+import { useUserStore } from '@/stores/user'
 import { useBackTarget } from '@/composables/useBackTarget'
 
-/** 全站统一的返回文案 */
-const DEFAULT_LABEL = '返回'
-
 const props = defineProps({
-  /** 显式目标：路由 location 对象或路径字符串。不传则读路由 meta.back */
+  pageTitle: { type: String, required: true },
+  breadcrumb: { type: Array, default: () => [] },
+  onLocalBack: Function,
+  // 无站内历史时可指定特殊的返回地址，例如带会话编号的对话页面。
   to: { type: [String, Object], default: null },
-  /** 覆盖文案；默认「返回」，一般不需要传 */
-  text: { type: String, default: DEFAULT_LABEL },
-  /** 无上级配置时按角色回落工作台：student / teacher / admin */
-  role: { type: String, default: '' },
-  /** 尺寸：md 用于页面顶部，sm 用于侧栏/卡片内等紧凑处 */
-  size: { type: String, default: 'md', validator: (v) => ['sm', 'md'].includes(v) }
+  text: { type: String, default: '返回' },
+  size: { type: String, default: 'md' }
 })
+const { href, goBack } = useBackTarget(props)
+const router = useRouter()
+const user = useUserStore()
+const { current } = useConsoleGroup()
+const workspace = computed(() => ({
+  name: user.roleName === 'student' ? 'student' : 'admin',
+  query: { group: current.value.key }
+}))
+const trail = computed(() => props.breadcrumb.length ? props.breadcrumb : [{ text: props.pageTitle }])
 
-const { target } = useBackTarget(props)
-
-// 文案固定为「返回」；props.text 仅用于极少数需要区分措辞的场景
-const labelText = computed(() => props.text || DEFAULT_LABEL)
-
-const sizeClass = computed(() => (props.size === 'sm' ? 'es-back--sm' : ''))
+function handleBack(event) {
+  if (!props.onLocalBack) return goBack(event)
+  event.preventDefault()
+  props.onLocalBack()
+}
 </script>
+
+<style scoped>
+.page-navigation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.es-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.es-breadcrumb__link {
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.es-breadcrumb__link:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.es-breadcrumb__text {
+  color: var(--color-text-secondary);
+}
+
+.es-breadcrumb__text[aria-current='page'] {
+  color: var(--color-text-strong);
+  font-weight: var(--weight-medium);
+}
+
+.es-breadcrumb__sep {
+  color: var(--color-placeholder);
+}
+</style>

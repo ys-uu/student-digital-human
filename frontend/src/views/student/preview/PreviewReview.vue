@@ -19,16 +19,7 @@
       </div>
     </header>
 
-    <!-- ① 指标条 -->
-    <section class="kpis" aria-label="学习概览">
-      <article v-for="k in kpis" :key="k.label" class="kpi">
-        <span class="kpi-label">{{ k.label }}</span>
-        <strong class="kpi-value">{{ k.value }}</strong>
-        <em class="kpi-hint">{{ k.hint }}</em>
-      </article>
-    </section>
-
-    <!-- ② 今日动作 -->
+    <!-- 今日动作 -->
     <section class="today" aria-label="今日动作">
       <div class="section-head">
         <h3>今日动作</h3>
@@ -57,7 +48,7 @@
       </div>
     </section>
 
-    <!-- ③ 模块实况卡 -->
+    <!-- 模块实况卡 -->
     <section class="modules" aria-label="模块入口">
       <article class="module" role="button" tabindex="0" @click="goPlans(1)" @keyup.enter="goPlans(1)">
         <h4>预习清单</h4>
@@ -76,7 +67,7 @@
       </article>
     </section>
 
-    <!-- ④ 计划清单：新建的预习/复习计划立刻可见 -->
+    <!-- 计划清单：新建的预习/复习计划立刻可见 -->
     <section class="plans" aria-label="我的计划">
       <div class="section-head">
         <h3>我的计划</h3>
@@ -132,7 +123,7 @@
       </div>
     </section>
 
-    <!-- ⑤ 记忆曲线 -->
+    <!-- 记忆曲线 -->
     <section ref="curveRef" class="curve" aria-label="记忆曲线">
       <div class="section-head">
         <h3>记忆曲线</h3>
@@ -173,32 +164,6 @@ const curve = ref(null)
 const curveRef = ref(null)
 const previewPlans = ref([])
 const reviewPlans = ref([])
-
-const kpis = computed(() => {
-  const o = overview.value || {}
-  return [
-    {
-      label: '今日学习',
-      value: `${o.todayMinutes ?? 0} min`,
-      hint: (o.todayMinutes ?? 0) > 0 ? '今日有效学习时长' : '今日暂无学习记录'
-    },
-    {
-      label: '待完成作业',
-      value: `${o.pendingHomework ?? 0} 项`,
-      hint: (o.pendingHomework ?? 0) > 0 ? '请留意截止时间' : '作业都已提交'
-    },
-    {
-      label: '连续打卡',
-      value: `${o.streakDays ?? 0} 天`,
-      hint: '单日学习 ≥ 5 分钟计一次'
-    },
-    {
-      label: '知识掌握度',
-      value: o.masteryRate == null ? '暂无' : `${o.masteryRate}%`,
-      hint: o.masteryRate == null ? '暂无掌握度记录' : '按知识点加权平均'
-    }
-  ]
-})
 
 const stages = computed(() => {
   const list = curve.value?.stages || []
@@ -262,17 +227,17 @@ function statusTagType(s) {
   return { 0: 'info', 1: 'warning', 2: 'success', 3: 'danger' }[s] || 'info'
 }
 function goPlanDetail(planId) {
-  router.push(`/student/plans/${planId}`)
+  router.push({ path: `/student/plans/${planId}`, query: { group: 'preview' } })
 }
 
 function goPlans(type) {
-  router.push({ path: '/student/plans', query: type ? { type } : {} })
+  router.push({ path: '/student/plans', query: { group: 'preview', type: type || undefined } })
 }
 function goCreate(planType) {
-  router.push({ path: '/student/plans/create', query: { planType } })
+  router.push({ path: '/student/plans/create', query: { group: 'preview', planType } })
 }
 function goToday() {
-  router.push('/student/tasks/today')
+  router.push('/student/tasks/today?group=preview')
 }
 function scrollToCurve() {
   curveRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -309,43 +274,6 @@ onMounted(refresh)
 .header-actions {
   display: flex;
   gap: 8px;
-}
-
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-bottom: 16px;
-}
-
-.kpi {
-  padding: var(--space-3) 16px;
-  border-radius: var(--radius-lg, 12px);
-  background: var(--color-surface, var(--color-surface));
-  border: 1px solid var(--color-border, var(--color-border));
-  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
-}
-
-.kpi-label {
-  display: block;
-  font-size: 12px;
-  color: var(--color-muted);
-  margin-bottom: 4px;
-}
-
-.kpi-value {
-  display: block;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--color-text-strong);
-}
-
-.kpi-hint {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  font-style: normal;
-  color: var(--color-muted);
 }
 
 .section-head {
@@ -443,7 +371,7 @@ onMounted(refresh)
 }
 
 .module-go {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
@@ -481,7 +409,7 @@ onMounted(refresh)
   margin-left: 4px;
   font-style: normal;
   font-weight: 400;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
@@ -526,7 +454,7 @@ onMounted(refresh)
 }
 
 .plan-meta {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
@@ -586,17 +514,17 @@ onMounted(refresh)
 }
 
 .curve-rate {
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--color-text-strong);
 }
 
 .curve-label {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-text);
 }
 
 .curve-count {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-style: normal;
   color: var(--color-muted);
 }
@@ -605,7 +533,7 @@ onMounted(refresh)
   display: flex;
   gap: 16px;
   margin: var(--space-3) 0 0;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
@@ -616,17 +544,12 @@ onMounted(refresh)
 }
 
 @media (max-width: 1024px) {
-  .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .modules {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 639px) {
-  .kpis,
   .today-grid,
   .modules,
   .plan-grid {

@@ -1,7 +1,7 @@
 <template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <BackLink class="hw-back" :to="'/teacher?group=hw'" />
+      <BackLink page-title="作业管理" class="hw-back" :to="'/teacher?group=hw'" />
       <header class="hw-header">
         <div class="hw-toolbar hw-between">
           <div>

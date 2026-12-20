@@ -1,7 +1,7 @@
 <template>
   <div class="user-page">
     <!-- 返回上级 -->
-    <BackLink :to="'/admin?group=system'" />
+    <BackLink page-title="用户管理" :to="'/admin?group=system'" />
 
     <div class="page-header">
       <div>
@@ -435,7 +435,7 @@ onMounted(() => {
 }
 .page-sub {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 .header-actions {
@@ -453,12 +453,12 @@ onMounted(() => {
   justify-content: flex-end;
 }
 .pending-tip {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .import-hint {
   margin: 0 0 var(--space-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.7;
   color: var(--muted);
 }

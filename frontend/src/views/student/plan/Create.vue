@@ -1,14 +1,13 @@
 <template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <BackLink to="/student/plans" />
+    <BackLink page-title="创建学习计划" to="/student/plans" />
 
     <header class="page-header">
       <div>
         <h2>创建学习计划</h2>
         <p class="hint">选择课程与知识点，提交后按艾宾浩斯记忆曲线自动生成 6 次复习提醒。</p>
       </div>
-      <el-button @click="router.back()">返回</el-button>
     </header>
 
     <el-row :gutter="16">
@@ -330,7 +329,7 @@ onMounted(() => {
 }
 .kp-count {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 </style>

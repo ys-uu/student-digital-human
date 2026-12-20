@@ -120,7 +120,7 @@ public class AuthController {
     /** 3.5 更新个人信息 / 改密 */
     @OperationLog(title = "修改个人信息", businessType = BusinessType.UPDATE, saveParam = false)
     @PatchMapping("/users/me")
-    public Result<UserInfoVO> updateMe(@RequestBody UserUpdateDTO dto, HttpServletRequest request) {
+    public Result<UserInfoVO> updateMe(@Valid @RequestBody UserUpdateDTO dto, HttpServletRequest request) {
         return Result.success(authService.updateProfile((Long) request.getAttribute("userId"), dto));
     }
 

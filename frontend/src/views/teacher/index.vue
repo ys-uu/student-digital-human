@@ -1,9 +1,10 @@
 <template>
   <div class="teacher-page">
-    <header class="topbar">
+    <BackLink page-title="随堂练习" />
+    <header class="topbar card-hero">
       <div class="brand">
         <span class="dot"></span>
-        <h1>教师工作台</h1>
+        <h1>随堂练习</h1>
       </div>
       <div class="actions">
         <span v-if="teacherName" class="who">{{ teacherName }}</span>
@@ -12,12 +13,11 @@
           入班审批{{ pendingJoinCount ? `（${pendingJoinCount}）` : '' }}
         </RouterLink>
         <RouterLink v-if="userStore.roleName === 'teacher' && userStore.hasPermission('homework:list')" class="btn" to="/teacher/homework">作业管理</RouterLink>
-        <button class="btn" @click="router.push('/admin')">返回后台</button>
       </div>
     </header>
 
     <main class="content">
-      <section class="card">
+      <section class="card card-panel">
         <h2>一键布置随堂练习</h2>
         <p class="desc">
           点击后系统会为你的课程创建一份随堂练习。教务数据大屏将在 3 秒内刷新
@@ -31,7 +31,7 @@
         </p>
       </section>
 
-      <section class="card">
+      <section class="card card-panel">
         <h2>本次操作记录</h2>
         <ul class="records">
           <li v-for="(item, index) in records" :key="index">
@@ -46,14 +46,13 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { publishQuickHomework } from '@/api/v1/teacher'
 import { pendingJoinCount } from '@/composables/useEnrollmentNotifications'
 
-const router = useRouter()
 const userStore = useUserStore()
 
 const teacherName = computed(
@@ -92,7 +91,7 @@ async function publish() {
   min-height: 100vh;
   background: var(--color-surface-2);
   color: var(--color-text-strong);
-  font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .topbar {
@@ -130,7 +129,7 @@ async function publish() {
 }
 
 .who {
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 

@@ -1,7 +1,7 @@
 <template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <BackLink to="/student?group=guide" />
+    <BackLink :page-title="pageTitle" to="/student?group=guide" />
 
     <header class="page-header">
       <div>
@@ -9,7 +9,6 @@
         <p class="hint">{{ pageHint }}</p>
       </div>
       <div class="header-actions">
-        <el-button @click="router.push('/student?group=preview')">返回</el-button>
         <el-button type="primary" @click="goCreate">{{ createText }}</el-button>
       </div>
     </header>
@@ -196,10 +195,10 @@ function onSizeChange(s) {
   load()
 }
 function goDetail(row) {
-  router.push(`/student/plans/${row.planId}`)
+  router.push({ path: `/student/plans/${row.planId}`, query: route.query })
 }
 function goCourse(courseId) {
-  router.push(`/student/course/${courseId}`)
+  router.push({ path: `/student/course/${courseId}`, query: { group: route.query.group } })
 }
 function goToday() {
   router.push('/student/tasks/today')

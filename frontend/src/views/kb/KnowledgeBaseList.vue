@@ -3,7 +3,6 @@
     <PageHeader
       title="知识库管理"
       description="创建私有、公共或课程知识库；进入详情后上传资料、挂载文档并查看入库状态。"
-      :breadcrumb="breadcrumb"
       :back-to="homePath"
 
     >
@@ -193,10 +192,6 @@ const homePath = computed(() => backToConsole({
 }))
 // 全站返回文案统一为「返回」；目标由 backTo 决定
 const backText = computed(() => '返回')
-const breadcrumb = computed(() => [
-  { text: roleName.value === 'admin' ? '工作台' : '工作台', to: homePath.value },
-  { text: '知识库管理' }
-])
 
 const VISIBILITY = {
   1: { label: '私有库', tag: 'es-tag--neutral' },

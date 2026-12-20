@@ -39,7 +39,7 @@ defineProps({
   gap: 8px;
   font-size: var(--text-sm);
   line-height: 20px;
-  color: var(--color-border-strong);
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -53,7 +53,7 @@ defineProps({
 }
 
 .dot.user {
-  background: #34d399;
+  background: var(--color-success);
 }
 
 .dot.course {
@@ -70,7 +70,7 @@ defineProps({
 
 .name {
   flex: none;
-  color: var(--color-border);
+  color: var(--color-text-strong);
   font-weight: 500;
 }
 
@@ -84,7 +84,7 @@ defineProps({
 
 .time {
   flex: none;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }

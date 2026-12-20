@@ -252,6 +252,6 @@ onMounted(() => {
 .course-link { color: var(--el-color-primary); cursor: pointer; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .row-actions :deep(.el-button + .el-button) { margin-left: 0; }
-.table-tip { margin: 10px 0 0; font-size: 12px; color: var(--el-text-color-secondary); }
+.table-tip { margin: 10px 0 0; font-size: var(--text-xs); color: var(--el-text-color-secondary); }
 :deep(.clickable-row) { cursor: pointer; }
 </style>

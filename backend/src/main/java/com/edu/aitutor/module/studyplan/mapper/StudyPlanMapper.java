@@ -17,6 +17,10 @@ import java.util.List;
 @Mapper
 public interface StudyPlanMapper {
 
+    @Update("update study_plan set is_deleted = 1 " +
+            "where id = #{planId} and user_id = #{userId} and is_deleted = 0")
+    int softDeleteOwned(@Param("planId") Long planId, @Param("userId") Long userId);
+
     /** 新建计划，回填自增主键 */
     @Insert("insert into study_plan (user_id, course_id, custom_course_id, plan_type, title, source_type, " +
             "start_date, end_date, status, progress, item_count, finished_count) " +

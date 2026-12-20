@@ -18,6 +18,10 @@ import java.util.List;
 @Mapper
 public interface ReviewReminderMapper {
 
+    @Update("update review_reminder set is_deleted = 1 " +
+            "where plan_id = #{planId} and user_id = #{userId} and is_deleted = 0")
+    int softDeleteByPlan(@Param("planId") Long planId, @Param("userId") Long userId);
+
     /** 查所有到期且未处理的提醒（status=0 待提醒，remind_at <= now） */
     @Select("select * from review_reminder " +
             "where status = 0 and is_deleted = 0 and remind_at <= now() " +

@@ -1,7 +1,7 @@
 <template>
   <div class="teacher-analytics">
     <!-- 返回上级 -->
-    <BackLink to="/teacher?group=class" />
+    <BackLink page-title="班级学情" to="/teacher?group=class" />
 
     <header class="page-header">
       <div>

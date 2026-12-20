@@ -1,5 +1,6 @@
 <template>
   <main class="rank-demo">
+    <BackLink page-title="千万级关键词结果任意跳页" />
     <header class="demo-header">
       <div>
         <p class="eyebrow">独立演示数据 · 不影响课程搜索</p>
@@ -57,6 +58,7 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, ref } from 'vue'
 import { searchKeywordRankDemo } from '@/api/v1/courses'
 
@@ -125,7 +127,7 @@ h1 {
 .isolation-note {
   margin: calc(-1 * var(--space-2)) 0 0;
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .search-panel .el-input {

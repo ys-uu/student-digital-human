@@ -1,7 +1,7 @@
 <template>
   <div class="role-page">
     <!-- 返回上级 -->
-    <BackLink :to="'/admin?group=system'" />
+    <BackLink page-title="角色管理" :to="'/admin?group=system'" />
 
     <div class="page-header">
       <h2>角色管理</h2>

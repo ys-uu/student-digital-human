@@ -1,8 +1,10 @@
 <template>
-  <router-view />
+  <ConsoleLayout v-if="$route.matched.length && !$route.meta.public" />
+  <RouterView v-else />
 </template>
 
 <script setup>
+import ConsoleLayout from '@/components/ConsoleLayout.vue'
 import { watch } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { usePrivateSocket } from '@/composables/usePrivateSocket'

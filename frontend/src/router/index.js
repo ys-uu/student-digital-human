@@ -4,8 +4,14 @@ import { useUserStore } from '@/stores/user'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/login', name: 'login', component: () => import('@/views/login.vue') },
-    { path: '/activate', name: 'activate', component: () => import('@/views/activate.vue') },
+    { path: '/login', name: 'login', meta: { public: true }, component: () => import('@/views/login.vue') },
+    { path: '/activate', name: 'activate', meta: { public: true }, component: () => import('@/views/activate.vue') },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: () => import('@/views/PersonalSpace.vue'),
+      meta: { roles: ['student', 'teacher'] }
+    },
     { path: '/register', redirect: '/activate' },
     {
       path: '/admin',
@@ -56,6 +62,7 @@ const router = createRouter({
     },
     {
       path: '/teacher/quick-homework',
+      name: 'teacher-quick-homework',
       component: () => import('@/views/teacher/index.vue'),
       meta: { roles: ['teacher', 'admin'] }
     },
@@ -264,8 +271,6 @@ const router = createRouter({
   ]
 })
 
-// 无需登录即可访问的页面
-const whiteList = ['/login', '/activate']
 
 // 按角色返回默认主页
 function homePath(roleName) {
@@ -275,7 +280,7 @@ function homePath(roleName) {
 router.beforeEach(async (to) => {
   const userStore = useUserStore()
 
-  if (whiteList.includes(to.path)) {
+  if (to.meta.public) {
     return userStore.token ? homePath(userStore.roleName) : true
   }
   if (!to.matched.length) return '/login'

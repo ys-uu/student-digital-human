@@ -2,10 +2,15 @@
   <div class="persona-page">
     <!-- 左：实时预览（点表情可试听） -->
     <!-- 返回数字人陪伴：§7 内页必须能回到上级 -->
-    <RouterLink class="es-back dh-back" :to="backTarget">
-      <span aria-hidden="true">←</span>{{ backText }}
-    </RouterLink>
+    <BackLink page-title="形象与情绪" class="dh-back" :to="backTarget" />
 
+    <header class="card-hero">
+      <div>
+        <h1>形象与情绪</h1>
+        <p>调整形象风格、声音与表情规则，保存后对所有新对话生效。</p>
+      </div>
+      <Icon name="spark" class="header-icon" aria-hidden="true" />
+    </header>
     <section class="preview-panel">
       <div class="preview-stage" :style="{ background: currentStyle.color + '18' }">
         <img
@@ -41,8 +46,6 @@
 
     <!-- 右：配置表单 -->
     <section class="config-panel">
-      <h3 class="panel-title">形象与情绪</h3>
-      <p class="panel-sub">调整形象风格、声音与表情规则，保存后对所有新对话生效（接口 5.2）。</p>
 
       <el-form :model="form" label-width="88px" label-position="left">
         <el-form-item label="配置名">
@@ -101,6 +104,8 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
+import Icon from '@/components/Icon.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { backToConsole } from '@/utils/consoleNav'
@@ -177,8 +182,6 @@ const backTarget = computed(() => {
   return backToConsole({ role: 'student', route })
 })
 
-// 返回按钮上的文字也跟着来源走，避免「返回对话」却写成「返回工作台」
-const backText = computed(() => (cameFromChat.value ? '返回对话' : '返回数字人陪伴'))
 
 const form = reactive({
   configName: '学习伙伴',
@@ -370,18 +373,18 @@ onBeforeUnmount(() => {
 .expr-btn:hover { border-color: #c6d0f0; color: var(--color-text-strong); }
 .expr-btn.active { border-color: #5f7fd6; color: #5f7fd6; background: #f2f5ff; }
 .expr-icon { font-size: var(--text-md); }
-.expr-desc { margin: 8px 0 0; font-size: 12px; color: var(--color-muted); text-align: center; }
+.expr-desc { margin: 8px 0 0; font-size: var(--text-xs); color: var(--color-muted); text-align: center; }
 
 .preview-meta {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 16px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--color-text-strong);
 }
 .meta-dot { width: 8px; height: 8px; border-radius: 50%; }
-.meta-style { font-size: 12px; color: var(--color-muted); }
+.meta-style { font-size: var(--text-xs); color: var(--color-muted); }
 .preview-greeting { margin: 6px 0 0; font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.6; }
 
 /* ---------- 右：配置 ---------- */
@@ -391,8 +394,6 @@ onBeforeUnmount(() => {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   padding: var(--space-4) 24px;
 }
-.panel-title { margin: 0; font-size: var(--text-md); color: var(--color-text-strong); }
-.panel-sub { margin: 6px 0 20px; font-size: var(--text-xs); color: var(--color-muted); }
 
 .style-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
 .style-card {
@@ -406,17 +407,17 @@ onBeforeUnmount(() => {
 .style-card:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.07); }
 .style-card.active { background: #fafbff; }
 .style-card img { width: 56px; height: 56px; }
-.style-name { font-size: var(--text-sm); color: var(--color-text-strong); margin-top: 4px; }
+.style-name { font-size: var(--text-heading-sm); color: var(--color-text-strong); margin-top: 4px; }
 .style-desc { font-size: 11px; color: var(--color-muted); line-height: 1.5; margin-top: 4px; }
 
-.form-hint { font-size: 12px; color: var(--color-muted); line-height: 1.6; margin-top: 4px; }
+.form-hint { font-size: var(--text-xs); color: var(--color-muted); line-height: 1.6; margin-top: 4px; }
 
 .rule-list { display: grid; gap: 8px; width: 100%; }
 .rule-item { display: flex; gap: 10px; align-items: flex-start; }
 .rule-icon { font-size: var(--text-md); line-height: 1.4; }
 .rule-body { flex: 1; }
-.rule-name { font-size: var(--text-sm); color: var(--color-text-strong); display: flex; align-items: center; gap: 8px; }
-.rule-desc { font-size: 12px; color: var(--color-muted); line-height: 1.6; }
+.rule-name { font-size: var(--text-heading-sm); color: var(--color-text-strong); display: flex; align-items: center; gap: 8px; }
+.rule-desc { font-size: var(--text-xs); color: var(--color-muted); line-height: 1.6; }
 
 .actions {
   display: flex;

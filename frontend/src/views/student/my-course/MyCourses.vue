@@ -127,9 +127,9 @@
 
     <!-- ==================== 课程详情 ==================== -->
     <template v-else>
+      <BackLink page-title="课程详情" :on-local-back="backToList" />
       <section class="course-hero" v-loading="detailLoading">
         <div class="hero-main">
-          <button class="back-link" type="button" @click="backToList">← 返回我的课程</button>
           <h2>{{ detail.course?.courseName || '课程' }}</h2>
           <p class="hero-sub">
             {{ detail.course?.academicTerm || '当前学期' }} · {{ detail.course?.className || '—' }}
@@ -393,6 +393,7 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -904,7 +905,7 @@ onMounted(async () => {
 
 .row-link {
   color: var(--color-primary);
-  font-size: 12px;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 
@@ -922,18 +923,7 @@ onMounted(async () => {
   border-bottom: 0;
 }
 
-.back-link {
-  padding: 0 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--color-primary);
-  font-size: 12px;
-  cursor: pointer;
-}
 
-.back-link:hover {
-  text-decoration: underline;
-}
 
 .hero-main h2 {
   margin: 0 0 var(--space-2);
@@ -944,13 +934,13 @@ onMounted(async () => {
 
 .hero-sub {
   margin: 0 0 var(--space-2);
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-text);
 }
 
 .hero-meta {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: #6b7a90;
   display: flex;
   flex-wrap: wrap;
@@ -1048,7 +1038,7 @@ onMounted(async () => {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
@@ -1096,7 +1086,7 @@ onMounted(async () => {
 }
 
 .stat span {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
@@ -1136,7 +1126,7 @@ onMounted(async () => {
   margin: 0 0 8px;
   padding-left: 8px;
   border-left: 3px solid var(--color-primary);
-  font-size: var(--text-sm);
+  font-size: var(--text-heading-sm);
   font-weight: 600;
   color: var(--color-text-strong);
 }
@@ -1173,7 +1163,7 @@ onMounted(async () => {
 
 .chapter-meta {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .chapter-score {
@@ -1221,7 +1211,7 @@ onMounted(async () => {
 .data-table th {
   font-weight: 500;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
   background: #fafcff;
 }
 
@@ -1298,12 +1288,12 @@ onMounted(async () => {
 .empty-panel p {
   margin: var(--space-2) 0 0;
   color: var(--color-text);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .empty-panel small {
   color: #9aa6b6;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 @media (max-width: 1024px) {

@@ -184,7 +184,7 @@ onUnmounted(() => {
   padding: var(--space-6) var(--space-5);
   background: var(--bg); background-image: var(--bg-image);
   color: var(--text);
-  font-family: "PingFang SC", "Microsoft YaHei", Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; pointer-events: none; }
 .blob-a { width: 520px; height: 520px; top: -180px; left: -120px; background: var(--accent-soft); }
@@ -196,19 +196,19 @@ onUnmounted(() => {
 .mark-text { font-size: 11.5px; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
 .brand h1 { margin: 0 0 12px; font-size: clamp(32px, 3.6vw, 44px); line-height: 1.15; font-family: var(--font-head); color: var(--text-h); }
 .slogan { margin: 0 0 10px; font-size: var(--text-md); color: var(--accent); font-weight: 600; letter-spacing: .04em; }
-.sub { margin: 0 0 30px; font-size: 13.5px; line-height: 1.85; color: var(--muted); max-width: 30em; }
+.sub { margin: 0 0 30px; font-size: 14.5px; line-height: 1.85; color: var(--muted); max-width: 30em; }
 .features { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .features li { display: flex; gap: 12px; align-items: flex-start; }
 .features .ico { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: var(--accent); background: var(--accent-soft); }
 .features strong { display: block; font-size: 14px; color: var(--text); margin-bottom: 2px; }
-.features em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.features em { font-style: normal; font-size: 13.5px; color: var(--muted); }
 
 .panel { padding: 34px 34px 24px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-hover); backdrop-filter: blur(14px); }
 .panel h2 { margin: 0 0 6px; font-size: var(--text-lg); color: var(--text-h); font-family: var(--font-head); }
 .panel-sub { margin: 0 0 18px; font-size: var(--text-xs); color: var(--muted); }
 
 :deep(.el-tabs__nav-wrap::after) { background: var(--border); height: 1px; }
-:deep(.el-tabs__item) { color: var(--muted); font-size: 13.5px; }
+:deep(.el-tabs__item) { color: var(--muted); font-size: 14.5px; }
 :deep(.el-tabs__item.is-active) { color: var(--accent); font-weight: 600; }
 :deep(.el-tabs__active-bar) { background: linear-gradient(90deg, var(--accent), var(--accent-2)); height: 3px; border-radius: 2px; }
 :deep(.el-input__wrapper) { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border) inset; border-radius: 11px; padding: 2px 13px; }
@@ -222,12 +222,12 @@ onUnmounted(() => {
 .code-line { display: flex; gap: 8px; width: 100%; }
 .code-line .el-input { flex: 1; }
 
-.link-line { margin-top: 14px; text-align: right; font-size: 12.5px; color: var(--muted); }
-.tip-line { margin-top: 12px; font-size: 12px; color: var(--muted); }
+.link-line { margin-top: 14px; text-align: right; font-size: 13.5px; color: var(--muted); }
+.tip-line { margin-top: 12px; font-size: var(--text-xs); color: var(--muted); }
 
-.switch { margin: 18px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
+.switch { margin: 18px 0 0; text-align: center; font-size: 13.5px; color: var(--muted); }
 .switch .sep { margin: 0 6px; opacity: .5; }
-.link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); font-family: inherit; font-size: 12.5px; }
+.link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); font-family: inherit; font-size: 13.5px; }
 .link:hover { text-decoration: underline; }
 
 @media (max-width: 900px) {

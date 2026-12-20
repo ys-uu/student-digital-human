@@ -3,6 +3,7 @@ package com.edu.aitutor.module.user.vo;
 import com.edu.aitutor.module.user.entity.User;
 import lombok.Data;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -35,6 +36,19 @@ public class UserInfoVO {
     private String phone;
 
     private String email;
+
+    // 仅在本人查询 /auth/me 时加载档案。
+    private Integer gender;
+    private Integer phoneVerified;
+    private LocalDateTime createTime;
+    private StudentProfile studentProfile;
+    private TeacherProfile teacherProfile;
+
+    public record StudentProfile(String studentNo, String college, String major, String grade,
+                                 String className, Integer enrollmentYear, String examTarget) {}
+
+    public record TeacherProfile(String teacherNo, String college, String department,
+                                 String title, String researchDirection) {}
 
     public static UserInfoVO from(User user) {
         UserInfoVO vo = new UserInfoVO();

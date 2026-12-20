@@ -2,9 +2,7 @@
   <div class="quick-ask-page">
     <div class="qa-inner">
       <!-- 返回数字人陪伴：§7 内页必须能回到上级 -->
-      <RouterLink class="es-back" :to="backTarget">
-        <span aria-hidden="true">←</span>返回数字人陪伴
-      </RouterLink>
+      <BackLink page-title="快捷提问" />
 
       <!-- 头部：数字人问候 -->
       <header class="qa-hero">
@@ -77,6 +75,7 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -86,14 +85,12 @@ import {
 } from '@element-plus/icons-vue'
 import { createSession, getAvatarConfig, listCourses } from '@/api/aiChatApi'
 import { withAction } from '@/utils/trace'
-import { backToConsole } from '@/utils/consoleNav'
 import qAvatarDefault from '@/assets/avatar/digital-human-q.png'
 
 const router = useRouter()
 const route = useRoute()
 
 // 返回数字人陪伴：带回来源分组
-const backTarget = computed(() => backToConsole({ role: 'student', route }))
 
 const avatar = ref({})
 const greeting = ref('我是你的学习伙伴，选一个问题我马上帮你解答。')
@@ -253,7 +250,7 @@ onMounted(loadMeta)
   margin: 0 0 8px;
 }
 .qa-sub {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--color-muted);
   margin: 0;
 }
@@ -297,7 +294,7 @@ onMounted(loadMeta)
   cursor: pointer;
   text-align: left;
   transition: all 0.18s ease;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--color-text-strong);
   font-family: inherit;
 }
@@ -320,7 +317,7 @@ onMounted(loadMeta)
   border-radius: 14px;
 }
 .free-head {
-  font-size: var(--text-sm);
+  font-size: var(--text-heading-sm);
   color: var(--color-muted);
   margin-bottom: var(--space-2);
 }
@@ -330,7 +327,7 @@ onMounted(loadMeta)
   justify-content: space-between;
   margin-top: var(--space-2);
 }
-.free-tip { font-size: 12px; color: var(--color-muted); }
+.free-tip { font-size: var(--text-xs); color: var(--color-muted); }
 
 /* 底部 */
 .qa-foot {
@@ -339,7 +336,7 @@ onMounted(loadMeta)
   justify-content: center;
   gap: var(--space-2);
   margin-top: var(--space-4);
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 </style>
