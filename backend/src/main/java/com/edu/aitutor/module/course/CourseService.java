@@ -65,6 +65,7 @@ public class CourseService {
 
     public void closePublishedCourseSearchCursor(long studentId, String cursor) {
         search.closeCursor(studentId, cursor);
+        log.info("关闭课程搜索游标成功 studentId={}", studentId);
     }
 
     public List<String> suggestPublishedCourses(long studentId, String keyword, Integer subjectType) {
@@ -133,7 +134,11 @@ public class CourseService {
     @Transactional
     public CustomCourse create(long teacherId, NewCourse form) {
         CustomCourse previous = courses.customCourse(teacherId, form.requestId());
-        if (previous != null) return previous;
+        if (previous != null) {
+            log.info("创建自建课程幂等命中 courseId={} courseCode={} teacherId={}",
+                    previous.id(), previous.courseCode(), teacherId);
+            return previous;
+        }
         if (form.college() != null && !form.college().isBlank() && !enrollment.colleges().contains(form.college())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择已有学院");
         }
@@ -196,6 +201,7 @@ public class CourseService {
         CustomCourse course = courses.ownedCourse(teacherId, courseId);
         if (course == null) throw new BusinessException(ErrorCode.NOT_FOUND, "未找到你的自建课程");
         events.publishEvent(new CoursePublicationChanged(courseId));
+        log.info("更新自建课程发布状态成功 courseId={} published={} teacherId={}", courseId, published, teacherId);
         return course;
     }
 
@@ -207,7 +213,8 @@ public class CourseService {
         boolean active = reaction.active();
         if (active) courses.ensureReaction(studentId, courseId, type);
         // 互动状态真正变化才写埋点，显式取消分别记录 unlike、unfavorite 和 unselect。
-        if (courses.setReaction(studentId, courseId, type, active) > 0) {
+        int changed = courses.setReaction(studentId, courseId, type, active);
+        if (changed > 0) {
             TrackEventItem event = new TrackEventItem();
             event.setEventType((active ? "" : "un") + type.name().toLowerCase(Locale.ROOT));
             event.setTargetType(TrackService.CUSTOM_COURSE);
@@ -216,6 +223,8 @@ public class CourseService {
             event.setSessionId(reaction.sessionId());
             tracking.recordBatch(studentId, List.of(event));
         }
+        log.info("课程互动更新成功 courseId={} studentId={} type={} active={} changed={}",
+                courseId, studentId, type, active, changed > 0);
         return publishedCourse(studentId, courseId);
     }
 

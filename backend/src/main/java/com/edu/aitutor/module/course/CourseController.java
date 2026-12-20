@@ -78,6 +78,7 @@ public class CourseController {
                 subjectType, size, cursor));
     }
 
+    @OperationLog(title = "关闭课程搜索游标", businessType = BusinessType.DELETE)
     @DeleteMapping("/student/custom-courses/search/cursor")
     @PreAuthorize(STUDENT)
     public Result<Void> closePublishedCourseSearchCursor(@RequestParam @NotBlank @Size(max = 8192) String cursor) {
@@ -111,6 +112,7 @@ public class CourseController {
         return Result.success(courses.selectedCourses(SecurityUtils.currentUserId()));
     }
 
+    @OperationLog(title = "更新课程互动状态", businessType = BusinessType.UPDATE)
     @PutMapping("/student/custom-courses/{courseId}/reactions/{type}")
     @PreAuthorize(STUDENT)
     public Result<PublishedCourse> react(@PathVariable @Positive long courseId, @PathVariable ReactionType type,
@@ -118,6 +120,7 @@ public class CourseController {
         return Result.success(courses.react(SecurityUtils.currentUserId(), courseId, type, reaction));
     }
 
+    @OperationLog(title = "创建自建课程", businessType = BusinessType.INSERT)
     @PostMapping("/courses")
     @PreAuthorize(TEACHER)
     public Result<CustomCourse> create(@Valid @RequestBody NewCourse form) {
@@ -146,7 +149,7 @@ public class CourseController {
         return Result.success(courses.createCustomClass(SecurityUtils.currentUserId(), courseId, form));
     }
 
-    @OperationLog(title = "编辑自建课程", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "编辑自建课程", businessType = BusinessType.UPDATE)
     @PutMapping("/teacher/custom-courses/{courseId}")
     @PreAuthorize(TEACHER)
     public Result<CustomCourse> updateCustomCourse(@PathVariable @Positive long courseId,
@@ -154,6 +157,7 @@ public class CourseController {
         return Result.success(courses.updateCustomCourse(SecurityUtils.currentUserId(), courseId, form));
     }
 
+    @OperationLog(title = "更新课程发布状态", businessType = BusinessType.UPDATE)
     @PutMapping("/teacher/custom-courses/{courseId}/publication")
     @PreAuthorize(TEACHER)
     public Result<CustomCourse> setPublication(@PathVariable @Positive long courseId,

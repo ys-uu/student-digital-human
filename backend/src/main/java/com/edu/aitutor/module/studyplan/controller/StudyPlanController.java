@@ -2,6 +2,8 @@ package com.edu.aitutor.module.studyplan.controller;
 
 import com.edu.aitutor.common.PageResult;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.studyplan.dto.PlanViewData;
 import com.edu.aitutor.module.studyplan.dto.StudentOption;
@@ -50,6 +52,7 @@ public class StudyPlanController {
     }
 
     /** 学生给自己创建学习计划（9.2，既有，保持不变） */
+    @OperationLog(title = "创建学习计划", businessType = BusinessType.INSERT)
     @PostMapping
     public Result<Map<String, Object>> create(@Valid @RequestBody StudyPlanCreateRequest request) {
         return Result.success(studyPlanService.publish(SecurityUtils.currentUserId(), request));
@@ -70,6 +73,7 @@ public class StudyPlanController {
     }
 
     /** 教师 / 教务给指定学生发布学习任务（教师仅限自己班级的学生） */
+    @OperationLog(title = "发布学习计划", businessType = BusinessType.INSERT)
     @PostMapping("/admin/publish")
     @PreAuthorize("@ss.hasRole('admin') or @ss.hasRole('teacher')")
     public Result<Map<String, Object>> publish(@RequestParam @Positive(message = "userId 必须为正整数") Long userId,
@@ -78,6 +82,7 @@ public class StudyPlanController {
     }
 
     /** 教师按班级发布学习任务：可指定班内学生子集（不传则全班），每人各建一份计划 + 记忆曲线提醒 */
+    @OperationLog(title = "按班级发布学习任务", businessType = BusinessType.INSERT)
     @PostMapping("/admin/publish-to-class")
     @PreAuthorize("@ss.hasRole('teacher')")
     public Result<Map<String, Object>> publishToClass(
