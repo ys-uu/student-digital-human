@@ -63,6 +63,7 @@ public class TeacherWorkbenchService {
         String title = "随堂练习 " + LocalDateTime.now().format(TITLE_FORMAT);
 
         teacherMapper.insertQuickHomework(courseId, teacherId, title, "教师端一键布置的随堂练习");
+        log.info("一键布置随堂练习成功 courseId={} teacherId={} title={}", courseId, teacherId, title);
 
         // 在请求线程提前取 traceId，事务提交回调可能发生在不同线程
         String traceId = TraceContext.get();

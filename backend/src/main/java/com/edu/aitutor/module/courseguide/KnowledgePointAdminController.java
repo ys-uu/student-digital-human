@@ -55,7 +55,7 @@ public class KnowledgePointAdminController {
     }
 
     /** 新增章节：自建课等尚无章节的课程先建章节再导入知识点 */
-    @OperationLog(title = "新增章节", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "新增章节", businessType = BusinessType.INSERT, saveParam = false)
     @PreAuthorize(MAINTAINER)
     @PostMapping("/courses/{courseId}/chapters")
     public Result<Void> addChapter(@PathVariable @Positive long courseId,
@@ -66,7 +66,7 @@ public class KnowledgePointAdminController {
     }
 
     /** 知识点批量导入，返回逐行失败原因 */
-    @OperationLog(title = "批量导入知识点", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "批量导入知识点", businessType = BusinessType.INSERT, saveParam = false)
     @PreAuthorize(MAINTAINER)
     @PostMapping("/courses/{courseId}/import")
     public Result<KnowledgePointImportResult> importKnowledgePoints(
@@ -96,7 +96,7 @@ public class KnowledgePointAdminController {
     }
 
     /** 手动新增知识点：在指定章节下补充单个知识点 */
-    @OperationLog(title = "新增知识点", businessType = BusinessType.INSERT, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "新增知识点", businessType = BusinessType.INSERT, saveParam = false)
     @PreAuthorize(MAINTAINER)
     @PostMapping("/courses/{courseId}/knowledge-points")
     public Result<Void> addKnowledgePoint(@PathVariable @Positive long courseId,
@@ -107,7 +107,7 @@ public class KnowledgePointAdminController {
     }
 
     /** 调整知识点标签与重要度（14.6） */
-    @OperationLog(title = "调整知识点标签", businessType = BusinessType.UPDATE, saveParam = false, requireBizLog = false)
+    @OperationLog(title = "调整知识点标签", businessType = BusinessType.UPDATE, saveParam = false)
     @PreAuthorize(MAINTAINER)
     @PatchMapping("/{kpId}/tags")
     public Result<Void> updateTags(@PathVariable @Positive long kpId,

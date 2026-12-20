@@ -33,6 +33,7 @@ public class FileController {
     private FileService fileService;
 
     /** 17.3.1 申请预签名上传 URL */
+    @OperationLog(title = "申请上传地址", businessType = BusinessType.INSERT, saveParam = false)
     @PostMapping("/presign")
     public Result<PresignVO> presign(@Valid @RequestBody PresignDTO dto) {
         return Result.success(fileService.presign(dto));

@@ -4,6 +4,7 @@ import com.edu.aitutor.module.reminder.entity.Notification;
 import com.edu.aitutor.module.reminder.mapper.NotificationMapper;
 import com.edu.aitutor.module.reminder.mapper.ReviewReminderMapper;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.List;
 /**
  * 通知查询服务：学生查自己的通知列表 / 未读数 / 标记已读 / 删除自己的通知。
  */
+@Slf4j
 @Service
 public class NotificationService {
 
@@ -34,7 +36,9 @@ public class NotificationService {
     }
 
     public boolean markRead(Long id, Long userId) {
-        return notificationMapper.markRead(id, userId) > 0;
+        boolean updated = notificationMapper.markRead(id, userId) > 0;
+        log.info("通知标记已读 notificationId={} userId={} changed={}", id, userId, updated);
+        return updated;
     }
 
     /**
@@ -44,10 +48,18 @@ public class NotificationService {
     public boolean deleteOne(Long id, Long userId) {
         Notification notification = notificationMapper.findById(id);
         if (notification == null || !userId.equals(notification.getUserId())) {
+            log.warn("删除通知失败：通知不存在或不属于当前用户 notificationId={} userId={}", id, userId);
             return false;
         }
         skipReviewReminder(notification);
-        return notificationMapper.deleteById(id, userId) > 0;
+        boolean deleted = notificationMapper.deleteById(id, userId) > 0;
+        if (deleted) {
+            log.info("删除通知成功 notificationId={} userId={} bizType={}",
+                    id, userId, notification.getBizType());
+        } else {
+            log.warn("删除通知未生效 notificationId={} operator={}", id, userId);
+        }
+        return deleted;
     }
 
     /** 复习提醒类型的通知，删除时把对应提醒置为已跳过，防止扫描再生 */

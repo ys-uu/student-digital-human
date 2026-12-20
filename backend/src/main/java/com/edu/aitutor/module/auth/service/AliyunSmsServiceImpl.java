@@ -9,6 +9,7 @@ import com.aliyuncs.exceptions.ClientException;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.framework.config.AliyunSmsProperties;
+import com.edu.aitutor.framework.log.LogMask;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -46,6 +47,7 @@ public class AliyunSmsServiceImpl implements SmsService {
                 log.warn("阿里云验证码发送失败 code={} msg={}", response.getCode(), response.getMessage());
                 throw new BusinessException(ErrorCode.SYSTEM_ERROR, "验证码发送失败，请稍后再试");
             }
+            log.info("阿里云验证码发送成功 phone={}", LogMask.phone(phone));
         } catch (ClientException e) {
             log.error("阿里云验证码发送异常", e);
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "验证码发送失败，请稍后再试");

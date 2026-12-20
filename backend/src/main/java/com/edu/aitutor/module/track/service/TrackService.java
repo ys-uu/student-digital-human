@@ -95,6 +95,7 @@ public class TrackService {
             List<TrackEvent> chunk = events.subList(i, Math.min(i + INSERT_CHUNK, events.size()));
             trackEventMapper.insertBatch(chunk);
         }
+        log.info("[埋点] 批量接收完成 userId={} count={}", userId, events.size());
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

@@ -1,6 +1,8 @@
 package com.edu.aitutor.module.track.controller;
 
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.PermissionService;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.track.dto.TrackBatchRequest;
@@ -33,6 +35,7 @@ public class TrackController {
     /**
      * 前端批量上报入口。课程曝光、点击、分享和停留由此进入校验，学生身份取自登录态。
      */
+    @OperationLog(title = "上报埋点事件", businessType = BusinessType.INSERT, saveParam = false)
     @PostMapping("/batch")
     public Result<Void> batch(@Valid @RequestBody TrackBatchRequest request) {
         Long userId = SecurityUtils.currentUserId();
