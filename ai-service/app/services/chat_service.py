@@ -33,10 +33,14 @@ CODE_QUOTA_EXCEEDED = 1006
 
 
 def _build_messages(history: list[dict], user_content: str,
-                    system_prompt: str | None = None) -> list[dict]:
+                    system_prompt: str | None = None,
+                    image_data_url: str | None = None) -> list[dict]:
     """把 Java 返回的历史转成 OpenAI 消息格式，并注入系统提示词。
 
     system_prompt 由 RAG 检索结果生成（含参考资料）；为空时用基础人设。
+
+    image_data_url 非空时，本轮用户消息用多模态格式（图片 + 文字），
+    交给支持 image 输入的视觉模型直接看图作答，不再走 OCR。
     """
     messages: list[dict] = [{
         "role": "system",
@@ -47,7 +51,17 @@ def _build_messages(history: list[dict], user_content: str,
         content = (item.get("content") or "").strip()
         if content:
             messages.append({"role": role, "content": content})
-    messages.append({"role": "user", "content": user_content})
+
+    if image_data_url:
+        # OpenAI 兼容的多模态格式：content 是数组，先图后文
+        parts: list[dict] = [
+            {"type": "image_url", "image_url": {"url": image_data_url}}
+        ]
+        text = user_content.strip() or "请讲解图片中的题目。先说明考点，再给思路和步骤。"
+        parts.append({"type": "text", "text": text})
+        messages.append({"role": "user", "content": parts})
+    else:
+        messages.append({"role": "user", "content": user_content})
     return messages
 
 
@@ -58,6 +72,7 @@ async def stream(
     media_url: str | None,
     client_msg_id: str,
     user: CurrentUser,
+    image_data_url: str | None = None,
 ) -> AsyncIterator[str]:
     started = time.monotonic()
 
@@ -90,8 +105,14 @@ async def stream(
         ctx.history,
         user_content,
         system_prompt=rag_service.build_system_prompt(chunks),
+        image_data_url=image_data_url,
     )
     cited_sources = [c.to_citation() for c in chunks]
+
+    # 图片消息走视觉模型（需给足 max_tokens，否则 reasoning 会把额度吃光、content 为空）
+    use_vision = bool(image_data_url)
+    model = settings.VISION_MODEL if use_vision else None
+    max_tokens = settings.VISION_MAX_TOKENS if use_vision else None
 
     collected: list[str] = []
     usage: dict | None = None
@@ -100,7 +121,7 @@ async def stream(
 
     # ---------- 3. 调上游模型，边收边转 ----------
     try:
-        async for item in llm_client.stream_chat_safe(messages):
+        async for item in llm_client.stream_chat_safe(messages, model=model, max_tokens=max_tokens):
             if "usage" in item:
                 usage = item["usage"]
                 continue

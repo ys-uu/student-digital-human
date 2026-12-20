@@ -59,6 +59,30 @@ class Settings(BaseSettings):
     # 仅连接阶段允许重试；已输出过 delta 绝不重试（否则会重复回答）
     LLM_MAX_RETRIES: int = 1
 
+    # ----- 图片搜题：视觉模型（FR-03）-----
+    # 图片消息改由支持 image 输入的模型直接看图作答，不再走 OCR。
+    # 必须是提供 input_modalities 含 "image" 的模型（如 deepseek-flash）。
+    VISION_MODEL: str = "deepseek-flash"
+    # 视觉模型的输出上限。注意：该模型会先花大量 token 在 reasoning 上，
+    # 给太小会出现「有 usage 但 content 为空」，所以独立设一个较大的值。
+    VISION_MAX_TOKENS: int = 3000
+    # 单张图片 base64 后的大小上限（字节），超过时提示用户压缩
+    VISION_MAX_IMAGE_BYTES: int = 4 * 1024 * 1024
+
+    # ----- 图片搜题：按 objectKey 直读 MinIO -----
+    # 为什么不用预签名 URL：URL 里的 host 是给浏览器用的（localhost:9000），
+    # 而本服务在容器里，容器内的 localhost 指向自身；且 SigV4 把 Host 计入签名，
+    # 改 host 会导致 403。因此改为用只读凭证按 objectKey 直接取对象。
+    # 与 ingest 流水线复用同一套环境变量与 MinioReader 实现（零额外依赖）。
+    MINIO_ENDPOINT: str = "http://minio:9000"
+    MINIO_INGEST_ACCESS_KEY: str = ""
+    MINIO_INGEST_SECRET_KEY: str = ""
+    MINIO_REGION: str = "us-east-1"
+    # 浏览器能访问的 MinIO 地址（签发可显示 URL 时用；容器内地址 minio:9000 浏览器打不开）
+    MINIO_PUBLIC_ENDPOINT: str = "http://localhost:9000"
+    # 与 ingest 保持一致：只允许读这个桶
+    MINIO_INGEST_ALLOWED_BUCKETS: str = "documents"
+
     # ----- 上下文与流控 -----
     # 拉取的历史消息条数上限，避免上下文过长挤爆 token
     CONTEXT_MESSAGE_LIMIT: int = 20

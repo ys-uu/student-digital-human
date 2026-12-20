@@ -228,11 +228,46 @@
           :disabled="!currentSession || isStreaming"
           @keydown="handleKeydown"
         />
+        <!-- 图片搜题：选中的图片先作为「待发送附件」挂在输入框上方，
+             可以继续打字补充提问（如「这题选什么」），点发送时一起提交 -->
+        <div v-if="pendingImage" class="pending-image">
+          <img :src="pendingImage.previewUrl" alt="待发送的题目图片" />
+          <div class="pending-image-meta">
+            <span class="pending-image-name">{{ pendingImage.file.name }}</span>
+            <span class="pending-image-tip">发送后自动识别图中的题目</span>
+          </div>
+          <el-button
+            text
+            :icon="Close"
+            class="pending-image-del"
+            title="移除图片"
+            aria-label="移除图片"
+            @click="clearPendingImage"
+          />
+        </div>
+
         <div class="input-actions">
           <span class="input-hint">
             <template v-if="!currentSession">请先选择或新建一个对话</template>
             <template v-else>{{ inputText.length }} / 4000</template>
           </span>
+          <!-- 图片搜题：选图后不立即发送，等用户点发送 -->
+          <input
+            ref="imageInputRef"
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            class="visually-hidden-input"
+            @change="handleImageSelected"
+          />
+          <el-button
+            class="image-btn"
+            :icon="Camera"
+            :disabled="!currentSession || isStreaming || uploadingImage"
+            :loading="uploadingImage"
+            title="图片搜题：选一张题目截图，发送时自动识别"
+            aria-label="图片搜题"
+            @click="imageInputRef?.click()"
+          />
           <el-button
             type="primary"
             :loading="isStreaming"
@@ -324,7 +359,7 @@ const personaLinkTitle = computed(
   () => `修改数字人形象与情绪（当前：${avatar.configName || '学习伙伴'}）`
 )
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Document, WarningFilled, Link, Delete } from '@element-plus/icons-vue'
+import { Plus, Document, WarningFilled, Link, Delete, Camera, Close } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { withAction } from '@/utils/trace'
 import { renderMarkdown } from '@/utils/renderMarkdown'
@@ -345,6 +380,8 @@ import {
   switchSessionCourseKb,
   deleteSession
 } from '@/api/aiChatApi'
+// 图片搜题复用私信的预签名上传通道（已支持 jpeg/png/gif/webp，上限 10MB）
+import { getUploadUrl, putFileToMinio } from '@/api/v1/private'
 
 const userStore = useUserStore()
 
@@ -375,6 +412,11 @@ const inputText = ref('')
 const isStreaming = ref(false)
 const scrollRef = ref(null)
 const abortController = ref(null)
+// 图片搜题：图片上传中（区别于流式回答中的 isStreaming）
+const uploadingImage = ref(false)
+const imageInputRef = ref(null)
+// 待发送的图片附件：{ file, previewUrl }（objectKey 在上传后才知道，不存这里）
+const pendingImage = ref(null)
 
 const createDialogVisible = ref(false)
 const creating = ref(false)
@@ -486,7 +528,11 @@ async function handleSwitchCourse(value) {
   }
 }
 const canSend = computed(
-  () => !!currentSessionId.value && !isStreaming.value && inputText.value.trim().length > 0
+  () =>
+    !!currentSessionId.value &&
+    !isStreaming.value &&
+    !uploadingImage.value &&
+    (inputText.value.trim().length > 0 || !!pendingImage.value)
 )
 
 const avatarEmoji = computed(() => {
@@ -745,6 +791,34 @@ function handleKeydown(e) {
 
 async function handleSend() {
   const content = inputText.value.trim()
+
+  // 有待发送图片：走图片搜题链路（图片 + 可选文字一起提交）
+  if (pendingImage.value) {
+    if (!currentSessionId.value || isStreaming.value || uploadingImage.value) return
+    if (content.length > 4000) {
+      ElMessage.warning('问题过长，请控制在 4000 字以内')
+      return
+    }
+    const { file, previewUrl } = pendingImage.value
+    const extraText = content
+    uploadingImage.value = true
+    const tip = ElMessage({ message: '正在上传图片并识别题目…', duration: 0 })
+    try {
+      const { objectKey, accessUrl } = await uploadPendingImage(file)
+      tip.close()
+      // 附件已消费：清空输入区再进入发送流程
+      pendingImage.value = null
+      inputText.value = ''
+      await sendImageQuestion(objectKey, accessUrl, previewUrl, extraText)
+    } catch (e) {
+      tip.close()
+      ElMessage.error(e?.message || '图片上传失败，请重试')
+    } finally {
+      uploadingImage.value = false
+    }
+    return
+  }
+
   if (!content || !currentSessionId.value || isStreaming.value) return
   if (content.length > 4000) {
     ElMessage.warning('问题过长，请控制在 4000 字以内')
@@ -828,6 +902,165 @@ async function handleSend() {
     if (!aiMsg.error) {
       await refreshCurrentMessages()
     }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   图片搜题（FR-03）
+   三步：① 申请预签名上传地址 ② 浏览器直传 MinIO ③ 带 msgType=3 发起提问。
+   识别在 ai-service 侧完成（百度 OCR），识别出的题目文字就是本轮提问内容，
+   后续检索与流式回答与文本提问完全一致。
+   --------------------------------------------------------------------------- */
+const IMAGE_MAX_BYTES = 10 * 1024 * 1024
+
+async function handleImageSelected(event) {
+  const file = event.target.files?.[0]
+  // 清空 input，保证同一张图片可以再次选择触发 change
+  event.target.value = ''
+  if (!file) return
+
+  if (!currentSessionId.value) {
+    ElMessage.warning('请先选择或新建一个对话')
+    return
+  }
+  if (isStreaming.value) {
+    ElMessage.warning('正在回答中，请稍后再试')
+    return
+  }
+  if (file.size > IMAGE_MAX_BYTES) {
+    ElMessage.error('图片不能超过 10MB')
+    return
+  }
+
+  // 选图不立即发送：先挂在输入框上方，用户可以继续打字补充提问，
+  // 点「发送」时再上传并识别（图片 + 文字一起提交）
+  clearPendingImage()
+  pendingImage.value = {
+    file,
+    previewUrl: URL.createObjectURL(file)
+  }
+}
+
+/** 移除待发送图片，顺手释放对象 URL */
+function clearPendingImage() {
+  if (pendingImage.value?.previewUrl) {
+    URL.revokeObjectURL(pendingImage.value.previewUrl)
+  }
+  pendingImage.value = null
+}
+
+/** 把待发送图片传到 MinIO，返回 { objectKey, accessUrl }。
+ *  - objectKey：服务端据此直读 MinIO 交给视觉模型（不依赖签名）
+ *  - accessUrl：持久可显示的地址（7 天有效），存进消息，刷新后气泡还能显示图
+ */
+async function uploadPendingImage(file) {
+  const resp = await getUploadUrl({
+    fileName: file.name,
+    contentType: file.type,
+    size: file.size
+  })
+  if (resp.code !== 200 || !resp.data) {
+    throw new Error(resp.message || '获取上传地址失败')
+  }
+  const { uploadUrl, objectKey, accessUrl, contentType } = resp.data
+  if (!objectKey) {
+    throw new Error('上传地址未返回 objectKey，请检查后端版本')
+  }
+  // Content-Type 必须与申请时一致，否则 MinIO 验签失败
+  await putFileToMinio(uploadUrl, file, contentType || file.type)
+  return { objectKey, accessUrl }
+}
+
+/**
+ * 图片搜题的发送流程。
+ * @param {string} objectKey MinIO 上的对象键（服务端据此直读交给视觉模型）
+ * @param {string} accessUrl 持久可显示的图片地址（7 天有效，存进消息供气泡展示）
+ * @param {string} previewUrl 本地预览地址（发送瞬间先显示，避免白屏）
+ * @param {string} extraText 用户在输入框补充的提问，可为空
+ */
+async function sendImageQuestion(objectKey, accessUrl, previewUrl, extraText) {
+  isStreaming.value = true
+  playEmotion(EMOTION_RULES.thinking())
+
+  const userMsg = {
+    localId: 'u-' + Date.now(),
+    senderRole: 1,
+    content: extraText, // 有补充文字就一并显示在气泡里
+    msgType: 3,
+    // 优先用 blob 预览（立即可见）；刷新后由服务端返回的 accessUrl 接管
+    mediaUrl: previewUrl || accessUrl,
+    createTime: new Date().toISOString()
+  }
+  const aiMsg = {
+    localId: 'a-' + Date.now(),
+    senderRole: 2,
+    content: '',
+    streaming: true,
+    citedSources: [],
+    feedback: 0,
+    question: extraText || '图片搜题'
+  }
+  messages.value.push(userMsg, aiMsg)
+  await scrollToBottom()
+
+  abortController.value = new AbortController()
+  try {
+    await streamChat(
+      currentSessionId.value,
+      // content 可为空：为空时按「请讲解图片中的题目」作答；
+      // 有内容时把用户的话作为问题一起交给模型
+      {
+        content: extraText,
+        msgType: 3,
+        objectKey,
+        // 同时存一份可显示的地址：刷新后历史消息里的图片气泡靠它渲染
+        mediaUrl: accessUrl,
+        clientMsgId: newClientMsgId()
+      },
+      {
+        token: userStore.token,
+        signal: abortController.value.signal,
+        onStart: (d) => {
+          aiMsg.serverId = d?.messageId
+        },
+        onDelta: (text) => {
+          aiMsg.content += text
+          scrollToBottom()
+        },
+        onCitation: (c) => {
+          aiMsg.citedSources.push(c)
+          if (aiMsg.citedSources.length === 1) {
+            playEmotion(EMOTION_RULES.citation())
+          }
+        },
+        onError: (err) => {
+          aiMsg.error = err?.msg || '图片识别失败，请换一张更清晰的截图'
+          playEmotion('concerned')
+        },
+        onDone: (d) => {
+          aiMsg.replyDurationMs = d?.replyDurationMs
+          aiMsg.modelName = d?.modelName
+          if (!aiMsg.citedSources.length) {
+            playEmotion('idle')
+          }
+        }
+      }
+    )
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      aiMsg.content = aiMsg.content || '（已停止生成）'
+    } else {
+      aiMsg.error = e.message || '请求失败'
+    }
+  } finally {
+    aiMsg.streaming = false
+    isStreaming.value = false
+    abortController.value = null
+    await scrollToBottom()
+    if (!aiMsg.error) {
+      await refreshCurrentMessages()
+    }
+    // previewUrl 由 clearPendingImage 统一释放（发送时附件已清空，这里不再重复处理）
   }
 }
 
@@ -1092,6 +1325,58 @@ onBeforeUnmount(() => {
   line-height: 1.6;
   padding: 0 var(--space-2);
 }
+
+/* 图片搜题：隐藏原生 file input，用相机按钮触发 */
+.visually-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.image-btn { margin-left: auto; }
+
+/* 待发送图片：贴在输入框上方，可移除 */
+.pending-image {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-surface-muted, #f9fafb);
+}
+.pending-image img {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  object-fit: cover;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--color-border, #e5e7eb);
+}
+.pending-image-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pending-image-name {
+  font-size: var(--text-sm, 13px);
+  color: var(--color-text-strong, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-image-tip {
+  font-size: var(--text-xs, 12px);
+  color: var(--color-muted, #6b7280);
+}
+.pending-image-del { margin-left: auto; }
 
 .new-session-btn { width: 100%; }
 

@@ -44,7 +44,7 @@ const student = {
       desc: '自然语言与图片提问，按“思路→步骤→提示→总结”引导式作答。',
       features: [
         { name: '文字提问', desc: '自然语言描述问题，引导式多轮追问。', icon: 'help', prio: 'P0', tint: tint.blue, path: '/ai-chat' },
-        { name: '图片搜题', desc: '上传题目图片，识别后分步讲解。', icon: 'camera', prio: 'P0', tint: tint.coral }
+        { name: '图片搜题', desc: '上传题目图片，识别后分步讲解。', icon: 'camera', prio: 'P0', tint: tint.coral, path: '/ai-chat' }
       ]
     },
     {

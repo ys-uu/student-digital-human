@@ -81,6 +81,9 @@ export async function streamChat(sessionId, payload, handlers = {}) {
       content: payload.content,
       msgType: payload.msgType ?? 1,
       mediaUrl: payload.mediaUrl ?? null,
+      // 图片搜题（msgType=3）：服务端按 objectKey 直读 MinIO 取图，
+      // 不依赖预签名 URL（URL 的 host 是浏览器视角，容器内连不上）
+      ...(payload.objectKey ? { objectKey: payload.objectKey } : {}),
       clientMsgId: payload.clientMsgId
     }),
     signal
