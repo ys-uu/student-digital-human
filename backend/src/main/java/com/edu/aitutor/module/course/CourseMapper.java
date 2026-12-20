@@ -17,7 +17,7 @@ import java.util.List;
 @Mapper
 public interface CourseMapper {
     String CUSTOM_COLUMNS = "id, course_code, course_name, subject_type, college, credit, intro, source_catalog_id, create_time, published_at";
-    String PUBLIC_COLUMNS = "c.id, c.course_name, c.subject_type, c.college, c.credit, c.intro, teacher.real_name as teacher_name";
+    String PUBLIC_COLUMNS = "c.id, c.course_code, c.course_name, c.subject_type, c.college, c.credit, c.intro, teacher.real_name as teacher_name";
     String PUBLIC_FROM = """
             from teacher_custom_course c
             join sys_user teacher on teacher.id = c.teacher_id and teacher.status = 1 and teacher.is_deleted = 0
@@ -101,6 +101,10 @@ public interface CourseMapper {
             order by selection.update_time desc, c.id desc
             """)
     List<PublishedCourse> selectedCourses(long studentId);
+
+    @Select("select " + PUBLIC_COLUMNS + ", 0 as heat, " + SELECTED_COUNT + STUDENT_STATES + PUBLIC_FROM
+            + "where c.course_code = #{code} and c.published_at is not null")
+    PublishedCourse publishedByCode(@Param("studentId") long studentId, @Param("code") String code);
 
     @Select("select c.id " + PUBLIC_FROM + "where c.id = #{courseId} and c.published_at is not null for share")
     Long lockPublishedCourse(@Param("courseId") long courseId);

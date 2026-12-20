@@ -2,13 +2,45 @@
   <div class="yc-page">
     <!-- ==================== 课程列表 ==================== -->
     <template v-if="!selectedId">
-      <div class="page-head">
-        <el-radio-group v-model="filter" aria-label="课程类型">
-          <el-radio-button value="all">全部课程 ({{ courses.length + electives.length }})</el-radio-button>
-          <el-radio-button value="class">班级课程 ({{ courses.length }})</el-radio-button>
-          <el-radio-button value="elective">自主选修 ({{ electives.length }})</el-radio-button>
-        </el-radio-group>
-        <button class="ghost-btn" type="button" :disabled="loading" @click="loadCourses">刷新</button>
+      <div class="tmc-toolbar">
+        <div class="tmc-filters" role="tablist" aria-label="课程类型">
+          <button
+            type="button"
+            class="tmc-filter"
+            :class="{ active: filter === 'all' }"
+            role="tab"
+            :aria-selected="filter === 'all'"
+            @click="filter = 'all'"
+          >
+            全部课程
+            <em>{{ courses.length + electives.length }}</em>
+          </button>
+          <button
+            type="button"
+            class="tmc-filter"
+            :class="{ active: filter === 'class' }"
+            role="tab"
+            :aria-selected="filter === 'class'"
+            @click="filter = 'class'"
+          >
+            班级课程
+            <em>{{ courses.length }}</em>
+          </button>
+          <button
+            type="button"
+            class="tmc-filter"
+            :class="{ active: filter === 'elective' }"
+            role="tab"
+            :aria-selected="filter === 'elective'"
+            @click="filter = 'elective'"
+          >
+            自主选修
+            <em>{{ electives.length }}</em>
+          </button>
+        </div>
+        <div class="tmc-actions">
+          <el-button :loading="loading" @click="loadCourses">刷新</el-button>
+        </div>
       </div>
 
       <el-alert v-if="errors.length" :title="errors.join('、') + '加载失败，请刷新重试'" type="warning" :closable="false" />
@@ -27,60 +59,68 @@
           role="button"
           @click="openCourse(c.courseId)"
           @keydown.enter="openCourse(c.courseId)"
+          @keydown.space.prevent="openCourse(c.courseId)"
         >
-          <div class="cover" :class="coverClass(c.subjectType)">
-            <span class="cover-title">{{ c.courseName }}</span>
-            <span class="cover-sub">班级课程 · {{ c.className || '—' }}</span>
-            <span class="cover-teacher">{{ c.teacherName || '—' }}</span>
+          <header class="cc-head">
+            <span class="cc-icon" aria-hidden="true"><Icon name="book" /></span>
+            <span class="cc-kind official">班级课程</span>
+            <el-tag type="success" size="small">在学</el-tag>
+          </header>
+          <h3>{{ c.courseName }}</h3>
+          <p class="cc-code">课程号：{{ c.courseCode || '—' }}</p>
+          <p class="cc-meta">
+            {{ c.teacherName ? '教师 ' + c.teacherName : '教师待定' }} · {{ c.academicTerm || '当前学期' }} · 学分 {{ c.credit ?? '—' }}
+          </p>
+          <p class="cc-intro">{{ c.className || '—' }} · {{ c.chapterCount }} 章 {{ c.knowledgePointCount }} 个知识点</p>
+          <div class="cc-stats">
+            <div>
+              <strong>{{ formatMinutes(c.studyMinutes) }}</strong>
+              <span>累计学习</span>
+            </div>
+            <div>
+              <strong>{{ c.masteryRate == null ? '—' : c.masteryRate + '%' }}</strong>
+              <span>掌握度</span>
+            </div>
+            <div>
+              <strong>{{ c.planFinishedCount }}/{{ c.planItemCount }}</strong>
+              <span>计划任务</span>
+            </div>
+            <div>
+              <strong>{{ c.homeworkDoneCount }}/{{ c.homeworkCount }}</strong>
+              <span>作业</span>
+            </div>
           </div>
-          <div class="card-body">
-            <div class="meta-line">
-              <span>{{ c.academicTerm || '当前学期' }}</span>
-              <span class="dot" aria-hidden="true">·</span>
-              <span>{{ c.chapterCount }} 章 {{ c.knowledgePointCount }} 个知识点</span>
-            </div>
-            <div class="metric-row">
-              <div class="metric">
-                <b>{{ formatMinutes(c.studyMinutes) }}</b>
-                <span>累计学习</span>
-              </div>
-              <div class="metric">
-                <b>{{ c.masteryRate == null ? '—' : c.masteryRate + '%' }}</b>
-                <span>掌握度</span>
-              </div>
-              <div class="metric">
-                <b>{{ c.planFinishedCount }}/{{ c.planItemCount }}</b>
-                <span>计划任务</span>
-              </div>
-              <div class="metric">
-                <b>{{ c.homeworkDoneCount }}/{{ c.homeworkCount }}</b>
-                <span>作业</span>
-              </div>
-            </div>
-            <div class="progress-line">
-              <div class="bar" :style="{ width: planPercent(c) + '%' }"></div>
-            </div>
-            <div class="card-foot">
+          <div class="progress-line">
+            <div class="bar" :style="{ width: planPercent(c) + '%' }"></div>
+          </div>
+          <footer class="cc-foot">
+            <span class="cc-status">
               <span class="muted">计划完成 {{ planPercent(c) }}%</span>
               <span v-if="c.overdueTaskCount > 0" class="tag danger">逾期 {{ c.overdueTaskCount }}</span>
               <span v-else-if="c.pendingTaskCount > 0" class="tag warn">待办 {{ c.pendingTaskCount }}</span>
               <span v-else class="tag ok">无待办</span>
-            </div>
-          </div>
+            </span>
+            <span class="cc-link">查看课程详情 <i aria-hidden="true">→</i></span>
+          </footer>
         </article>
         <RouterLink v-for="c in visibleElectives" :key="'elective-' + c.id"
           class="course-card elective"
           :to="{ name: 'student-enrollment', query: { customCourseId: c.id, group: 'my-courses', from: 'console' } }">
-          <div class="cover" :class="coverClass(c.subjectType)">
-            <span class="cover-title">{{ c.courseName }}</span>
-            <span class="cover-sub">自主选修 · {{ c.college || c.subjectType || '通识' }}</span>
-            <span class="cover-teacher">{{ c.teacherName || '教师待定' }}</span>
-          </div>
-          <div class="card-body">
-            <div class="meta-line">{{ c.subjectType }} {{ c.credit != null ? '· ' + c.credit + ' 学分' : '' }}</div>
-            <p class="intro">{{ c.intro || '暂无课程简介' }}</p>
-            <div class="card-foot">查看课程详情 →</div>
-          </div>
+          <header class="cc-head">
+            <span class="cc-icon" aria-hidden="true"><Icon name="doc" /></span>
+            <span class="cc-kind custom">自主选修</span>
+            <el-tag type="success" size="small">已选课</el-tag>
+          </header>
+          <h3>{{ c.courseName }}</h3>
+          <p class="cc-code">课程号：{{ c.courseCode || '—' }}</p>
+          <p class="cc-meta">
+            {{ c.college || c.subjectType || '通识' }} · 学分 {{ c.credit ?? '—' }} · 教师 {{ c.teacherName || '待定' }}
+          </p>
+          <p class="cc-intro">{{ c.intro || '暂无课程简介' }}</p>
+          <footer class="cc-foot">
+            <span class="muted">自主选修课程</span>
+            <span class="cc-link">查看课程详情 <i aria-hidden="true">→</i></span>
+          </footer>
         </RouterLink>
       </div>
     </template>
@@ -356,6 +396,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import Icon from '@/components/Icon.vue'
 import { listMyCourses, getMyCourseDetail } from '@/api/v1/myCourse'
 import { listSelectedCourses } from '@/api/v1/courses'
 
@@ -491,12 +532,6 @@ function formatTime(value) {
   return String(value).replace('T', ' ').slice(0, 16)
 }
 
-function coverClass(subjectType) {
-  return ['cover-blue', 'cover-teal', 'cover-indigo', 'cover-amber', 'cover-rose', 'cover-slate'][
-    ((Number(subjectType) || 1) - 1) % 6
-  ]
-}
-
 function planTypeLabel(type) {
   return { 1: '预习', 2: '复习', 3: '备考' }[type] || '计划'
 }
@@ -580,24 +615,64 @@ onMounted(async () => {
 
 <style scoped>
 .yc-page {
+  display: grid;
+  gap: var(--space-4);
   padding: 0 0 28px;
   color: #1f2d3d;
 }
 
 /* ===== 列表 ===== */
-.page-head {
+.tmc-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
-.page-head h2 {
-  margin: 0 0 6px;
-  font-size: 20px;
-  color: #101c33;
+.tmc-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.tmc-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tmc-filter em {
+  font-style: normal;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.tmc-filter.active {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-border);
+  font-weight: var(--weight-semibold);
+}
+
+.tmc-filter.active em {
+  color: var(--color-primary);
+}
+
+.tmc-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .hint {
@@ -606,124 +681,135 @@ onMounted(async () => {
   color: #7a8699;
 }
 
-.ghost-btn {
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 6px;
-  border: 1px solid #d3dce8;
-  background: #fff;
-  color: #33475b;
-  font-size: 13px;
+.elective {
+  color: inherit;
+  text-decoration: none;
+}
+
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-3);
+}
+
+.course-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
+  transition: border-color var(--duration-fast) var(--easing-standard), box-shadow var(--duration-fast) var(--easing-standard), transform var(--duration-fast) var(--easing-standard);
 }
 
-.ghost-btn:hover {
-  border-color: #2f6feb;
-  color: #2f6feb;
+.course-card:hover,
+.course-card:focus-visible {
+  border-color: var(--color-primary-border);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+  outline: none;
 }
 
-.elective { color: inherit; text-decoration: none; }
-.intro {
+.cc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cc-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  flex: none;
+}
+
+.cc-icon :deep(.ic) {
+  width: 19px;
+  height: 19px;
+}
+
+.cc-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.cc-kind.official {
+  color: #1d6f42;
+  background: #e8f7ef;
+}
+
+.cc-kind.custom {
+  color: #5b45b8;
+  background: #efebff;
+}
+
+.cc-head .el-tag {
+  margin-left: auto;
+}
+
+.course-card h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--color-text-strong);
+}
+
+.cc-code,
+.cc-meta,
+.cc-intro {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  line-height: var(--leading-normal);
+}
+
+.cc-code {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-medium);
+}
+
+.cc-intro {
+  min-height: 36px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 14px;
-  line-height: 1.6;
-  color: #536580;
-}
-.course-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
 }
 
-.course-card {
-  background: #fff;
-  border: 1px solid #e6ecf5;
-  border-radius: 8px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: box-shadow 0.18s ease, transform 0.18s ease;
-}
-
-.course-card:hover {
-  box-shadow: 0 8px 20px rgba(47, 111, 235, 0.12);
-  transform: translateY(-2px);
-}
-
-.course-card:focus-visible {
-  outline: 2px solid #2f6feb;
-  outline-offset: 2px;
-}
-
-.cover {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 16px 16px;
-  color: #fff;
-}
-
-.cover-blue { background: linear-gradient(135deg, #4a86f7, #2f6feb); }
-.cover-teal { background: linear-gradient(135deg, #38b2ac, #1f9d9a); }
-.cover-indigo { background: linear-gradient(135deg, #667eea, #4c5fd5); }
-.cover-amber { background: linear-gradient(135deg, #f6ad55, #dd8a2b); }
-.cover-rose { background: linear-gradient(135deg, #f687b3, #dd5f8e); }
-.cover-slate { background: linear-gradient(135deg, #8fa3bf, #6b7f9e); }
-
-.cover-title {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.cover-sub {
-  font-size: 12px;
-  opacity: 0.9;
-}
-
-.cover-teacher {
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-.card-body {
-  padding: 14px 16px 16px;
-}
-
-.meta-line {
-  font-size: 12px;
-  color: #7a8699;
-  margin-bottom: 12px;
-}
-
-.meta-line .dot {
-  margin: 0 6px;
-}
-
-.metric-row {
+.cc-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.metric {
+.cc-stats div {
   display: grid;
   gap: 2px;
   text-align: center;
 }
 
-.metric b {
-  font-size: 14px;
-  color: #1f2d3d;
+.cc-stats strong {
+  font-size: var(--text-sm);
+  color: var(--color-text-strong);
 }
 
-.metric span {
-  font-size: 11px;
-  color: #8f9bab;
+.cc-stats span {
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
 }
 
 .progress-line {
@@ -731,7 +817,6 @@ onMounted(async () => {
   border-radius: 99px;
   background: #eef3fa;
   overflow: hidden;
-  margin-bottom: 10px;
 }
 
 .progress-line .bar {
@@ -740,11 +825,41 @@ onMounted(async () => {
   background: linear-gradient(90deg, #6fa8ff, #2f6feb);
 }
 
-.card-foot {
+.cc-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-primary);
+}
+
+.cc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cc-status .muted {
+  font-size: var(--text-xs);
+}
+
+.cc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.cc-link i {
+  font-style: normal;
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
+.course-card:hover .cc-link i {
+  transform: translateX(3px);
 }
 
 .muted {
@@ -1175,7 +1290,7 @@ onMounted(async () => {
 
 @media (max-width: 1024px) {
   .stat-strip,
-  .metric-row {
+  .cc-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

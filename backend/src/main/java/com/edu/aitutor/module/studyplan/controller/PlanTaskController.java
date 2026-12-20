@@ -1,6 +1,8 @@
 package com.edu.aitutor.module.studyplan.controller;
 
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.studyplan.dto.PlanTaskData;
 import com.edu.aitutor.module.studyplan.dto.PlanTaskData.FinishTaskResult;
@@ -37,6 +39,7 @@ public class PlanTaskController {
     }
 
     /** 9.5 完成任务（校验本人归属，重复提交保持同一完成状态） */
+    @OperationLog(title = "完成学习任务", businessType = BusinessType.UPDATE)
     @PostMapping("/{taskId}/finish")
     @PreAuthorize("@ss.hasRole('student')")
     public Result<FinishTaskResult> finish(@PathVariable @Positive long taskId) {

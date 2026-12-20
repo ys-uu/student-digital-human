@@ -16,21 +16,22 @@
 
       <section class="work-panel" aria-label="学生作业">
         <div class="filters">
+          <CourseFilter @change="changeCourse" />
           <label>
             截止状态
-            <select v-model.number="status" @change="applyFilters">
-              <option :value="0">全部</option>
-              <option :value="1">进行中</option>
-              <option :value="2">已截止</option>
-            </select>
+            <el-select v-model="status" style="width: 115px" @change="applyFilters">
+              <el-option :value="0" label="全部" />
+              <el-option :value="1" label="进行中" />
+              <el-option :value="2" label="已截止" />
+            </el-select>
           </label>
           <label>
             作业类型
-            <select v-model.number="homeworkType" @change="applyFilters">
-              <option :value="0">全部</option>
-              <option :value="1">普通作业</option>
-              <option :value="2">模拟卷</option>
-            </select>
+            <el-select v-model="homeworkType" style="width: 115px" @change="applyFilters">
+              <el-option :value="0" label="全部" />
+              <el-option :value="1" label="普通作业" />
+              <el-option :value="2" label="模拟卷" />
+            </el-select>
           </label>
           <span v-if="!loading && !error" class="result-count">共 {{ total }} 份作业</span>
         </div>
@@ -82,6 +83,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { listStudentHomework } from '@/api/v1/homework'
+import CourseFilter from './CourseFilter.vue'
 import Icon from '@/components/Icon.vue'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { useUserStore } from '@/stores/user'
@@ -100,6 +102,7 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
 })
 
 const pageSize = 10
+const courseId = ref('')
 const status = ref(0)
 const homeworkType = ref(0)
 const page = ref(1)
@@ -118,12 +121,18 @@ function formatDeadline(value) {
   return dateFormatter.format(new Date(value))
 }
 
+function changeCourse(id) {
+  courseId.value = id
+  applyFilters()
+}
+
 async function loadHomework() {
   const requestId = ++latestRequest
   loading.value = true
   error.value = ''
   try {
     const response = await listStudentHomework({
+      course_id: courseId.value || undefined,
       status: status.value,
       homework_type: homeworkType.value || undefined,
       page: page.value,
@@ -208,9 +217,9 @@ onMounted(() => {
 
 .filters, .work-item, .pagination { padding: 16px clamp(16px, 4vw, 28px); }
 .filters, .filters label, .pagination { display: flex; align-items: center; gap: 10px; }
-.filters { gap: 18px; flex-wrap: wrap; border-bottom: 1px solid var(--border); font-size: 14px; }
+.filters { gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border); font-size: 14px; }
 .result-count { margin-left: auto; color: var(--muted); }
-.filters select, button {
+button {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 10px;

@@ -85,7 +85,8 @@ public class HomeworkWrongService {
         } else {
             mapper.addWrong(student, target, q.kpId(), key.getId(), time);
         }
-        log.info("错题练习完成 studentId={} questionId={} correct={}", student, target, correct);
+        log.info("错题练习完成 studentId={} originQuestionId={} questionId={} correct={}",
+                student, question, target, correct);
         return new PracticeResult(correct, q.answer(), q.analysis());
     }
 }

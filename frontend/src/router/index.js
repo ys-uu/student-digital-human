@@ -51,8 +51,12 @@ const router = createRouter({
     {
       path: '/teacher',
       name: 'teacher',
+      // 与教师登录后的工作台一致，重定向时保留来源分组。
+      redirect: '/admin'
+    },
+    {
+      path: '/teacher/quick-homework',
       component: () => import('@/views/teacher/index.vue'),
-      // 教师工作台：教师与教务均可访问，便于演示
       meta: { roles: ['teacher', 'admin'] }
     },
     {
@@ -124,17 +128,11 @@ const router = createRouter({
     },
     {
       path: '/student/report',
-      name: 'student-report',
-      component: () => import('@/views/student/report/index.vue'),
-      // 学情统计与成长报告（FR-08，成员D）：今日指标 / 趋势 / 掌握度雷达 / 周报
-      meta: { roles: ['student'] }
+      redirect: '/student'
     },
     {
       path: '/teacher/analytics',
-      name: 'teacher-analytics',
-      component: () => import('@/views/teacher/analytics/index.vue'),
-      // 班级学情（FR-10，成员D）：教师工作台 / 班级分析 / 学生画像
-      meta: { roles: ['teacher'] }
+      redirect: '/teacher'
     },
     {
       path: '/chat',

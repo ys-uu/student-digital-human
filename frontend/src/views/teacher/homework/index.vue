@@ -17,9 +17,23 @@
 
       <section class="hw-panel">
         <h2>已发布作业</h2>
+        <div class="hw-toolbar" style="margin-bottom: 12px">
+          <span>选择课程</span>
+          <el-select v-model="course" aria-label="选择课程" style="width: min(280px, 100%)" @change="resetPage">
+            <el-option label="全部课程" value="" />
+            <el-option v-for="item in courses" :key="item.id" :value="item.id"
+                       :label="[item.course_name, item.class_name].filter(Boolean).join(' · ')" />
+          </el-select>
+          <el-radio-group v-model="status" aria-label="作业完成状态" @change="resetPage">
+            <el-radio-button value="all">全部</el-radio-button>
+            <el-radio-button value="done">已完成</el-radio-button>
+            <el-radio-button value="pending">未完成</el-radio-button>
+          </el-radio-group>
+          <span class="hw-muted">全班交齐即为已完成</span>
+        </div>
         <el-alert v-if="error" class="hw-error" type="error" :title="error" :closable="false" show-icon />
         <div class="hw-scroll">
-          <el-table v-loading="loading" :data="rows" row-key="homework_id" empty-text="你还没有发布作业">
+          <el-table v-loading="loading" :data="rows" row-key="homework_id" empty-text="暂无符合条件的作业">
             <el-table-column label="作业" min-width="218">
               <template #default="{ row }">
                 <strong>{{ row.title }}</strong>
@@ -29,7 +43,7 @@
             <el-table-column label="截止时间（北京时间）" min-width="175">
               <template #default="{ row }">{{ formatTime(row.deadline) }}</template>
             </el-table-column>
-            <el-table-column label="状态" width="98">
+            <el-table-column label="截止状态" width="98">
               <template #default="{ row }">
                 <el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '进行中' : '已截止' }}</el-tag>
               </template>
@@ -61,6 +75,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
@@ -72,7 +87,16 @@ import TeacherHomeworkForm from './TeacherHomeworkForm.vue'
 const user = useUserStore()
 const can = permission => user.hasPermission(permission)
 const pageSize = 12
-const page = ref(1)
+const route = useRoute()
+const router = useRouter()
+const course = ref(route.query.course || '')
+const status = ref(['done', 'pending'].includes(route.query.status) ? route.query.status : 'all')
+const page = ref(Math.max(1, parseInt(route.query.page, 10) || 1))
+
+function resetPage() {
+  page.value = 1
+  load()
+}
 const rows = ref([])
 const total = ref(0)
 const error = ref('')
@@ -87,10 +111,18 @@ let listRequest = 0
 
 async function load() {
   const request = ++listRequest
+  router.replace({ query: {
+    ...route.query, course: course.value || undefined,
+    status: status.value === 'all' ? undefined : status.value,
+    page: page.value > 1 ? page.value : undefined
+  } })
   error.value = ''
   loading.value = true
   try {
-    const data = await homeworkData(listTeacherHomework({ page: page.value, page_size: pageSize }))
+    const data = await homeworkData(listTeacherHomework({
+      page: page.value, page_size: pageSize, course_id: course.value || undefined,
+      completed: status.value === 'all' ? undefined : status.value === 'done'
+    }))
     if (request !== listRequest) return
     if (page.value > 1 && !data.list.length) {
       page.value = Math.max(1, Math.ceil(data.total / pageSize))
@@ -149,6 +181,8 @@ function saved() {
 
 onMounted(() => {
   applyTheme(currentTheme())
+  homeworkData(getTeacherCourses()).then(data => { courses.value = data })
+    .catch(cause => { error.value = cause.message })
   load()
 })
 </script>

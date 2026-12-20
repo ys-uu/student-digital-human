@@ -1,5 +1,5 @@
 ﻿<template>
-  <EnrollmentWorkspace title="入班审批" back="/teacher?group=class">
+  <EnrollmentWorkspace title="入班审批" back="/teacher">
     <section class="enrollment-panel">
       <div class="enrollment-toolbar">
         <el-button :loading="loading" @click="load">刷新申请</el-button>

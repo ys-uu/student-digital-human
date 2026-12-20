@@ -87,10 +87,23 @@ public class CourseSearchService {
         this.canalMode = "canal".equals(syncMode);
     }
 
+    private CourseSearchPage searchCode(long studentId, String code, Integer subjectType, int page, int size) {
+        PublishedCourse course = courses.publishedByCode(studentId, code);
+        if (course == null || (subjectType != null && course.subjectType() != subjectType)) {
+            return new CourseSearchPage(List.of(), page, size, 0);
+        }
+        if (page > 0) return new CourseSearchPage(List.of(), page, size, 1);
+        var highlight = new CourseHighlight("courseCode", List.of(new CourseHighlightSegment(code, true)));
+        var result = new CourseSearchResult(course, 1.0, List.of(highlight));
+        return new CourseSearchPage(List.of(result), page, size, 1);
+    }
+
     public CourseSearchPage search(long studentId, String keyword, Integer subjectType, int page, int size) {
+        String term = keyword.trim();
+        if (term.matches("[0-9]{6}")) return searchCode(studentId, term, subjectType, page, size);
         try {
             ensureInitialized();
-            SearchResponse response = findHits(keyword.trim(), subjectType, page, size);
+            SearchResponse response = findHits(term, subjectType, page, size);
             List<SearchHit> hits = response.hits();
             if (hits.isEmpty()) return new CourseSearchPage(List.of(), page, size, response.total());
 
@@ -114,6 +127,10 @@ public class CourseSearchService {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "游标搜索 size 必须在 1 到 100 之间");
         }
         String normalizedKeyword = keyword.trim();
+        if ((cursor == null || cursor.isBlank()) && normalizedKeyword.matches("[0-9]{6}")) {
+            var page = searchCode(studentId, normalizedKeyword, subjectType, 0, size);
+            return new CourseData.CourseCursorPage(page.results(), null, page.total(), false);
+        }
         String fingerprint = cursorFingerprint(studentId, normalizedKeyword, subjectType, size);
         CursorState state = cursor == null || cursor.isBlank()
                 ? null : decodeCursor(cursor, fingerprint);
@@ -193,6 +210,7 @@ public class CourseSearchService {
                 log.error("关闭课程 ES 游标 PIT 失败", error);
                 throw new BusinessException(ErrorCode.SYSTEM_ERROR, "关闭课程搜索游标失败");
             }
+            log.debug("关闭课程 ES 游标 PIT 不存在，按已关闭处理", error);
         } catch (RestClientException error) {
             log.error("关闭课程 ES 游标 PIT 失败", error);
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "关闭课程搜索游标失败");
@@ -217,6 +235,7 @@ public class CourseSearchService {
         try {
             closePit(state.pitId());
         } catch (RuntimeException closeError) {
+            log.debug("关闭失效课程搜索游标失败，异常已附加到主异常", closeError);
             original.addSuppressed(closeError);
         }
     }
@@ -650,6 +669,7 @@ public class CourseSearchService {
                     || !error.getResponseBodyAsString().contains("resource_already_exists_exception")) {
                 throw error;
             }
+            log.debug("课程搜索索引已存在，忽略重复创建 index={}", index);
         }
     }
 

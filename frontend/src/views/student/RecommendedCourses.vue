@@ -4,7 +4,7 @@
       <h2>搜索已发布课程</h2>
       <div class="course-actions">
         <el-autocomplete v-model="searchKeyword" clearable maxlength="100" :fetch-suggestions="loadSearchSuggestions"
-          :debounce="300" :trigger-on-focus="false" placeholder="输入课程、教师或简介关键词"
+          :debounce="300" :trigger-on-focus="false" placeholder="输入课程号、课程名、教师或简介关键词"
           aria-label="课程搜索关键词" @keyup.enter="searchCourses()" @select="selectSearchSuggestion" />
         <el-select v-model="searchSubjectType" clearable placeholder="全部学科" aria-label="搜索学科筛选">
           <el-option v-for="(subject, index) in courseSubjects" :key="subject" :label="subject" :value="index + 1" />
@@ -27,6 +27,10 @@
           </template>
           <template v-else>{{ result.course.courseName }}</template>
         </strong>
+        <span v-if="result.course.courseCode" class="course-code">课程号
+          <mark v-if="fieldHighlights(result, 'courseCode').length">{{ result.course.courseCode }}</mark>
+          <template v-else>{{ result.course.courseCode }}</template>
+        </span>
         <span v-if="result.course.college">{{ result.course.college }}</span>
         <span>{{ result.course.teacherName }} · {{ courseSubjects[result.course.subjectType - 1] }} ·
           {{ result.course.selectedCount }} 人已选</span>
@@ -73,6 +77,7 @@
       <button v-for="course in visibleCourses" :key="course.id" type="button" class="course-card"
         :data-course-id="course.id" @click="openCourse(course.id)">
         <strong>{{ course.courseName }}</strong>
+        <span v-if="course.courseCode" class="course-code">课程号 {{ course.courseCode }}</span>
         <span v-if="course.college || course.credit != null">{{ [course.college, course.credit != null ? course.credit + ' 学分' : ''].filter(Boolean).join(' · ') }}</span>
         <span>{{ course.teacherName }} · {{ courseSubjects[course.subjectType - 1] }}</span>
         <span>{{ course.selectedCount }} 人已选<span v-if="course.selected"> · 已选择</span></span>
@@ -96,6 +101,7 @@
       <button v-for="course in visibleSelected" :key="course.id" type="button" class="course-card"
         @click="openCourse(course.id)">
         <strong>{{ course.courseName }}</strong>
+        <span v-if="course.courseCode" class="course-code">课程号 {{ course.courseCode }}</span>
         <span v-if="course.college || course.credit != null">{{ [course.college, course.credit != null ? course.credit + ' 学分' : ''].filter(Boolean).join(' · ') }}</span>
         <span>{{ course.teacherName }} · {{ courseSubjects[course.subjectType - 1] }}</span>
       </button>
@@ -106,6 +112,7 @@
     @opened="startStay" @close="finishStay">
     <div v-if="preview">
       <p class="course-meta">
+        <template v-if="preview.courseCode">课程号 {{ preview.courseCode }} · </template>
         {{ preview.teacherName }} · {{ courseSubjects[preview.subjectType - 1] }}
         <template v-if="preview.college"> · {{ preview.college }}</template>
         <template v-if="preview.credit != null"> · {{ preview.credit }} 学分</template>
@@ -297,7 +304,7 @@ async function searchCourses(page = 0) {
 async function loadSearchSuggestions(keyword, callback) {
   const query = keyword.trim()
   const version = ++suggestionVersion
-  if (!query) {
+  if (!query || /^\d{6}$/.test(query)) {
     callback([])
     return
   }
@@ -448,6 +455,8 @@ onUnmounted(() => {
 .course-card span, .course-meta { color: var(--el-text-color-secondary); }
 .course-match { font-size: 13px; }
 .course-match mark, .course-card strong mark { color: var(--el-color-primary); background: transparent; font-weight: 700; }
+.course-code { font-variant-numeric: tabular-nums; }
+.course-code mark { padding: 1px 4px; border-radius: 4px; color: #854000; background: #ffebba; font-weight: 700; }
 .search-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; }
 .page-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .course-intro { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,7 +1,9 @@
 ﻿<template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="es-back hw-back" to="/teacher?group=hw">← 返回作业管理</RouterLink>
+      <RouterLink class="es-back hw-back" :to="backTo" custom v-slot="{ href }">
+        <a class="es-back hw-back" :href="href" @click.prevent="goBack">← 返回作业管理</a>
+      </RouterLink>
       <header class="hw-header">
         <h1>{{ detail?.title || '提交与批改' }}</h1>
         <p v-if="detail" class="hw-muted">{{ detail.course.course_name }} · 满分 {{ detail.max_score }} · 截止 {{ formatTime(detail.deadline) }}</p>
@@ -54,17 +56,21 @@
 
       <section v-if="canGrade" class="hw-panel">
         <h2>学生提交</h2>
+        <el-radio-group v-model="completed" aria-label="学生完成状态" style="margin-bottom: 12px" @change="changeStatus">
+          <el-radio-button :value="true">已完成</el-radio-button>
+          <el-radio-button :value="false">未完成</el-radio-button>
+        </el-radio-group>
         <div class="hw-scroll">
-          <el-table v-loading="loading" :data="rows" row-key="submission_id" empty-text="暂无学生提交">
+          <el-table v-loading="loading" :data="rows" row-key="user_id" :empty-text="completed ? '暂无学生提交' : '暂无未完成学生'">
             <el-table-column label="学生" min-width="110"><template #default="{ row }">{{ row.student_name || row.user_id }}</template></el-table-column>
-            <el-table-column label="提交时间" min-width="160"><template #default="{ row }">{{ formatTime(row.submit_at) }}</template></el-table-column>
+            <el-table-column label="提交时间" min-width="160"><template #default="{ row }">{{ row.submit_at ? formatTime(row.submit_at) : '—' }}</template></el-table-column>
             <el-table-column label="提交情况" width="98"><template #default="{ row }">{{ submissionLabels[row.submit_status] }}</template></el-table-column>
             <el-table-column label="成绩" width="90"><template #default="{ row }">{{ row.total_score ?? '—' }}</template></el-table-column>
             <el-table-column label="批改状态" min-width="130">
-              <template #default="{ row }"><el-tag :type="row.grade_status ? 'success' : 'warning'">{{ gradeLabels[row.grade_status] }}</el-tag></template>
+              <template #default="{ row }"><el-tag v-if="row.submit_status >= 2" :type="row.grade_status ? 'success' : 'warning'">{{ gradeLabels[row.grade_status] }}</el-tag><span v-else>—</span></template>
             </el-table-column>
             <el-table-column label="操作" width="116">
-              <template #default="{ row }"><el-button size="small" @click="openReview(row)">{{ row.grade_status ? '查看 / 批改' : '批改' }}</el-button></template>
+              <template #default="{ row }"><el-button v-if="row.submit_status >= 2" size="small" @click="openReview(row)">{{ row.grade_status ? '查看 / 批改' : '批改' }}</el-button></template>
             </el-table-column>
           </el-table>
         </div>
@@ -106,7 +112,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { applyTheme, currentTheme } from '@/config/themes'
@@ -115,6 +121,21 @@ import { formatTime, gradeLabels, homeworkData, questionTypes, submissionLabels 
 import '@/views/homework/workspace.css'
 
 const route = useRoute()
+const router = useRouter()
+const previous = window.history.state?.back
+const backTo = previous || '/teacher/homework'
+function goBack() {
+  if (previous) router.back()
+  else router.replace(backTo)
+}
+
+const completed = ref(true)
+function changeStatus() {
+  page.value = 1
+  rows.value = []
+  total.value = 0
+  loadRows()
+}
 const user = useUserStore()
 const canGrade = computed(() => user.hasPermission('homework:grade'))
 const homeworkId = route.params.homeworkId
@@ -141,7 +162,7 @@ async function loadRows() {
   const request = ++rowsRequest
   loading.value = true
   try {
-    const result = await homeworkData(listHomeworkSubmissions(homeworkId, { page: page.value, page_size: pageSize }))
+    const result = await homeworkData(listHomeworkSubmissions(homeworkId, { page: page.value, page_size: pageSize, completed: completed.value }))
     if (request !== rowsRequest) return
     rows.value = result.list
     total.value = result.total

@@ -101,8 +101,8 @@ public class StudentHomeworkWorkService {
         requireOpen(row, now);
 
         AnswerResult result = saveAnswer(student, submissionId, row.homeworkType(), item, previous, answer, now);
-        log.info("记录作答成功 submissionId={} questionId={} studentId={} isFinal={}",
-                submissionId, item.questionId(), student, answer.isFinal());
+        log.info("记录作答成功 submissionId={} questionId={} studentId={} isFinal={} correct={}",
+                submissionId, item.questionId(), student, answer.isFinal(), result.isCorrect());
         return result;
     }
 
@@ -152,6 +152,8 @@ public class StudentHomeworkWorkService {
                 .collect(Collectors.toMap(HomeworkData.Response::questionId, value -> value));
         BigDecimal objective = BigDecimal.ZERO;
         boolean pending = false;
+        int wrongCount = 0;
+        int pendingCount = 0;
         for (HomeworkData.Item item : items) {
             var a = answers.get(item.questionId());
             if (a == null) continue;
@@ -165,7 +167,11 @@ public class StudentHomeworkWorkService {
                     wrong.addWrong(student, item.questionId(), item.kpId(), a.id(), now);
                 }
             }
-            if (correct == 3) pending = true;
+            if (correct == 3) {
+                pending = true;
+                pendingCount++;
+            }
+            if (correct == 0 && a.userAnswer() != null && !a.userAnswer().isBlank()) wrongCount++;
             if (score != null) objective = objective.add(score);
         }
         long elapsed = submission.startAt() == null ? 0 : Duration.between(submission.startAt(), now).toSeconds();
@@ -173,7 +179,8 @@ public class StudentHomeworkWorkService {
         submissions.submit(submissionId, status, now, (int) Math.max(0, Math.min(Integer.MAX_VALUE, elapsed)),
                 objective, pending ? null : objective, pending ? 0 : 1);
         Submission submitted = views.submission(submissions.submission(submissionId));
-        log.info("提交作业成功 homeworkId={} submissionId={} studentId={}", row.id(), submissionId, student);
+        log.info("提交作业成功 homeworkId={} submissionId={} studentId={} objectiveScore={} wrongCount={} pendingCount={}",
+                row.id(), submissionId, student, objective, wrongCount, pendingCount);
         return submitted;
     }
 
