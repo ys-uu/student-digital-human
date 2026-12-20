@@ -105,7 +105,7 @@ public class PrivatePushService implements MessageListener {
             privateChannelRedisRepository.publish(originId + "|" + receiverId + "|" + json);
         } catch (Exception e) {
             // Pub/Sub 失败不影响本机推送；其他实例上的连接由客户端补拉兜底
-            log.warn("广播私信推送失败，receiverId={}：{}", receiverId, e.getMessage(), e);
+            log.warn("广播私信推送失败，receiverId={}", receiverId, e);
         }
     }
 
@@ -124,7 +124,7 @@ public class PrivatePushService implements MessageListener {
         try {
             privateChannelRedisRepository.publish(originId + "|" + userId + "|" + json);
         } catch (Exception e) {
-            log.warn("广播通知推送失败，userId={}：{}", userId, e.getMessage(), e);
+            log.warn("广播通知推送失败，userId={}", userId, e);
         }
     }
 
@@ -190,7 +190,7 @@ public class PrivatePushService implements MessageListener {
                     }
                 }
             } catch (Exception e) {
-                log.debug("推送失败，移除连接 sessionId={}：{}", session.getId(), e.getMessage(), e);
+                log.debug("推送失败，移除连接 sessionId={}", session.getId(), e);
                 onlineUserService.offline(userId, session);
             }
         }

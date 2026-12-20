@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="chat-page">
     <!-- ============ 左栏：联系人 / 会话列表 ============ -->
     <aside class="side">
@@ -203,6 +203,7 @@ import {
 } from '@/api/v1/private'
 import Icon from '@/components/Icon.vue'
 import { backToConsole } from '@/utils/consoleNav'
+import { currentTraceId } from '@/utils/trace'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -470,7 +471,8 @@ async function startChat(contact) {
     tab.value = 'sessions'
     await pickSession(session)
   } catch (e) {
-    // 权限不足由后端返回 1015/1016/1017，统一在拦截器提示
+    // 权限不足由后端返回 1015/1016/1017，统一在拦截器提示；这里补一条带 traceId 的排查线索
+    console.warn('[chat] 发起会话失败', { traceId: currentTraceId(), peerId: session?.peerId, err: e?.message })
   }
 }
 
@@ -612,8 +614,15 @@ function dispatchMessage({ msgType, content = null, mediaUrl = null,
             .sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0))
         }
       })
-      .catch(() => {
+      .catch((err) => {
         local.state = 'failed'
+        // 发送失败是最需要排查的路径：带 traceId 便于与后端日志对齐
+        console.warn('[chat] 消息发送失败', {
+          traceId: currentTraceId(),
+          conversationId: local.conversationId,
+          clientMsgId: local.clientMsgId,
+          err: err?.message
+        })
         ElMessage.error('消息发送失败')
       })
   }
@@ -709,6 +718,12 @@ async function uploadAndSend(file, msgType) {
     ElMessage.success(isImage ? '图片已发送' : '语音已发送')
   } catch (e) {
     loadingTip.close()
+    console.warn('[chat] 媒体上传或发送失败', {
+      traceId: currentTraceId(),
+      msgType,
+      fileName: file?.name,
+      err: e?.message
+    })
     ElMessage.error(e?.message || '上传失败，请重试')
   } finally {
     uploading.value = false

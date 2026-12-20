@@ -164,7 +164,8 @@ public class PrivateWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
-        log.debug("私信连接传输异常，sessionId={}：{}", session.getId(), exception.getMessage());
+        // 传输异常属真故障（规则 7 判 warn），异常对象必须作为最后一个参数带堆栈（硬约束 3）
+        log.warn("私信连接传输异常 sessionId={}", session.getId(), exception);
     }
 
     // ==================== 报文处理 ====================
@@ -242,7 +243,7 @@ public class PrivateWebSocketHandler extends TextWebSocketHandler {
         } catch (BusinessException e) {
             sendError(session, e.getCode(), e.getMessage(), WsPacket.PRIVATE_MSG);
         } catch (Exception e) {
-            log.warn("发送私信失败，userId={}：{}", userId, e.getMessage(), e);
+            log.warn("发送私信失败，userId={}", userId, e);
             sendError(session, ErrorCode.SYSTEM_ERROR, "消息发送失败，请重试", WsPacket.PRIVATE_MSG);
         }
     }
@@ -292,7 +293,7 @@ public class PrivateWebSocketHandler extends TextWebSocketHandler {
         } catch (BusinessException e) {
             sendError(session, e.getCode(), e.getMessage(), WsPacket.PRIVATE_READ);
         } catch (Exception e) {
-            log.warn("标记已读失败，userId={}：{}", userId, e.getMessage(), e);
+            log.warn("标记已读失败，userId={}", userId, e);
             sendError(session, ErrorCode.SYSTEM_ERROR, "标记已读失败", WsPacket.PRIVATE_READ);
         }
     }
@@ -330,7 +331,7 @@ public class PrivateWebSocketHandler extends TextWebSocketHandler {
         } catch (BusinessException e) {
             sendError(session, e.getCode(), e.getMessage(), WsPacket.PRIVATE_DELIVERED);
         } catch (Exception e) {
-            log.warn("标记送达失败，userId={}：{}", userId, e.getMessage(), e);
+            log.warn("标记送达失败，userId={}", userId, e);
             sendError(session, ErrorCode.SYSTEM_ERROR, "标记送达失败", WsPacket.PRIVATE_DELIVERED);
         }
     }
@@ -385,7 +386,7 @@ public class PrivateWebSocketHandler extends TextWebSocketHandler {
         } catch (BusinessException e) {
             sendError(session, e.getCode(), e.getMessage(), WsPacket.PRIVATE_RESYNC);
         } catch (Exception e) {
-            log.warn("补洞失败，userId={}：{}", userId, e.getMessage(), e);
+            log.warn("补洞失败，userId={}", userId, e);
             sendError(session, ErrorCode.SYSTEM_ERROR, "补洞失败，请重试", WsPacket.PRIVATE_RESYNC);
         }
     }
@@ -429,7 +430,7 @@ public class PrivateWebSocketHandler extends TextWebSocketHandler {
             result.put("messages", payload);
             send(session, WsPacket.of(WsPacket.SYNC, result));
         } catch (Exception e) {
-            log.warn("离线补拉失败，userId={}：{}", userId, e.getMessage(), e);
+            log.warn("离线补拉失败，userId={}", userId, e);
             sendError(session, ErrorCode.SYSTEM_ERROR, "补拉失败，请重试", WsPacket.SYNC);
         }
     }
@@ -463,7 +464,7 @@ public class PrivateWebSocketHandler extends TextWebSocketHandler {
                 session.sendMessage(new TextMessage(json));
             }
         } catch (Exception e) {
-            log.debug("回包失败，sessionId={}：{}", session.getId(), e.getMessage(), e);
+            log.debug("回包失败，sessionId={}", session.getId(), e);
         }
     }
 
