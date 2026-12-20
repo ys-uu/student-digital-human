@@ -627,17 +627,17 @@ onMounted(async () => {
 
 <style scoped>
 .kp-page {
-  padding: 20px;
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
 }
 
 .page-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .page-head h2 {
@@ -647,8 +647,8 @@ onMounted(async () => {
 
 .hint,
 .tip {
-  font-size: 13px;
-  color: #909399;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
   margin: 0;
 }
 
@@ -668,16 +668,16 @@ onMounted(async () => {
 }
 
 .result-summary {
-  margin-left: 12px;
-  font-size: 13px;
-  color: #909399;
+  margin-left: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .kp-filter {
@@ -685,17 +685,17 @@ onMounted(async () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .tag-group {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .muted {
-  color: #c0c4cc;
+  color: var(--color-disabled);
 }
 
 .flag-group {
@@ -706,8 +706,8 @@ onMounted(async () => {
 
 .empty {
   text-align: center;
-  color: #909399;
-  font-size: 13px;
-  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  margin: var(--space-3) 0 0;
 }
 </style>

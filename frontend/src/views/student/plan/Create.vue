@@ -310,7 +310,7 @@ onMounted(() => {
 
 <style scoped>
 .plan-page {
-  padding: 20px 24px 32px;
+  padding: var(--space-4) 24px 32px;
 }
 .page-header {
   display: flex;
@@ -320,17 +320,17 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 .page-header h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 20px;
 }
 .hint {
-  margin: 4px 0 12px;
-  color: #909399;
-  font-size: 13px;
+  margin: 4px 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 .kp-count {
   margin-top: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--color-muted);
 }
 </style>

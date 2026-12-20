@@ -46,7 +46,7 @@
           :class="{ active: activeKey === g.key }"
           :aria-current="activeKey === g.key ? 'page' : undefined"
           @click="selectGroup(g.key)">
-          <Icon :name="g.icon" />
+          <Icon :name="g.icon" aria-hidden="true" />
           <span>{{ g.title }}</span>
           <em v-if="g.tag !== '—'" class="nav-tag">{{ g.tag }}</em>
         </button>
@@ -92,7 +92,7 @@
             :aria-label="role === 'teacher' ? '我教的课' : '课程中心'"
             :title="role === 'teacher' ? '我教的课' : '课程中心'"
             @click="goEntry({ path: role === 'teacher' ? '/teacher/custom-courses' : '/courses' })">
-            <Icon name="graduation" />
+            <Icon name="graduation" aria-hidden="true" />
           </button>
           <!-- 私信入口：学生与教师可用，管理员不参与私信故不展示 -->
           <button
@@ -102,7 +102,7 @@
             :aria-label="`私信，${unreadCount > 0 ? unreadCount + ' 条未读' : '无未读'}`"
             title="私信"
             @click="$router.push('/chat')">
-            <Icon name="chat" />
+            <Icon name="chat" aria-hidden="true" />
             <em v-if="unreadCount > 0" class="chat-badge" aria-hidden="true">{{ unreadCount > 99 ? '99+' : unreadCount }}</em>
           </button>
           <button
@@ -111,7 +111,7 @@
             title="通知提醒"
             :aria-label="`通知提醒，${noticeUnread > 0 ? noticeUnread + ' 条未读' : '无未读'}`"
             @click="openNotice">
-            <Icon name="bell" />
+            <Icon name="bell" aria-hidden="true" />
             <em v-if="noticeUnread > 0" class="notice-badge" aria-hidden="true">{{ noticeUnread > 99 ? '99+' : noticeUnread }}</em>
             <i v-else class="dot" aria-hidden="true"></i>
           </button>
@@ -138,7 +138,7 @@
       <section class="cards" aria-label="功能入口">
         <article v-for="f in current.features" :key="f.name" class="card">
           <div class="card-head">
-            <div class="badge" aria-hidden="true"><Icon :name="f.icon" /></div>
+            <div class="badge" aria-hidden="true"><Icon :name="f.icon" aria-hidden="true" /></div>
           </div>
           <h3>
             {{ f.name }}
@@ -383,7 +383,7 @@ const handleLogout = async () => {
 
 .brand-txt {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -478,7 +478,7 @@ const handleLogout = async () => {
 
 .who {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 

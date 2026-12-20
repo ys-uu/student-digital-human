@@ -57,7 +57,7 @@ defineProps({
 
 .es-field__required {
   color: var(--color-danger);
-  margin-left: 2px;
+  margin-left: var(--space-1);
 }
 
 .es-field__control {
@@ -89,7 +89,7 @@ defineProps({
   border-radius: 50%;
   background: var(--color-danger);
   color: var(--color-surface);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
 }
 
@@ -99,7 +99,7 @@ defineProps({
   font-weight: 400;
   color: var(--color-muted);
   /* 比 muted 再浅一档（白底约 4.6:1，仍达 AA）；不支持 color-mix 时回退到 muted */
-  color: color-mix(in srgb, var(--color-muted) 88%, #fff);
+  color: color-mix(in srgb, var(--color-muted) 88%, var(--color-surface));
 }
 
 /* 提示/错误固定占据一行高度：有 hint 与无 hint 的字段等高，

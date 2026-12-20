@@ -470,7 +470,7 @@ onMounted(() => {
   /* 内容收窄并居中：宽屏下不贴满两侧，视线集中在表单本身 */
   max-width: 1180px;
   margin: 0 auto;
-  padding: 28px 32px 48px;
+  padding: var(--space-5) 32px 48px;
 }
 
 .page-header {
@@ -478,19 +478,19 @@ onMounted(() => {
   justify-content: space-between;
   align-items: flex-start;
   gap: 24px;
-  margin-bottom: 28px;
+  margin-bottom: var(--space-5);
 }
 
 .page-header h2 {
-  margin: 0 0 10px;
-  font-size: 22px;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
   line-height: 1.3;
 }
 
 .hint {
   margin: 0;
-  color: #909399;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
   line-height: 1.6;
 }
 
@@ -500,29 +500,29 @@ onMounted(() => {
 }
 
 .plan-page :deep(.el-card__header) {
-  padding: 18px 24px;
-  font-size: 15px;
+  padding: var(--space-4) 24px;
+  font-size: var(--text-md);
 }
 
 .plan-page :deep(.el-card__body) {
-  padding: 24px 24px 28px;
+  padding: 24px 24px var(--space-5);
 }
 
 /* 行距：从默认 18px 拉到 26px，13 个字段不再糊成一片 */
 .plan-page :deep(.el-form-item) {
-  margin-bottom: 26px;
+  margin-bottom: var(--space-5);
 }
 
 /* 标签与控件之间留出呼吸感 */
 .plan-page :deep(.el-form-item__label) {
   padding-right: 16px;
   line-height: 1.5;
-  color: #606266;
+  color: var(--color-text-secondary);
 }
 
 /* 单选/复选框组之间也要分开 */
 .plan-page :deep(.el-radio-group) {
-  gap: 20px;
+  gap: var(--space-4);
 }
 
 /* 表单底部按钮与最后一个字段拉开距离 */
@@ -543,12 +543,12 @@ onMounted(() => {
 }
 
 .side-card :deep(.el-table) {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .side-card :deep(.el-table th),
 .side-card :deep(.el-table td) {
-  padding: 10px 0;
+  padding: var(--space-2) 0;
 }
 
 .result-tip {
@@ -557,20 +557,20 @@ onMounted(() => {
 
 /* 字段下方的补充说明：与控件拉开 6px，行高 1.6 避免挤成两行 */
 .field-hint {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   line-height: 1.6;
   font-size: 12px;
-  color: #a8abb2;
+  color: var(--color-muted);
 }
 
 .side-card .hint {
-  margin-top: 14px;
+  margin-top: var(--space-3);
 }
 
 /* 窄屏：铺成一列，不做两栏挤压 */
 @media (max-width: 1280px) {
   .plan-page {
-    padding: 20px 20px 40px;
+    padding: var(--space-4) var(--space-4) var(--space-6);
   }
   .plan-page :deep(.el-row > .el-col) {
     width: 100%;
@@ -578,7 +578,7 @@ onMounted(() => {
     flex: 0 0 100%;
   }
   .plan-page :deep(.el-col:first-child) {
-    margin-bottom: 20px;
+    margin-bottom: var(--space-4);
   }
 }
 </style>

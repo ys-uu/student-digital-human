@@ -37,9 +37,9 @@ defineProps({
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 20px;
-  color: #cbd5e1;
+  color: var(--color-border-strong);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -49,7 +49,7 @@ defineProps({
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #38bdf8;
+  background: var(--color-info);
 }
 
 .dot.user {
@@ -57,11 +57,11 @@ defineProps({
 }
 
 .dot.course {
-  background: #38bdf8;
+  background: var(--color-info);
 }
 
 .dot.class {
-  background: #fbbf24;
+  background: var(--color-warning);
 }
 
 .dot.join {
@@ -70,7 +70,7 @@ defineProps({
 
 .name {
   flex: none;
-  color: #e2e8f0;
+  color: var(--color-border);
   font-weight: 500;
 }
 
@@ -79,13 +79,13 @@ defineProps({
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #94a3b8;
+  color: var(--color-muted);
 }
 
 .time {
   flex: none;
   font-size: 12px;
-  color: #64748b;
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -94,8 +94,8 @@ defineProps({
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-size: 13px;
-  color: #64748b;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .slide-enter-active {

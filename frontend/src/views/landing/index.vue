@@ -63,13 +63,13 @@
       <div class="ask">
         <input v-model="question" placeholder="请输入你感兴趣的知识内容或问题，点击发送即刻开始探索~"
                @keyup.enter="start(question)" />
-        <button class="send" @click="start(question)"><Icon name="send" /></button>
+        <button class="send" type="button" aria-label="发送" @click="start(question)"><Icon name="send" aria-hidden="true" /></button>
       </div>
       <small class="hint">登录后即可开始对话与课程学习</small>
 
       <ul class="feats">
         <li v-for="f in feats" :key="f.t">
-          <span class="ic"><Icon :name="f.icon" /></span>
+          <span class="ic"><Icon :name="f.icon" aria-hidden="true" /></span>
           <div><strong>{{ f.t }}</strong><em>{{ f.d }}</em></div>
         </li>
       </ul>
@@ -142,28 +142,28 @@ const start = (text) => {
 .bar {
   position: relative; z-index: 3;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 20px 40px;
+  padding: var(--space-4) var(--space-6);
 }
 .brand { display: flex; align-items: center; gap: 12px; }
 .logo {
   width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
-  font-weight: 800; font-size: 13.5px; color: #fff;
+  font-weight: 800; font-size: 13.5px; color: var(--color-surface);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 8px 22px rgba(124, 92, 255, .28);
 }
 .name { display: grid; gap: 1px; }
-.name strong { font-size: 15px; color: var(--text); }
+.name strong { font-size: var(--text-md); color: var(--text); }
 .name span { font-size: 10.5px; color: var(--muted); letter-spacing: .06em; }
 
 .actions { display: flex; gap: 10px; }
 .ghost, .solid {
-  font-family: inherit; cursor: pointer; border-radius: 10px; font-size: 13px;
-  padding: 9px 18px; transition: all .16s;
+  font-family: inherit; cursor: pointer; border-radius: 10px; font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-4);
 }
 .ghost { color: var(--text); background: var(--surface); border: 1px solid var(--border); }
 .ghost:hover { border-color: var(--accent); color: var(--accent); }
 .solid {
-  color: #fff; border: 0;
+  color: var(--color-surface); border: 0;
   background: linear-gradient(100deg, var(--accent), var(--accent-2));
   box-shadow: 0 8px 20px rgba(124, 92, 255, .25);
 }
@@ -172,7 +172,7 @@ const start = (text) => {
 .hero {
   position: relative; z-index: 2;
   flex: 1; display: flex; flex-direction: column; align-items: center;
-  padding: 6px 32px 30px; text-align: center;
+  padding: var(--space-2) 32px var(--space-5);
 }
 .hero h1 { margin: 8px 0 10px; font-size: clamp(26px, 3vw, 36px); font-family: var(--font-head); color: var(--text-h); }
 .sub { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
@@ -181,7 +181,7 @@ const start = (text) => {
 .bubble {
   position: absolute; transform: translate(-50%, -50%);
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 10px 18px; border-radius: 999px; cursor: pointer;
+  padding: var(--space-2) var(--space-4);
   font-size: 13.5px; color: var(--text); font-family: inherit; white-space: nowrap;
   background: var(--surface); border: 1px solid var(--border);
   box-shadow: var(--shadow); transition: all .18s;
@@ -196,13 +196,13 @@ const start = (text) => {
 
 .ask {
   display: flex; align-items: center; gap: 10px; width: min(820px, 100%);
-  padding: 8px 8px 8px 20px; border-radius: 16px;
+  padding: 8px 8px 8px var(--space-4);
   background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
 }
 .ask input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13.5px; color: var(--text); font-family: inherit; }
 .send {
   width: 40px; height: 40px; flex: none; display: grid; place-items: center; cursor: pointer;
-  border: 0; border-radius: 12px; color: #fff;
+  border: 0; border-radius: 12px; color: var(--color-surface);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
 .send .ic { width: 18px; height: 18px; }
@@ -215,7 +215,7 @@ const start = (text) => {
   color: var(--accent); background: var(--accent-soft);
 }
 .feats .ic .ic { width: 17px; height: 17px; }
-.feats strong { display: block; font-size: 13px; color: var(--text); }
+.feats strong { display: block; font-size: var(--text-sm); color: var(--text); }
 .feats em { font-style: normal; font-size: 11.5px; color: var(--muted); }
 
 @media (max-width: 760px) {

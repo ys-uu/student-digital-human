@@ -490,28 +490,28 @@ onMounted(async () => {
 
 <style scoped>
 .course-detail {
-  padding: 20px;
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
 }
 
 .page-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .page-head h2 {
-  margin: 6px 0 4px;
+  margin: var(--space-2) 0 4px;
   font-size: 20px;
 }
 
 .hint,
 .tip {
-  font-size: 13px;
-  color: #909399;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
   margin: 0;
 }
 
@@ -527,27 +527,27 @@ onMounted(async () => {
 .stat-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .stat-card {
-  background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  background: var(--el-bg-color, var(--color-surface));
+  border: 1px solid var(--el-border-color-lighter, var(--color-surface-3));
   border-radius: 10px;
-  padding: 14px 16px;
+  padding: var(--space-3) 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .stat-card span {
-  font-size: 13px;
-  color: #909399;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
 .stat-card strong {
-  font-size: 22px;
-  color: #303133;
+  font-size: var(--text-lg);
+  color: var(--color-text-strong);
 }
 
 .card {
@@ -558,13 +558,13 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .result-summary {
-  margin-left: 12px;
-  font-size: 13px;
-  color: #909399;
+  margin-left: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
 .kp-filter {
@@ -572,30 +572,30 @@ onMounted(async () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .tag-group {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .muted {
-  color: #c0c4cc;
+  color: var(--color-disabled);
 }
 
 .class-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 600;
-  margin-right: 6px;
+  margin-right: var(--space-2);
 }
 
 .empty {
   text-align: center;
-  color: #909399;
-  font-size: 13px;
-  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  margin: var(--space-3) 0 0;
 }
 
 .task-form {

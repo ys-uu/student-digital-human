@@ -126,7 +126,7 @@ onUnmounted(() => {
 
 <style scoped>
 .notice-page {
-  padding: 20px 24px 32px;
+  padding: var(--space-4) 24px 32px;
 }
 .page-header {
   display: flex;
@@ -136,23 +136,23 @@ onUnmounted(() => {
   margin-bottom: 16px;
 }
 .page-header h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 20px;
 }
 .hint {
   margin: 4px 0 0;
-  color: #909399;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 .actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .empty {
   text-align: center;
-  color: #c0c4cc;
-  padding: 20px 0;
-  font-size: 13px;
+  color: var(--color-disabled);
+  padding: var(--space-4) 0;
+  font-size: var(--text-sm);
 }
 </style>

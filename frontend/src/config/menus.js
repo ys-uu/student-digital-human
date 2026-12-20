@@ -107,8 +107,7 @@ const teacher = {
         { name: '我教的课', desc: '查看任教班级和学生人数，创建与发布自建课程。', icon: 'book', tint: tint.blue, path: '/teacher/custom-courses' },
         { name: '知识点维护', desc: '按章节批量导入知识点，调整重点、难点、考点与易错点标签。', icon: 'target', tint: tint.mint, path: '/teacher/knowledge-points' },
         { name: '课件管理', desc: '上传、解析与更新课程课件资料。', icon: 'doc', prio: 'P2', tint: tint.violet, path: '/kb' },
-        { name: '题库维护', desc: '题目录入、标签标注与难度分级。', icon: 'book', prio: 'P2', tint: tint.blue },
-        { name: '版本管理', desc: '知识库版本对比、回滚与发布。', icon: 'clock', prio: 'P2', tint: tint.cyan }
+        { name: '题库维护', desc: '题目录入、标签标注与难度分级。', icon: 'book', prio: 'P2', tint: tint.blue }
       ]
     },
     {

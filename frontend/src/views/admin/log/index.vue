@@ -1249,7 +1249,7 @@ onMounted(() => ensureLoaded(activeTab.value))
 }
 
 .filter-chip__close {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   line-height: 1;
 }
 
@@ -1381,8 +1381,8 @@ onMounted(() => ensureLoaded(activeTab.value))
 }
 
 /* 级别色条：扫一眼列表就能定位 ERROR / WARN，不用逐条读标签 */
-.log-item--error { border-left-color: #ef4444; }
-.log-item--warn { border-left-color: #f59e0b; }
+.log-item--error { border-left-color: var(--color-danger); }
+.log-item--warn { border-left-color: var(--color-warning); }
 
 .log-item:last-child {
   border-bottom: none;
@@ -1404,8 +1404,8 @@ onMounted(() => ensureLoaded(activeTab.value))
   border-radius: var(--radius-sm);
   padding: 0 4px;
   font-weight: var(--weight-medium);
-  color: #fff;
-  background: #64748b;
+  color: var(--color-surface);
+  background: var(--color-text-secondary);
 }
 
 .log-level--info { background: #2563eb; }
@@ -1413,8 +1413,8 @@ onMounted(() => ensureLoaded(activeTab.value))
 .log-level--error { background: #b91c1c; }
 .log-level--debug, .log-level--trace { background: #475569; }
 
-.log-time { color: #cbd5e1; }
-.log-meta { color: #94a3b8; }
+.log-time { color: var(--color-border-strong); }
+.log-meta { color: var(--color-muted); }
 .log-logger {
   color: #93c5fd;
   overflow: hidden;
@@ -1424,7 +1424,7 @@ onMounted(() => ensureLoaded(activeTab.value))
 }
 
 .log-item__msg {
-  margin-top: 2px;
+  margin-top: var(--space-1);
   font-size: var(--text-xs);
   line-height: 1.7;
   white-space: pre-wrap;
@@ -1441,7 +1441,7 @@ onMounted(() => ensureLoaded(activeTab.value))
 .log-item__toggle {
   margin-top: var(--space-1);
   background: transparent;
-  color: #94a3b8;
+  color: var(--color-muted);
 }
 
 .log-item__stack {
@@ -1458,7 +1458,7 @@ onMounted(() => ensureLoaded(activeTab.value))
 
 /* 堆栈逐行着色：异常行红色加粗，业务栈帧加亮，延续栈帧压暗 */
 .stack-line {
-  padding-left: 6px;
+  padding-left: var(--space-2);
   border-left: 2px solid transparent;
 }
 
@@ -1471,7 +1471,7 @@ onMounted(() => ensureLoaded(activeTab.value))
   color: #fca5a5;
   font-weight: 700;
   background: rgba(185, 28, 28, 0.22);
-  border-left-color: #ef4444;
+  border-left-color: var(--color-danger);
 }
 
 /* 本项目 com.edu.aitutor 栈帧：亮蓝，和框架栈帧区分开 */
@@ -1481,12 +1481,12 @@ onMounted(() => ensureLoaded(activeTab.value))
 
 /* 框架栈帧：压暗，让异常行和业务栈帧跳出来 */
 .stack-line--frame {
-  color: #94a3b8;
+  color: var(--color-muted);
 }
 
 /* ... N more：延续的框架栈帧，压暗处理 */
 .stack-line--more {
-  color: #64748b;
+  color: var(--color-text-secondary);
 }
 
 .log-note {

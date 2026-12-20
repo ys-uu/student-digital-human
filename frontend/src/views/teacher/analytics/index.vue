@@ -132,13 +132,35 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import EChart from '@/views/admin/dashboard/components/EChart.vue'
 import { getTeacherDashboard, getClassAnalysis, getStudentProfile } from '@/api/v1/teacherAnalytics'
 import BackLink from '@/components/BackLink.vue'
 
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
-const activeTab = ref('dashboard')
+// Tab 与 URL ?tab= 同步（规范 §7）：刷新 / 分享不丢位置，浏览器前进后退可用
+const TAB_KEYS = ['dashboard', 'class', 'student']
+const activeTab = ref(
+  TAB_KEYS.includes(String(route.query.tab || '')) ? String(route.query.tab) : 'dashboard'
+)
+
+// 切换 Tab 时写回 URL，用 replace 避免污染历史栈
+watch(activeTab, (v) => {
+  if (route.query.tab === v) return
+  router.replace({ query: { ...route.query, tab: v } })
+})
+
+// 浏览器前进/后退或外部导航时，把 URL 上的 tab 同步回来
+watch(
+  () => route.query.tab,
+  (v) => {
+    const key = TAB_KEYS.includes(String(v || '')) ? String(v) : 'dashboard'
+    if (activeTab.value !== key) activeTab.value = key
+  }
+)
 const dashboard = ref(null)
 const dashboardError = ref(false)
 const currentClassId = ref(null)
@@ -245,10 +267,10 @@ onMounted(loadDashboard)
 .teacher-analytics { padding: 16px; }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .page-header h2 { margin: 0 0 4px; }
-.hint { color: #909399; font-size: 13px; margin: 0; }
+.hint { color: var(--color-muted); font-size: var(--text-xs); margin: 0; }
 .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
-.stat-card { background: #fff; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-.stat-card .label { color: #909399; font-size: 13px; }
+.stat-card { background: var(--color-surface); border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.stat-card .label { color: var(--color-muted); font-size: var(--text-xs); }
 .stat-card .value { font-size: 20px; font-weight: 600; margin-top: 6px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mt { margin-top: 12px; }
