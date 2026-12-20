@@ -135,6 +135,9 @@
       <!-- 我的课程：已选课程列表 + 课程内学习数据 -->
       <MyCourses v-if="showMyCourses" />
 
+      <!-- 教师我的课程：任教课程与自建课程列表 + 课程详情 -->
+      <TeacherMyCourses v-else-if="showTeacherMyCourses" />
+
       <!-- 预习与复习：已接入真实数据，替换占位卡片 -->
       <PreviewReview v-else-if="showPreviewView" />
       <AdminDashboard v-else-if="showDashboard" embedded />
@@ -213,6 +216,10 @@ const showPreviewView = computed(() => props.role === 'student' && activeKey.val
 /** 我的课程：班级课程与自主选修 */
 const MyCourses = defineAsyncComponent(() => import('../views/student/my-course/MyCourses.vue'))
 const showMyCourses = computed(() => props.role === 'student' && activeKey.value === 'my-courses')
+
+/** 教师我的课程：任教课程与自建课程 */
+const TeacherMyCourses = defineAsyncComponent(() => import('../views/teacher/MyCourses.vue'))
+const showTeacherMyCourses = computed(() => props.role === 'teacher' && activeKey.value === 'my-courses')
 
 /** 手机端导航抽屉 */
 const navOpen = ref(false)

@@ -97,6 +97,11 @@ const teacher = {
   },
   groups: [
     {
+      key: 'my-courses', title: '我的课程', icon: 'graduation', tag: '—',
+      desc: '查看我所教的课程与自建课程，点击课程查看班级、章节与知识点信息。',
+      features: []
+    },
+    {
       key: 'kb', title: '知识库维护', icon: 'book', tag: 'FR-10',
       desc: '创建自建课，维护课程课件与题库。',
       features: [

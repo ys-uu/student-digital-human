@@ -1,5 +1,8 @@
 package com.edu.aitutor.module.studyplan.service;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.framework.security.LoginUser;
 import com.edu.aitutor.framework.security.PermissionService;
@@ -24,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -77,6 +81,26 @@ class StudyPlanServiceTest {
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    @DisplayName("无登录上下文时操作人兜底不静默吞异常，记录 WARN 且带堆栈")
+    void operator_fallback_logs_warn_with_stack_when_no_security_context() {
+        SecurityContextHolder.clearContext();
+        Logger logger = (Logger) LoggerFactory.getLogger(StudyPlanService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertThatThrownBy(() -> service.publishToClass(1L, null, null))
+                    .isInstanceOf(BusinessException.class);
+        } finally {
+            logger.detachAppender(appender);
+        }
+        assertThat(appender.list)
+                .anyMatch(event -> event.getLevel().toString().equals("WARN")
+                        && event.getFormattedMessage().contains("获取当前操作人失败")
+                        && event.getThrowableProxy() != null);
     }
 
     @Test

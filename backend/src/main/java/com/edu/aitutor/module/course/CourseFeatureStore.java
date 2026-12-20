@@ -134,6 +134,7 @@ public class CourseFeatureStore {
             return onlineReads.submit(() -> readSnapshot(studentId))
                     .get(120, TimeUnit.MILLISECONDS);
         } catch (InterruptedException error) {
+            log.debug("读取课程实时特征被中断", error);
             Thread.currentThread().interrupt();
         } catch (TimeoutException | RejectedExecutionException | ExecutionException error) {
             warn("读取课程实时特征失败", error);
@@ -173,6 +174,6 @@ public class CourseFeatureStore {
         long now = System.currentTimeMillis();
         if (now < nextWarning) return;
         nextWarning = now + MINUTE;
-        log.warn("{} ({})", message, error.getClass().getSimpleName());
+        log.warn("{}", message, error);
     }
 }

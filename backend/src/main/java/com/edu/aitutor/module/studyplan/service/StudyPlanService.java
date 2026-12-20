@@ -332,6 +332,7 @@ public class StudyPlanService {
         try {
             return SecurityUtils.currentUserId();
         } catch (Exception e) {
+            log.warn("获取当前操作人失败，按无登录上下文处理", e);
             return null;
         }
     }

@@ -210,6 +210,7 @@ public class CourseSearchService {
                 log.error("关闭课程 ES 游标 PIT 失败", error);
                 throw new BusinessException(ErrorCode.SYSTEM_ERROR, "关闭课程搜索游标失败");
             }
+            log.debug("关闭课程 ES 游标 PIT 不存在，按已关闭处理", error);
         } catch (RestClientException error) {
             log.error("关闭课程 ES 游标 PIT 失败", error);
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "关闭课程搜索游标失败");
@@ -234,6 +235,7 @@ public class CourseSearchService {
         try {
             closePit(state.pitId());
         } catch (RuntimeException closeError) {
+            log.debug("关闭失效课程搜索游标失败，异常已附加到主异常", closeError);
             original.addSuppressed(closeError);
         }
     }
@@ -667,6 +669,7 @@ public class CourseSearchService {
                     || !error.getResponseBodyAsString().contains("resource_already_exists_exception")) {
                 throw error;
             }
+            log.debug("课程搜索索引已存在，忽略重复创建 index={}", index);
         }
     }
 
