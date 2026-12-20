@@ -11,6 +11,8 @@ import com.edu.aitutor.module.user.dto.UserUpdateDTO;
 import com.edu.aitutor.module.auth.repository.SmsLimitRedisRepository;
 import com.edu.aitutor.module.auth.service.AuthService;
 import com.edu.aitutor.module.auth.service.SmsService;
+import com.edu.aitutor.framework.log.LogMask;
+import com.edu.aitutor.framework.log.OperationContext;
 import com.edu.aitutor.framework.log.annotation.BusinessType;
 import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.web.ClientIpUtil;
@@ -52,7 +54,8 @@ public class AuthController {
     @Value("${cors.allow-origins}")
     private String[] allowOrigins;
 
-    /** 3.1 账号密码登录（登录流水由 auth_login_log 记录，不再进操作日志） */
+    /** 3.1 账号密码登录（登录流水写 auth_login_log，操作日志同步留痕便于管理员追溯） */
+    @OperationLog(title = "账号密码登录", businessType = BusinessType.OTHER, saveParam = false)
     @PostMapping("/auth/login")
     public Result<TokenVO> login(@Valid @RequestBody PasswordLoginDTO dto,
                                  HttpServletRequest request, HttpServletResponse response) {
@@ -69,8 +72,10 @@ public class AuthController {
     }
 
     /** 发送短信验证码（60s 频控） */
+    @OperationLog(title = "发送短信验证码", businessType = BusinessType.OTHER, saveParam = false)
     @PostMapping("/auth/sms/code")
     public Result<SmsCodeVO> sendSmsCode(@Valid @RequestBody SmsCodeDTO dto) {
+        OperationContext.putOperator(LogMask.phone(dto.getPhone()));
         if (!smsLimitRedisRepository.tryAcquireSendLock(dto.getPhone(), Duration.ofSeconds(60))) {
             throw new BusinessException(ErrorCode.TOO_FREQUENT, "验证码发送过于频繁，请60秒后再试");
         }
@@ -82,7 +87,8 @@ public class AuthController {
         return Result.success(vo);
     }
 
-    /** 手机号验证码登录（同账号密码登录，只写登录流水） */
+    /** 手机号验证码登录（同账号密码登录，登录流水与操作日志双留痕） */
+    @OperationLog(title = "手机验证码登录", businessType = BusinessType.OTHER, saveParam = false)
     @PostMapping("/auth/sms/login")
     public Result<TokenVO> smsLogin(@Valid @RequestBody SmsLoginDTO dto,
                                     HttpServletRequest request, HttpServletResponse response) {
@@ -95,6 +101,7 @@ public class AuthController {
      * refresh token 仅从 HttpOnly cookie 读取，不再接受请求体；
      * 先校验 Origin 防 CSRF，再由 Service 校验白名单。
      */
+    @OperationLog(title = "刷新令牌", businessType = BusinessType.OTHER, saveParam = false)
     @PostMapping("/auth/refresh")
     public Result<TokenVO> refresh(HttpServletRequest request) {
         assertSameOrigin(request);
@@ -108,11 +115,14 @@ public class AuthController {
     }
 
     /** 3.3 退出登录：access 拉黑、refresh 白名单删除并清除 cookie */
+    @OperationLog(title = "退出登录", businessType = BusinessType.OTHER, saveParam = false)
     @PostMapping("/auth/logout")
     public Result<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         String token = resolveToken(request);
         if (token != null) {
             authService.logout(token, request, response);
+        } else {
+            log.info("退出登录：请求未携带访问令牌，跳过注销 operator={}", request.getAttribute("userId"));
         }
         return Result.success(null);
     }

@@ -13,9 +13,12 @@ import com.edu.aitutor.module.auth.repository.RefreshTokenRedisRepository;
 import com.edu.aitutor.module.user.mapper.UserMapper;
 import com.edu.aitutor.framework.security.redis.AccessTokenBlacklistRedisRepository;
 import com.edu.aitutor.framework.security.AntiCrawlerGuard;
+import com.edu.aitutor.framework.security.LoginUser;
 import com.edu.aitutor.framework.security.RbacUserDetailsService;
+import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.framework.jwt.JwtUtil;
 import com.edu.aitutor.framework.log.OperationContext;
+import com.edu.aitutor.framework.log.LogMask;
 import com.edu.aitutor.framework.log.TraceContext;
 import com.edu.aitutor.module.auth.vo.TokenVO;
 import com.edu.aitutor.module.user.vo.UserInfoVO;
@@ -215,7 +218,10 @@ public class AuthServiceImpl implements AuthService {
                 throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用");
             }
             // 本期不旋转：仅签发新 access token，refresh cookie 保持不变
-            return buildRefreshTokenVO(user);
+            TokenVO result = buildRefreshTokenVO(user);
+            OperationContext.putOperator(user.getUserNo());
+            log.info("刷新令牌成功 userId={}", user.getId());
+            return result;
         } catch (ExpiredJwtException e) {
             throw new BusinessException(ErrorCode.TOKEN_EXPIRED, "登录已过期，请重新登录");
         } catch (BusinessException e) {
@@ -272,6 +278,8 @@ public class AuthServiceImpl implements AuthService {
         }
         // 3 下发 maxAge=0 的过期 cookie，清除浏览器凭证
         writeRefreshCookie(response, "", Duration.ZERO);
+        LoginUser loginUser = SecurityUtils.currentLoginUserOrNull();
+        log.info("退出登录成功 userId={}", loginUser == null ? null : loginUser.getUserId());
     }
 
     @Override
@@ -420,17 +428,20 @@ public class AuthServiceImpl implements AuthService {
         entity.setDeviceId(deviceId);
         entity.setIp(ip);
         entity.setUserAgent(userAgent);
+        // 登录接口没有登录态，把账号写进操作日志上下文，切面兜底读取
+        String operator = loginType == TYPE_SMS && result != 1 ? LogMask.phone(account) : account;
+        OperationContext.putOperator(operator);
         // 登录成功与各类失败都在请求线程内，直接取当前链路的 traceId：
-        // 登录接口没有 @OperationLog，这一行是登录审计能对上运行日志的唯一入口
+        // 登录接口虽已声明 @OperationLog，但 traceId 仍以这一行保证登录审计可对上运行日志
         entity.setTraceId(TraceContext.get());
         authLoginLogMapper.insert(entity);
         // 所有登录结果都汇聚到这里，业务日志也在此处统一打一条：
         // 成功 info、失败 warn，带上账号与原因，traceId 由 MDC 自动带上。
         // 失败分支不重复堆栈：真正的技术异常由 GlobalExceptionHandler 负责。
         if (result == 1) {
-            log.info("登录成功 userId={} account={} loginType={} ip={}", userId, account, loginType, ip);
+            log.info("登录成功 userId={} account={} loginType={} ip={}", userId, operator, loginType, ip);
         } else {
-            log.warn("登录失败 account={} loginType={} reason={} ip={}", account, loginType, reason, ip);
+            log.warn("登录失败 account={} loginType={} reason={} ip={}", operator, loginType, reason, ip);
         }
     }
 

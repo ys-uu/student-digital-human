@@ -1,5 +1,6 @@
 package com.edu.aitutor.module.auth.service;
 
+import com.edu.aitutor.framework.log.LogMask;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,7 @@ public class MockSmsServiceImpl implements SmsService {
     @Override
     public void sendVerifyCode(String phone) {
         // 真实场景此处为短信下发；模拟环境仅打印日志
-        log.info("【模拟短信】手机号 {} 的登录验证码为：{}（5分钟内有效）", phone, MOCK_CODE);
+        log.info("【模拟短信】模拟发送验证码成功 phone={}", LogMask.phone(phone));
     }
 
     @Override

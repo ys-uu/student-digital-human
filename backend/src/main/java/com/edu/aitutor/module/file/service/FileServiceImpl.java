@@ -82,6 +82,8 @@ public class FileServiceImpl implements FileService {
         vo.setObjectKey(objectKey);
         vo.setUploadUrl(uploadUrl);
         vo.setExpiresIn(minioProperties.getPresignExpiry());
+        log.info("申请文件上传地址成功 fileId={} bizType={} objectKey={} uploader={}",
+                record.getId(), dto.getBizType(), objectKey, uploaderId);
         return vo;
     }
 

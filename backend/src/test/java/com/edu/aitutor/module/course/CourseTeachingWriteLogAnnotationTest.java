@@ -32,6 +32,7 @@ class CourseTeachingWriteLogAnnotationTest {
             Map.entry("CourseController#updateCustomCourse", "编辑自建课程"),
             Map.entry("CourseController#setPublication", "更新课程发布状态"),
             Map.entry("StudyPlanController#create", "创建学习计划"),
+            Map.entry("StudyPlanController#deletePlan", "删除学习计划"),
             Map.entry("StudyPlanController#publish", "发布学习计划"),
             Map.entry("StudyPlanController#publishToClass", "按班级发布学习任务"),
             Map.entry("PlanTaskController#finish", "完成学习任务")

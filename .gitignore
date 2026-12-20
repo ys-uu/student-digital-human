@@ -72,3 +72,5 @@ _backup/
 
 # 本地一次性迁移/批量改代码脚本（不提交）
 _migrate/
+
+/delivery/

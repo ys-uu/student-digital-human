@@ -80,6 +80,7 @@ public class StudyPlanService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学习计划不存在或无权删除");
         }
         reviewReminderMapper.softDeleteByPlan(planId, userId);
+        log.info("学习计划删除成功 planId={} userId={} operator={}", planId, userId, operator());
     }
 
     /**

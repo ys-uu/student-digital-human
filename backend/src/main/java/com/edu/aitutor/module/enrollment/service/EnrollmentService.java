@@ -105,6 +105,7 @@ public class EnrollmentService {
         }
         joins.closePendingForDeletedClass(classId, adminId);
         enrollment.deleteClass(classId);
+        log.info("删除班级成功 classId={} operator={}", classId, adminId);
     }
 
     public List<String> colleges() {
@@ -128,23 +129,27 @@ public class EnrollmentService {
     }
 
     @Transactional
-    public String createCourseCatalog(NewCourseCatalog form) {
+    public String createCourseCatalog(NewCourseCatalog form, long adminId) {
         requireCollege(form.college());
         GeneratedId key = new GeneratedId();
         String code = "KC-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
         enrollment.insertCourseCatalog(key, code, form.courseName().strip(), form);
         addTeachers(key.getId(), form.teacherIds());
+        log.info("创建课程主档成功 catalogId={} courseName={} teacherCount={} operator={}",
+                key.getId(), form.courseName().strip(), new TreeSet<>(form.teacherIds()).size(), adminId);
         return key.getId().toString();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void setTeachers(long catalogId, TeachingStaff staff) {
+    public void setTeachers(long catalogId, TeachingStaff staff, long adminId) {
         if (enrollment.lockCatalog(catalogId) == null) throw missing("课程不存在");
         if (!staff.teacherIds().containsAll(enrollment.assignedTeachers(catalogId))) {
             throw invalid("请先调整已有开课的任课老师，再移除授课资格");
         }
         enrollment.clearTeachers(catalogId);
         addTeachers(catalogId, staff.teacherIds());
+        log.info("设置课程授课老师成功 catalogId={} teacherCount={} operator={}",
+                catalogId, new TreeSet<>(staff.teacherIds()).size(), adminId);
     }
 
     private void addTeachers(long catalogId, List<Long> teacherIds) {
@@ -163,17 +168,19 @@ public class EnrollmentService {
     }
 
     @Transactional
-    public String createCourseOffering(NewCourseOffering form) {
+    public String createCourseOffering(NewCourseOffering form, long adminId) {
         requireTeacher(form.catalogId(), form.teacherId());
         lockActiveClass(form.classId());
         String term = form.academicTerm();
         GeneratedId key = new GeneratedId();
         enrollment.insertCourseOffering(key, form, term == null || term.isBlank() ? null : term.strip());
+        log.info("创建开课成功 courseId={} catalogId={} classId={} teacherId={} operator={}",
+                key.getId(), form.catalogId(), form.classId(), form.teacherId(), adminId);
         return key.getId().toString();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void deleteCourse(long courseId) {
+    public void deleteCourse(long courseId, long adminId) {
         Course course = enrollment.lockCourse(courseId);
         if (course == null) {
             throw missing("课程不存在或已删除");
@@ -188,16 +195,19 @@ public class EnrollmentService {
             throw invalid("删除后该班级将没有老师审批入班申请，请先处理待审批申请");
         }
         enrollment.deleteCourse(courseId);
+        log.info("删除课程成功 courseId={} classId={} operator={}", courseId, classId, adminId);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void assignCourse(long courseId, CourseAssignment form) {
+    public void assignCourse(long courseId, CourseAssignment form, long adminId) {
         Course course = enrollment.lockCourse(courseId);
         if (course == null) {
             throw missing("课程不存在");
         }
         boolean moving = !Objects.equals(course.classId(), form.classId());
         if (!moving && Objects.equals(course.teacherId(), form.teacherId())) {
+            log.info("调整课程分配：目标与当前一致，未变更 courseId={} classId={} teacherId={} operator={}",
+                    courseId, form.classId(), form.teacherId(), adminId);
             return;
         }
         if (enrollment.hasHomework(courseId)) {
@@ -219,6 +229,8 @@ public class EnrollmentService {
         }
         requireTeacher(course.catalogId(), form.teacherId());
         enrollment.updateCourseAssignment(courseId, form.classId(), form.teacherId());
+        log.info("调整课程分配成功 courseId={} classId={} teacherId={} operator={}",
+                courseId, form.classId(), form.teacherId(), adminId);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -232,6 +244,8 @@ public class EnrollmentService {
                 joins.review(application.id(), adminId, RequestStatus.APPROVED);
             }
         }
+        log.info("班级分配学生成功 classId={} studentCount={} operator={}",
+                classId, new TreeSet<>(studentIds).size(), adminId);
     }
 
     @Transactional(readOnly = true)

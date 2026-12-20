@@ -45,10 +45,11 @@ public class EnrollmentController {
         return Result.success(service.catalogTeachers());
     }
 
+    @OperationLog(title = "设置课程老师", businessType = BusinessType.UPDATE)
     @PutMapping("/admin/course-catalog/{catalogId}/teachers")
     @PreAuthorize(ADMIN)
     public Result<Void> setTeachers(@PathVariable @Positive long catalogId, @Valid @RequestBody TeachingStaff staff) {
-        service.setTeachers(catalogId, staff);
+        service.setTeachers(catalogId, staff, SecurityUtils.currentUserId());
         return Result.success(null);
     }
 
@@ -77,6 +78,7 @@ public class EnrollmentController {
         return Result.success(service.createClass(form, SecurityUtils.currentUserId()));
     }
 
+    @OperationLog(title = "删除班级", businessType = BusinessType.DELETE)
     @DeleteMapping("/admin/classes/{classId}")
     @PreAuthorize(ADMIN)
     public Result<Void> deleteClass(@PathVariable @Positive long classId) {
@@ -90,10 +92,11 @@ public class EnrollmentController {
         return Result.success(service.courseCatalog());
     }
 
+    @OperationLog(title = "创建课程主档", businessType = BusinessType.INSERT)
     @PostMapping("/admin/course-catalog")
     @PreAuthorize(ADMIN)
     public Result<String> createCourseCatalog(@Valid @RequestBody NewCourseCatalog form) {
-        return Result.success(service.createCourseCatalog(form));
+        return Result.success(service.createCourseCatalog(form, SecurityUtils.currentUserId()));
     }
 
     @GetMapping("/admin/courses")
@@ -102,23 +105,26 @@ public class EnrollmentController {
         return Result.success(service.courses());
     }
 
+    @OperationLog(title = "创建开课", businessType = BusinessType.INSERT)
     @PostMapping("/admin/courses")
     @PreAuthorize(ADMIN)
     public Result<String> createCourseOffering(@Valid @RequestBody NewCourseOffering form) {
-        return Result.success(service.createCourseOffering(form));
+        return Result.success(service.createCourseOffering(form, SecurityUtils.currentUserId()));
     }
 
+    @OperationLog(title = "删除课程", businessType = BusinessType.DELETE)
     @DeleteMapping("/admin/courses/{courseId}")
     @PreAuthorize(ADMIN)
     public Result<Void> deleteCourse(@PathVariable @Positive long courseId) {
-        service.deleteCourse(courseId);
+        service.deleteCourse(courseId, SecurityUtils.currentUserId());
         return Result.success(null);
     }
 
+    @OperationLog(title = "调整课程分配", businessType = BusinessType.UPDATE)
     @PutMapping("/admin/courses/{courseId}/assignment")
     @PreAuthorize(ADMIN)
     public Result<Void> assignCourse(@PathVariable @Positive long courseId, @Valid @RequestBody CourseAssignment form) {
-        service.assignCourse(courseId, form);
+        service.assignCourse(courseId, form, SecurityUtils.currentUserId());
         return Result.success(null);
     }
 
@@ -135,6 +141,7 @@ public class EnrollmentController {
         return Result.success(service.students(classId));
     }
 
+    @OperationLog(title = "班级分配学生", businessType = BusinessType.INSERT)
     @PostMapping("/admin/classes/{classId}/students")
     @PreAuthorize(ADMIN)
     public Result<Void> assignStudents(@PathVariable @Positive long classId, @Valid @RequestBody AssignStudents form) {

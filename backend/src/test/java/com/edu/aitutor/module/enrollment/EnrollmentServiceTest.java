@@ -28,7 +28,7 @@ class EnrollmentServiceTest {
             call.getArgument(0, GeneratedId.class).setId(8L);
             return 1;
         });
-        assertEquals("8", service.createCourseCatalog(form));
+        assertEquals("8", service.createCourseCatalog(form, 1L));
         verify(mapper).insertCourseCatalog(any(), matches("KC-[A-F0-9]{16}"), eq("算法"), eq(form));
         verify(mapper).addTeacher(8, 5);
         verify(mapper).addTeacher(8, 6);
@@ -39,7 +39,7 @@ class EnrollmentServiceTest {
         when(mapper.activeAccount(5, 2)).thenReturn(true);
         for (long id : List.of(7L, 8L)) {
             when(mapper.lockCatalog(id)).thenReturn(id);
-            service.setTeachers(id, new TeachingStaff(List.of(5L)));
+            service.setTeachers(id, new TeachingStaff(List.of(5L)), 1L);
             verify(mapper).addTeacher(id, 5);
         }
     }
@@ -51,8 +51,8 @@ class EnrollmentServiceTest {
         when(mapper.lockTeacherBinding(8, 5)).thenReturn(null);
         when(mapper.lockCourse(1)).thenReturn(new Course(8, 2L, 6L, 1));
         when(mapper.lockClass(2)).thenReturn(2L);
-        assertThrows(BusinessException.class, () -> service.createCourseOffering(new NewCourseOffering(8L, 2L, 5L, null)));
-        assertThrows(BusinessException.class, () -> service.assignCourse(1, new CourseAssignment(2L, 5L)));
+        assertThrows(BusinessException.class, () -> service.createCourseOffering(new NewCourseOffering(8L, 2L, 5L, null), 1L));
+        assertThrows(BusinessException.class, () -> service.assignCourse(1, new CourseAssignment(2L, 5L), 1L));
         verify(mapper, times(2)).lockTeacherBinding(8, 5);
         verify(mapper, never()).updateCourseAssignment(anyLong(), anyLong(), anyLong());
         verify(mapper, never()).insertCourseOffering(any(), any(), any());
@@ -62,7 +62,7 @@ class EnrollmentServiceTest {
     void existingOfferingProtectsTeacherBinding() {
         when(mapper.lockCatalog(8)).thenReturn(8L);
         when(mapper.assignedTeachers(8)).thenReturn(List.of(5L));
-        assertThrows(BusinessException.class, () -> service.setTeachers(8, new TeachingStaff(List.of())));
+        assertThrows(BusinessException.class, () -> service.setTeachers(8, new TeachingStaff(List.of()), 1L));
         verify(mapper, never()).clearTeachers(8);
     }
 

@@ -2,6 +2,8 @@ package com.edu.aitutor.module.reminder.controller;
 
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.reminder.entity.Notification;
 import com.edu.aitutor.module.reminder.service.NotificationService;
@@ -50,6 +52,7 @@ public class NotificationController {
     }
 
     /** 标记某条通知已读 */
+    @OperationLog(title = "标记通知已读", businessType = BusinessType.UPDATE)
     @PutMapping("/read/{id}")
     public Result<Boolean> read(@PathVariable Long id) {
         Long userId = SecurityUtils.currentUserId();
@@ -60,6 +63,7 @@ public class NotificationController {
     }
 
     /** 删除自己的一条通知；复习提醒会同步置为已跳过，防止扫描再生 */
+    @OperationLog(title = "删除通知", businessType = BusinessType.DELETE)
     @DeleteMapping("/{id}")
     public Result<Boolean> delete(@PathVariable Long id) {
         Long userId = SecurityUtils.currentUserId();

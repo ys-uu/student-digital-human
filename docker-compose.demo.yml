@@ -34,6 +34,8 @@ services:
       - ./docs/sql/v2.7_catalog_teacher.sql:/docker-entrypoint-initdb.d/93-catalog-teacher.sql:ro
       - ./docs/sql/v2.7_kb_ingest_task.sql:/docker-entrypoint-initdb.d/94-kb-ingest-task.sql:ro
       - ./docs/sql/demo/kb-demo.sql:/docker-entrypoint-initdb.d/95-kb-demo.sql:ro
+      - ./docs/sql/v2.9_study_plan_custom_course.sql:/docker-entrypoint-initdb.d/97-study-plan.sql:ro
+      - ./docs/sql/v2.10_custom_course_code.sql:/docker-entrypoint-initdb.d/98-course-code.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" ai_tutor -e 'SELECT id FROM private_conversation LIMIT 1; SELECT id FROM user_portrait_tag LIMIT 1' >/dev/null"]
       interval: 3s
