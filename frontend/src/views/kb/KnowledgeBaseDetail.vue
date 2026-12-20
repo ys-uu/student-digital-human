@@ -5,7 +5,7 @@
       description="查看知识库信息，上传资料并挂载文档，触发 RAG 入库并查看任务进度与失败原因。"
       :breadcrumb="[{ text: '知识库管理', to: '/kb' }, { text: kb?.kbName || '知识库详情' }]"
       back-to="/kb"
-      back-text="返回知识库列表"
+
     >
       <template #actions>
         <el-button class="es-hit" :loading="kbLoading || docs.loading" @click="refreshAll">刷新</el-button>

@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="auth">
     <div class="blob blob-a"></div>
     <div class="blob blob-b"></div>

@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="report-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/student?group=report'">
-      <span aria-hidden="true">←</span>返回学生工作台
-    </RouterLink>
+    <BackLink to="/student?group=report" />
 
     <header class="page-header">
       <div>
@@ -124,6 +122,7 @@ import EChart from '@/views/admin/dashboard/components/EChart.vue'
 import { getTodayStat, getDailyStat, getTotalStat, getMyCourses } from '@/api/v1/studyStat'
 import { listMastery } from '@/api/v1/mastery'
 import { listGrowthReports, getGrowthReport, generateGrowthReport, getReportTask } from '@/api/v1/growthReport'
+import BackLink from '@/components/BackLink.vue'
 
 const loading = ref(false)
 const generating = ref(false)

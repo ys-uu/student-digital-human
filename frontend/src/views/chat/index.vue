@@ -64,9 +64,7 @@
       </div>
 
       <div class="side-foot">
-        <RouterLink class="es-back" :to="backTarget">
-          <span aria-hidden="true">←</span>返回工作台
-        </RouterLink>
+        <BackLink :to="backTarget" class="side-foot__back" />
       </div>
     </aside>
 
@@ -203,6 +201,7 @@ import {
 } from '@/api/v1/private'
 import Icon from '@/components/Icon.vue'
 import { backToConsole } from '@/utils/consoleNav'
+import BackLink from '@/components/BackLink.vue'
 import { currentTraceId } from '@/utils/trace'
 
 const router = useRouter()
@@ -973,5 +972,5 @@ onUnmounted(() => setActiveConversation(null))
   padding: 10px 16px 14px;
   border-top: 1px solid var(--border, #e3e9f4);
 }
-.side-foot .es-back { width: 100%; justify-content: center; }
+.side-foot .es-back { width: 100%; justify-content: center; margin-left: 0; }
 </style>

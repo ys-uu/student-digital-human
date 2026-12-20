@@ -1,7 +1,7 @@
-﻿<template>
+<template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="es-back hw-back" to="/teacher?group=kb">← 返回作业管理</RouterLink>
+      <BackLink class="hw-back" :to="'/teacher?group=kb'" />
       <header class="hw-header">
         <div class="hw-toolbar hw-between">
           <div>
@@ -120,6 +120,7 @@ import { createBankQuestion, editBankQuestion, importBankQuestions, listBankQues
 import { homeworkData, questionChoices, questionTypes } from '@/views/homework/shared'
 import SharedQuestionPicker from './SharedQuestionPicker.vue'
 import '@/views/homework/workspace.css'
+import BackLink from '@/components/BackLink.vue'
 
 const user = useUserStore()
 const canEdit = computed(() => user.hasPermission('question:create'))

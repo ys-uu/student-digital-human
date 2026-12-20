@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="teacher-analytics">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/teacher?group=class'">
-      <span aria-hidden="true">←</span>返回教师工作台
-    </RouterLink>
+    <BackLink to="/teacher?group=class" />
 
     <header class="page-header">
       <div>
@@ -137,6 +135,7 @@
 import { computed, onMounted, ref } from 'vue'
 import EChart from '@/views/admin/dashboard/components/EChart.vue'
 import { getTeacherDashboard, getClassAnalysis, getStudentProfile } from '@/api/v1/teacherAnalytics'
+import BackLink from '@/components/BackLink.vue'
 
 const loading = ref(false)
 const activeTab = ref('dashboard')

@@ -1,8 +1,8 @@
-﻿<template>
+<template>
   <main class="hw-workspace">
     <div class="hw-container narrow">
-      <RouterLink v-if="canList" class="es-back hw-back" :to="{ name: 'student-exam-papers', query: route.query }">← 返回试卷列表</RouterLink>
-      <RouterLink v-else class="es-back hw-back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
+      <BackLink v-if="canList" class="hw-back" :to="{ name: 'student-exam-papers', query: route.query }" />
+      <BackLink v-else class="hw-back" :to="backToConsole({ role: 'student', route })" />
       <p v-if="loading" role="status">正在加载试卷…</p>
       <el-alert v-else-if="error" class="hw-error" :title="error" type="error" :closable="false" show-icon>
         <el-button text @click="loadPaper">重试</el-button>
@@ -49,6 +49,7 @@ import { useUserStore } from '@/stores/user'
 import { examPaperTypes, homeworkData, questionChoices, questionTypes } from './shared'
 import { backToConsole } from '@/utils/consoleNav'
 import './workspace.css'
+import BackLink from '@/components/BackLink.vue'
 
 const route = useRoute()
 const user = useUserStore()

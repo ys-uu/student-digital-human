@@ -1,7 +1,7 @@
-﻿<template>
+<template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="es-back hw-back" to="/teacher?group=hw">← 返回教师后台</RouterLink>
+      <BackLink class="hw-back" :to="'/teacher?group=hw'" />
       <header class="hw-header">
         <div class="hw-toolbar hw-between">
           <div>
@@ -83,6 +83,7 @@ import { archiveHomework, getTeacherCourses, getTeacherHomework, listTeacherHome
 import { formatTime, homeworkData } from '@/views/homework/shared'
 import '@/views/homework/workspace.css'
 import TeacherHomeworkForm from './TeacherHomeworkForm.vue'
+import BackLink from '@/components/BackLink.vue'
 
 const user = useUserStore()
 const can = permission => user.hasPermission(permission)

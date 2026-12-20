@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <EnrollmentWorkspace title="入班审批" back="/teacher">
     <section class="enrollment-panel">
       <div class="enrollment-toolbar">

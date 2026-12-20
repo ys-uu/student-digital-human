@@ -19,7 +19,7 @@
       title="日志管理"
       :breadcrumb="breadcrumb"
       back-to="/admin"
-      back-text="返回工作台" />
+      />
 
     <section class="es-card es-card--flush">
       <el-tabs v-model="activeTab" class="log-tabs" @tab-change="onTabChange">

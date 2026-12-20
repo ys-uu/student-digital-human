@@ -9,7 +9,7 @@
       </div>
       <div class="actions">
         <el-tag v-if="unread > 0" type="danger">未读 {{ unread }}</el-tag>
-        <el-button @click="router.push(backTarget)">返回工作台</el-button>
+        <RouterLink class="es-back" :to="backTarget">← 返回</RouterLink>
       </div>
     </header>
 

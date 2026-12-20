@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="role-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/admin?group=system'">
-      <span aria-hidden="true">←</span>返回权限与系统
-    </RouterLink>
+    <BackLink :to="'/admin?group=system'" />
 
     <div class="page-header">
       <h2>角色管理</h2>
@@ -92,6 +90,7 @@ import {
   listRoles, createRole, updateRole, deleteRole,
   getPermissionTree, getRolePermissions, assignRolePermissions
 } from '@/api/v1/rbac'
+import BackLink from '@/components/BackLink.vue'
 
 const scopeMap = { 1: '全部数据', 2: '本班/本部门', 3: '本人' }
 const treeProps = { label: 'permName', children: 'children' }

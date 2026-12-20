@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="user-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/admin?group=system'">
-      <span aria-hidden="true">←</span>返回权限与系统
-    </RouterLink>
+    <BackLink :to="'/admin?group=system'" />
 
     <div class="page-header">
       <div>
@@ -185,6 +183,7 @@ import {
   updateUserStatus,
   resetUserPassword
 } from '@/api/v1/adminUsers'
+import BackLink from '@/components/BackLink.vue'
 
 const loading = ref(false)
 const userList = ref([])

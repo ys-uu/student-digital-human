@@ -1,8 +1,8 @@
-﻿<template>
+<template>
   <main class="homework-page">
     <div class="homework-content">
       <div class="homework-navigation">
-        <RouterLink class="es-back back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
+        <BackLink class="back" :to="backToConsole({ role: 'student', route })" />
         <RouterLink v-if="canView" class="back" to="/wrongbook">错题本</RouterLink>
       </div>
 
@@ -88,6 +88,7 @@ import Icon from '@/components/Icon.vue'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { useUserStore } from '@/stores/user'
 import { backToConsole } from '@/utils/consoleNav'
+import BackLink from '@/components/BackLink.vue'
 
 const types = { 1: '普通作业', 2: '模拟卷' }
 const submissionLabels = ['未开始', '作答中', '已提交', '已迟交']

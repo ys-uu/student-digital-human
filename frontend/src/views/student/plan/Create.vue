@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/student/plans'">
-      <span aria-hidden="true">←</span>返回计划列表
-    </RouterLink>
+    <BackLink to="/student/plans" />
 
     <header class="page-header">
       <div>
@@ -130,6 +128,7 @@ import { ElMessage } from 'element-plus'
 import { listCourses, listKnowledgePoints } from '@/api/v1/courseGuide'
 import { createMyPlan } from '@/api/v1/studyPlan'
 import { listStudentClasses } from '@/api/v1/enrollment'
+import BackLink from '@/components/BackLink.vue'
 
 const route = useRoute()
 const router = useRouter()

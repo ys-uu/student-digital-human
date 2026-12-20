@@ -1,8 +1,8 @@
-﻿<template>
+<template>
   <main class="hw-workspace">
     <div class="hw-container">
       <RouterLink class="es-back hw-back" :to="backTo" custom v-slot="{ href }">
-        <a class="es-back hw-back" :href="href" @click.prevent="goBack">← 返回作业管理</a>
+        <a class="es-back hw-back" :href="href" @click.prevent="goBack">← 返回</a>
       </RouterLink>
       <header class="hw-header">
         <h1>{{ detail?.title || '提交与批改' }}</h1>

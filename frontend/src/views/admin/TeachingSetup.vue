@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <EnrollmentWorkspace :embedded="embedded" title="课程与班级管理" back="/admin?group=course">
     <section class="enrollment-panel">
       <el-alert v-if="error" class="enrollment-alert" :title="error" type="error" :closable="false" show-icon />

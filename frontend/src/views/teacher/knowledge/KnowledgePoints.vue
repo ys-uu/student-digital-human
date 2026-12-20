@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="kp-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/teacher?group=kb'">
-      <span aria-hidden="true">←</span>返回教师工作台
-    </RouterLink>
+    <BackLink to="/teacher?group=kb" />
 
     <header class="page-head">
       <div>
@@ -259,6 +257,7 @@ import {
   downloadKnowledgePointTemplate,
   updateKnowledgePointTags
 } from '@/api/v1/knowledgePoint'
+import BackLink from '@/components/BackLink.vue'
 
 const route = useRoute()
 const router = useRouter()
