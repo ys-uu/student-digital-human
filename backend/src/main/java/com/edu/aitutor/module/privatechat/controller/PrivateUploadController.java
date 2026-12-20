@@ -3,6 +3,8 @@ package com.edu.aitutor.module.privatechat.controller;
 import com.edu.aitutor.common.BusinessException;
 import com.edu.aitutor.common.ErrorCode;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.file.service.FileStorageService;
 import lombok.extern.slf4j.Slf4j;
@@ -111,6 +113,7 @@ public class PrivateUploadController {
      * @param size        文件字节数，可选；给出时会校验上限
      * @return uploadUrl（PUT 用）、accessUrl（消息里存的地址）、objectKey 等
      */
+    @OperationLog(title = "签发私信媒体上传地址", businessType = BusinessType.OTHER)
     @GetMapping("/upload-url")
     public Result<Map<String, Object>> uploadUrl(
             @RequestParam String fileName,

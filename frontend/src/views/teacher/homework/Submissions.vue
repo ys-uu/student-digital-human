@@ -1,8 +1,8 @@
-﻿<template>
+<template>
   <main class="hw-workspace">
     <div class="hw-container">
       <RouterLink class="es-back hw-back" :to="backTo" custom v-slot="{ href }">
-        <a class="es-back hw-back" :href="href" @click.prevent="goBack">← 返回作业管理</a>
+        <a class="es-back hw-back" :href="href" @click.prevent="goBack">← 返回</a>
       </RouterLink>
       <header class="hw-header">
         <h1>{{ detail?.title || '提交与批改' }}</h1>
@@ -240,11 +240,11 @@ onMounted(async () => {
 <style scoped>
 .breakdown { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 30px; margin: 20px 0; }
 .breakdown h3 { margin: 0; font-size: 16px; }
-.breakdown p { font-size: 13px; line-height: 1.6; }
+.breakdown p { font-size: var(--text-sm); line-height: 1.6; }
 .band { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; font-size: 14px; }
 @media (max-width: 800px) { .breakdown { grid-template-columns: minmax(0, 1fr); } }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; }
 .metrics div { padding: 12px; border-radius: 10px; background: var(--surface-2); }
-.metrics dt { color: var(--muted); font-size: 13px; }
+.metrics dt { color: var(--muted); font-size: var(--text-xs); }
 .metrics dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; }
 </style>

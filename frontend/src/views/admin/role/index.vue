@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="role-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/admin?group=system'">
-      <span aria-hidden="true">←</span>返回权限与系统
-    </RouterLink>
+    <BackLink :to="'/admin?group=system'" />
 
     <div class="page-header">
       <h2>角色管理</h2>
@@ -11,6 +9,10 @@
     </div>
 
     <el-table v-loading="loading" :data="roleList" border>
+        <!-- 规范 §5：表格无数据时不留白，给插图 + 文案 + 引导 -->
+        <template #empty>
+          <EmptyState title="暂无角色" description="点击右上角「新增角色」创建第一个角色。" />
+        </template>
       <el-table-column prop="roleName" label="角色名称" min-width="120" />
       <el-table-column prop="roleCode" label="角色编码" min-width="120" />
       <el-table-column label="数据范围" min-width="110">
@@ -92,6 +94,8 @@ import {
   listRoles, createRole, updateRole, deleteRole,
   getPermissionTree, getRolePermissions, assignRolePermissions
 } from '@/api/v1/rbac'
+import BackLink from '@/components/BackLink.vue'
+import EmptyState from '@/components/states/EmptyState.vue'
 
 const scopeMap = { 1: '全部数据', 2: '本班/本部门', 3: '本人' }
 const treeProps = { label: 'permName', children: 'children' }

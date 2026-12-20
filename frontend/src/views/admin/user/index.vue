@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="user-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/admin?group=system'">
-      <span aria-hidden="true">←</span>返回权限与系统
-    </RouterLink>
+    <BackLink :to="'/admin?group=system'" />
 
     <div class="page-header">
       <div>
@@ -35,6 +33,10 @@
     </div>
 
     <el-table v-loading="loading" :data="userList" border>
+        <!-- 规范 §5：表格无数据时不留白，给插图 + 文案 + 引导 -->
+        <template #empty>
+          <EmptyState title="暂无用户" description="调整筛选条件后重试，或新增用户。" />
+        </template>
       <el-table-column prop="userNo" label="学号 / 工号" min-width="130" />
       <el-table-column prop="realName" label="姓名" min-width="100" />
       <el-table-column label="角色" min-width="150">
@@ -185,6 +187,8 @@ import {
   updateUserStatus,
   resetUserPassword
 } from '@/api/v1/adminUsers'
+import BackLink from '@/components/BackLink.vue'
+import EmptyState from '@/components/states/EmptyState.vue'
 
 const loading = ref(false)
 const userList = ref([])
@@ -441,8 +445,8 @@ onMounted(() => {
 }
 .search-bar {
   display: flex;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .pager {
   margin-top: 16px;
@@ -453,7 +457,7 @@ onMounted(() => {
   color: var(--muted);
 }
 .import-hint {
-  margin: 0 0 14px;
+  margin: 0 0 var(--space-3);
   font-size: 12.5px;
   line-height: 1.7;
   color: var(--muted);
@@ -461,13 +465,13 @@ onMounted(() => {
 .import-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .import-result {
-  margin-top: 14px;
+  margin-top: var(--space-3);
 }
 .import-result p {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 </style>

@@ -46,7 +46,7 @@
           :class="{ active: activeKey === g.key }"
           :aria-current="activeKey === g.key ? 'page' : undefined"
           @click="selectGroup(g.key)">
-          <Icon :name="g.icon" />
+          <Icon :name="g.icon" aria-hidden="true" />
           <span>{{ g.title }}</span>
           <em v-if="g.tag !== '—'" class="nav-tag">{{ g.tag }}</em>
         </button>
@@ -67,7 +67,7 @@
       </div>
     </aside>
 
-    <main class="main" :class="{ 'dashboard-main': showDashboard }">
+    <main class="main" :class="{ 'dashboard-main': showDashboard, 'has-embedded-panel': showCompanionChat }">
       <header class="topbar">
         <div class="title-wrap">
           <h1>{{ showTeachingSetup ? '课程与班级管理' : current.title }}</h1>
@@ -92,7 +92,7 @@
             :aria-label="role === 'teacher' ? '我教的课' : '课程中心'"
             :title="role === 'teacher' ? '我教的课' : '课程中心'"
             @click="goEntry({ path: role === 'teacher' ? '/teacher/custom-courses' : '/courses' })">
-            <Icon name="graduation" />
+            <Icon name="graduation" aria-hidden="true" />
           </button>
           <!-- 私信入口：学生与教师可用，管理员不参与私信故不展示 -->
           <button
@@ -102,19 +102,8 @@
             :aria-label="`私信，${unreadCount > 0 ? unreadCount + ' 条未读' : '无未读'}`"
             title="私信"
             @click="$router.push('/chat')">
-            <Icon name="chat" />
+            <Icon name="chat" aria-hidden="true" />
             <em v-if="unreadCount > 0" class="chat-badge" aria-hidden="true">{{ unreadCount > 99 ? '99+' : unreadCount }}</em>
-          </button>
-          <span class="role-pill">{{ meta.label }}</span>
-          <button
-            v-if="role === 'teacher'"
-            class="icon-btn es-hit"
-            type="button"
-            title="入班审批"
-            :aria-label="`入班审批，${pendingJoinCount} 条待处理`"
-            @click="goEntry({ path: '/teacher/join-requests' })">
-            <Icon name="users" />
-            <em v-if="pendingJoinCount" class="chat-badge" aria-hidden="true">{{ pendingJoinCount > 99 ? '99+' : pendingJoinCount }}</em>
           </button>
           <button
             class="icon-btn es-hit"
@@ -122,13 +111,12 @@
             title="通知提醒"
             :aria-label="`通知提醒，${noticeUnread > 0 ? noticeUnread + ' 条未读' : '无未读'}`"
             @click="openNotice">
-            <Icon name="bell" />
+            <Icon name="bell" aria-hidden="true" />
             <em v-if="noticeUnread > 0" class="notice-badge" aria-hidden="true">{{ noticeUnread > 99 ? '99+' : noticeUnread }}</em>
             <i v-else class="dot" aria-hidden="true"></i>
           </button>
-          <button class="icon-btn es-hit" type="button" title="搜索" aria-label="全局搜索" @click="open('全局搜索')">
-            <Icon name="search" />
-          </button>
+          <!-- 角色标识放在最右端（顺序：功能 → 通知 → 角色） -->
+          <span class="role-pill">{{ meta.label }}</span>
         </div>
       </header>
 
@@ -143,12 +131,14 @@
       <AdminDashboard v-else-if="showDashboard" embedded />
       <TeachingSetup v-else-if="showTeachingSetup" embedded />
 
+      <!-- 数字人陪伴（FR-01）：直接内嵌对话面板，侧栏保持不动，可随时切分组 -->
+      <AiChatPanel v-else-if="showCompanionChat" />
+
       <template v-else>
       <section class="cards" aria-label="功能入口">
         <article v-for="f in current.features" :key="f.name" class="card">
           <div class="card-head">
-            <div class="badge" aria-hidden="true"><Icon :name="f.icon" /></div>
-            <span v-if="f.prio" class="prio" :class="f.prio === 'P0' ? 'p0' : 'p1'">{{ f.prio }}</span>
+            <div class="badge" aria-hidden="true"><Icon :name="f.icon" aria-hidden="true" /></div>
           </div>
           <h3>
             {{ f.name }}
@@ -162,7 +152,6 @@
             <button class="enter" type="button" @click="open(f)">
               {{ f.path ? '进入' : '界面预览' }}<span aria-hidden="true">→</span>
             </button>
-            <small>{{ f.path ? '已开放' : '待接入' }}</small>
           </div>
         </article>
       </section>
@@ -209,6 +198,10 @@ const current = computed(() => groups.value.find((g) => g.key === activeKey.valu
 const TeachingSetup = defineAsyncComponent(() => import('../views/admin/TeachingSetup.vue'))
 const showTeachingSetup = computed(() => props.role === 'admin' && activeKey.value === 'course')
 
+/** 数字人陪伴（FR-01）：直接在工作台内嵌对话面板，不跳页、侧栏不变 */
+const AiChatPanel = defineAsyncComponent(() => import('./AiChatPanel.vue'))
+const showCompanionChat = computed(() => activeKey.value === 'companion')
+
 /** 预习与复习（FR-05）已接入真实数据，用专门页面替换通用占位卡片 */
 const PreviewReview = defineAsyncComponent(() => import('../views/student/preview/PreviewReview.vue'))
 const showPreviewView = computed(() => props.role === 'student' && activeKey.value === 'preview')
@@ -236,7 +229,19 @@ watch(
   }
 )
 
+/**
+ * 点分组：
+ *   · 分组自带 path（如「数字人陪伴」→ /ai-chat）直接把入口落到该页，不停在卡片页；
+ *   · 否则只改 ?group=，由下方卡片区切换内容。
+ */
 function selectGroup(key) {
+  const g = groups.value.find((x) => x.key === key)
+  if (g && g.path) {
+    activeKey.value = key
+    navOpen.value = false
+    router.push(consoleEntry({ role: props.role, group: key, path: g.path, existingQuery: route.query }))
+    return
+  }
   activeKey.value = key
   navOpen.value = false
   router.replace({ query: { ...route.query, group: key } })
@@ -317,7 +322,9 @@ const handleLogout = async () => {
 .console {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
-  min-height: 100vh;
+  /* 整屏固定：内容在内部滚动，浏览器窗口本身不出现滚动条 */
+  height: 100vh;
+  overflow: hidden;
   background-color: var(--color-bg);
   background-image: var(--color-bg-image);
   color: var(--color-text);
@@ -350,7 +357,8 @@ const handleLogout = async () => {
   padding: var(--space-4) var(--space-3) var(--space-3);
   background: var(--color-sidebar);
   border-right: 1px solid var(--color-border);
-  min-height: 100vh;
+  height: 100vh;
+  overflow-y: auto;
 }
 
 .side-brand {
@@ -375,7 +383,7 @@ const handleLogout = async () => {
 
 .brand-txt {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -470,7 +478,7 @@ const handleLogout = async () => {
 
 .who {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -509,8 +517,17 @@ const handleLogout = async () => {
 /* ===== 主区 ===== */
 .main {
   padding: var(--space-4) var(--space-5);
-  overflow: auto;
+  /* 只有主区滚动：整屏不随浏览器滚动，翻页在内部完成 */
+  overflow-y: auto;
   min-width: 0;
+  height: 100vh;
+}
+
+/* 内嵌对话面板时：主区不滚动，交给面板自己滚（否则出现双滚动条） */
+.main.has-embedded-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .dashboard-main {
@@ -688,23 +705,6 @@ const handleLogout = async () => {
 }
 
 /* 优先级标签：用语义色文字 + 文字内容，不只靠颜色 */
-.prio {
-  font-size: var(--text-xs);
-  letter-spacing: 0;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-}
-
-.prio.p0 {
-  color: var(--state-success-fg);
-  background: var(--state-success-bg);
-}
-
-.prio.p1 {
-  color: var(--state-warning-fg);
-  background: var(--state-warning-bg);
-}
-
 .card h3 {
   margin: 0 0 var(--space-1);
   font-size: var(--text-md);
@@ -760,11 +760,6 @@ const handleLogout = async () => {
 
 .card:hover .enter span {
   transform: translateX(3px);
-}
-
-.card-foot small {
-  font-size: var(--text-xs);
-  color: var(--color-muted);
 }
 
 .foot {

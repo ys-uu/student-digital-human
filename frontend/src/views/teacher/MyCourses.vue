@@ -50,7 +50,7 @@
         >
           <header class="cc-head">
             <span class="cc-icon" aria-hidden="true">
-              <Icon :name="course.kind === 'custom' ? 'doc' : 'book'" />
+              <Icon :name="course.kind === 'custom' ? 'doc' : 'book'" aria-hidden="true" />
             </span>
             <span class="cc-kind" :class="course.kind">{{ course.kindLabel }}</span>
             <el-tag v-if="course.kind === 'custom'" :type="course.publishedAt ? 'success' : 'info'" size="small">
@@ -496,7 +496,7 @@ onMounted(loadCourses)
 .tmc-filter {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 36px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
@@ -597,7 +597,7 @@ onMounted(loadCourses)
 .cc-kind {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: var(--space-1) 8px;
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
@@ -656,7 +656,7 @@ onMounted(loadCourses)
 
 .cc-stats div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   text-align: center;
 }
 
@@ -723,7 +723,7 @@ onMounted(loadCourses)
 }
 
 .detail-hero h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: var(--text-xl);
   color: var(--color-text-strong);
   font-family: var(--font-head);

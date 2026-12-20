@@ -205,8 +205,8 @@ onMounted(loadMeta)
 <style scoped>
 .quick-ask-page {
   min-height: 100%;
-  padding: 28px 20px 40px;
-  background: linear-gradient(180deg, #f7f9ff 0%, #fbfcff 240px, #ffffff 100%);
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  background: linear-gradient(180deg, #f7f9ff 0%, var(--color-surface) 240px, var(--color-surface) 100%);
 }
 .qa-inner {
   max-width: 880px;
@@ -216,14 +216,14 @@ onMounted(loadMeta)
 /* 头部 */
 .qa-hero {
   text-align: center;
-  margin-bottom: 30px;
+  margin-bottom: var(--space-5);
 }
 .ava-wrap {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
 }
 .ava {
   width: 66px;
@@ -233,28 +233,28 @@ onMounted(loadMeta)
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6a8dff;
+  color: var(--color-primary);
   overflow: hidden;
   box-shadow: 0 6px 18px rgba(106, 141, 255, 0.16);
 }
 .ava img { width: 100%; height: 100%; object-fit: cover; }
 .ava-badge {
   font-size: 12px;
-  color: #8a90a2;
-  background: #fff;
-  padding: 2px 10px;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  padding: var(--space-1) var(--space-2);
   border-radius: 10px;
-  border: 1px solid #eef0f6;
+  border: 1px solid var(--color-surface-2);
 }
 .qa-hero h1 {
-  font-size: 24px;
+  font-size: var(--text-lg);
   font-weight: 650;
-  color: #2b2f3a;
+  color: var(--color-text-strong);
   margin: 0 0 8px;
 }
 .qa-sub {
   font-size: 13.5px;
-  color: #8a90a2;
+  color: var(--color-muted);
   margin: 0;
 }
 
@@ -264,7 +264,7 @@ onMounted(loadMeta)
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
 }
 .group-icon {
   width: 26px;
@@ -278,27 +278,27 @@ onMounted(loadMeta)
 .group-title {
   font-size: 14px;
   font-weight: 600;
-  color: #3c4152;
+  color: var(--color-text-strong);
 }
 .group-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
-  gap: 10px;
+  gap: var(--space-2);
 }
 .q-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  background: #fff;
-  border: 1px solid #eef0f6;
+  gap: var(--space-3);
+  padding: var(--space-3) 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-surface-2);
   border-radius: 12px;
   cursor: pointer;
   text-align: left;
   transition: all 0.18s ease;
   font-size: 13.5px;
-  color: #3c4152;
+  color: var(--color-text-strong);
   font-family: inherit;
 }
 .q-card:hover:not(:disabled) {
@@ -308,38 +308,38 @@ onMounted(loadMeta)
 }
 .q-card:disabled { opacity: 0.6; cursor: not-allowed; }
 .q-text { flex: 1; line-height: 1.5; }
-.q-arrow { color: #b4bbcc; flex-shrink: 0; }
-.q-card:hover:not(:disabled) .q-arrow { color: #6a8dff; }
+.q-arrow { color: var(--color-muted); flex-shrink: 0; }
+.q-card:hover:not(:disabled) .q-arrow { color: var(--color-primary); }
 
 /* 自由输入 */
 .qa-free {
   margin-top: 8px;
-  padding: 18px;
-  background: #fff;
-  border: 1px solid #eef0f6;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-surface-2);
   border-radius: 14px;
 }
 .free-head {
-  font-size: 13px;
-  color: #8a90a2;
-  margin-bottom: 10px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  margin-bottom: var(--space-2);
 }
 .free-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 10px;
+  margin-top: var(--space-2);
 }
-.free-tip { font-size: 12px; color: #b4bbcc; }
+.free-tip { font-size: 12px; color: var(--color-muted); }
 
 /* 底部 */
 .qa-foot {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  margin-top: 20px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
   font-size: 12px;
-  color: #b4bbcc;
+  color: var(--color-muted);
 }
 </style>

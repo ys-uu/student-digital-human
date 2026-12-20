@@ -90,8 +90,8 @@ async function publish() {
 <style scoped>
 .teacher-page {
   min-height: 100vh;
-  background: #f5f7fa;
-  color: #1f2d3d;
+  background: var(--color-surface-2);
+  color: var(--color-text-strong);
   font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
@@ -99,93 +99,93 @@ async function publish() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 28px;
-  background: #fff;
-  border-bottom: 1px solid #e4e7ed;
+  padding: 16px var(--space-5);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #409eff;
+  background: var(--color-primary);
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
 }
 
 .who {
   font-size: 14px;
-  color: #606266;
+  color: var(--color-text-secondary);
 }
 
 .btn {
   height: 32px;
-  padding: 0 14px;
-  font-size: 13px;
-  color: #606266;
-  background: #fff;
-  border: 1px solid #dcdfe6;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   cursor: pointer;
 }
 
 .btn:hover {
-  color: #409eff;
-  border-color: #409eff;
+  color: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .content {
   max-width: 760px;
   margin: 0 auto;
-  padding: 28px 20px 48px;
+  padding: var(--space-5) var(--space-4) 48px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
 }
 
 .card {
   padding: 24px;
-  background: #fff;
-  border: 1px solid #e4e7ed;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
 }
 
 .card h2 {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   font-size: 16px;
   font-weight: 600;
 }
 
 .desc {
-  margin: 0 0 20px;
-  font-size: 13px;
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
   line-height: 22px;
-  color: #909399;
+  color: var(--color-muted);
 }
 
 .publish {
   width: 100%;
   height: 46px;
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 500;
-  color: #fff;
-  background: #409eff;
+  color: var(--color-surface);
+  background: var(--color-primary);
   border: none;
   border-radius: 8px;
   cursor: pointer;
@@ -203,8 +203,8 @@ async function publish() {
 
 .result {
   margin: 16px 0 0;
-  font-size: 13px;
-  color: #67c23a;
+  font-size: var(--text-sm);
+  color: var(--color-success);
 }
 
 .records {
@@ -213,19 +213,19 @@ async function publish() {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .records li {
   display: flex;
-  gap: 12px;
-  font-size: 13px;
-  color: #606266;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .records .time {
   flex: none;
-  color: #909399;
+  color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -238,6 +238,6 @@ async function publish() {
 }
 
 .empty {
-  color: #c0c4cc;
+  color: var(--color-disabled);
 }
 </style>

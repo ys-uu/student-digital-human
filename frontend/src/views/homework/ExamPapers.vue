@@ -1,7 +1,7 @@
-﻿<template>
+<template>
   <main class="hw-workspace">
     <div class="hw-container">
-      <RouterLink class="es-back hw-back" to="/student?group=homework">← 返回作业与习题</RouterLink>
+      <BackLink class="hw-back" :to="'/student?group=homework'" />
       <header class="hw-header">
         <p class="hw-muted">作业与习题</p>
         <h1>试卷与题解</h1>
@@ -77,6 +77,7 @@ import { applyTheme, currentTheme } from '@/config/themes'
 import { useUserStore } from '@/stores/user'
 import { examPaperTypes, homeworkData } from './shared'
 import './workspace.css'
+import BackLink from '@/components/BackLink.vue'
 
 const route = useRoute()
 const router = useRouter()

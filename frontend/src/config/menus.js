@@ -20,11 +20,18 @@ const student = {
     },
     {
       key: 'companion', title: '数字人陪伴', icon: 'chat', tag: 'FR-01',
-      desc: '以拟人化数字人为统一入口，支持语音、文字、动作与情绪反馈。',
+      desc: '文字与图片提问、快捷提问、形象与情绪，学习统一入口。',
+      // 不配 path：点侧栏时留在工作台内，由 RoleConsole 直接内嵌对话面板，
+      // 这样侧栏不动、可随时切到其他分组（跳页会丢掉侧栏）。
       features: [
-        { name: '数字人对话', desc: '语音 / 文字 / 动作与数字人实时对话，学习统一入口。', icon: 'chat', prio: 'P0', tint: tint.blue, path: '/ai-chat' },
-        { name: '快捷提问', desc: '常用问题一键发起，结合学习状态智能推荐。', icon: 'spark', prio: 'P0', tint: tint.cyan, path: '/quick-ask' },
-        { name: '形象与情绪', desc: '数字人形象、表情与情绪反馈，陪伴式学习体验。', icon: 'users', prio: 'P1', tint: tint.violet, path: '/digital-human' }
+        {
+          name: '数字人陪伴',
+          desc: '文字 / 图片提问，可按对话选择知识库；常用问题一键发起，形象与情绪可自定义。',
+          icon: 'chat',
+          prio: 'P0',
+          tint: tint.blue,
+          path: '/ai-chat'
+        }
       ]
     },
     {
@@ -34,14 +41,6 @@ const student = {
         { name: '课程与班级', desc: '查看热门课程、选择自建课或申请加入班级。', icon: 'book', tint: tint.blue, path: '/courses', enrollment: true },
         { name: '知识库', desc: '查看公共与课程知识库，浏览已入库的学习资料。', icon: 'book', prio: 'P1', tint: tint.cyan, path: '/kb' },
         { name: '我的学习计划', desc: '查看自建与教师发布的学习计划及完成进度，可新建计划。', icon: 'task', prio: 'P0', tint: tint.mint, path: '/student/plans' }
-      ]
-    },
-    {
-      key: 'qa', title: 'AI 智能答疑', icon: 'help', tag: 'FR-03',
-      desc: '自然语言与图片提问，按“思路→步骤→提示→总结”引导式作答。',
-      features: [
-        { name: '文字提问', desc: '自然语言描述问题，引导式多轮追问。', icon: 'help', prio: 'P0', tint: tint.blue, path: '/ai-chat' },
-        { name: '图片搜题', desc: '上传题目图片，识别后分步讲解。', icon: 'camera', prio: 'P0', tint: tint.coral }
       ]
     },
     {
@@ -108,8 +107,7 @@ const teacher = {
         { name: '我教的课', desc: '查看任教班级和学生人数，创建与发布自建课程。', icon: 'book', tint: tint.blue, path: '/teacher/custom-courses' },
         { name: '知识点维护', desc: '按章节批量导入知识点，调整重点、难点、考点与易错点标签。', icon: 'target', tint: tint.mint, path: '/teacher/knowledge-points' },
         { name: '课件管理', desc: '上传、解析与更新课程课件资料。', icon: 'doc', prio: 'P2', tint: tint.violet, path: '/kb' },
-        { name: '题库维护', desc: '题目录入、标签标注与难度分级。', icon: 'book', prio: 'P2', tint: tint.blue },
-        { name: '版本管理', desc: '知识库版本对比、回滚与发布。', icon: 'clock', prio: 'P2', tint: tint.cyan }
+        { name: '题库维护', desc: '题目录入、标签标注与难度分级。', icon: 'book', prio: 'P2', tint: tint.blue }
       ]
     },
     {

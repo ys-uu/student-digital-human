@@ -161,12 +161,12 @@ function emptyOverview() {
 const overview = ref(emptyOverview())
 
 const AXIS = '#334155'
-const LABEL = '#94A3B8'
+const LABEL = 'var(--color-muted)'
 const SPLIT = 'rgba(148, 163, 184, 0.12)'
 const TOOLTIP = {
   backgroundColor: 'rgba(15, 23, 42, 0.94)',
   borderColor: 'rgba(56, 189, 248, 0.3)',
-  textStyle: { color: '#E2E8F0', fontSize: 12 }
+  textStyle: { color: 'var(--color-border)', fontSize: 12 }
 }
 
 const metrics = computed(() => {
@@ -239,7 +239,7 @@ const trendOption = computed(() => {
         smooth: true,
         symbol: 'none',
         data: list.map((i) => i.activeStudents),
-        lineStyle: { width: 2, color: '#38BDF8' },
+        lineStyle: { width: 2, color: 'var(--color-info)' },
         areaStyle: {
           color: {
             type: 'linear',
@@ -290,7 +290,7 @@ const rankOption = computed(() => {
         type: 'bar',
         barWidth: 12,
         data: list.map((i) => i.value),
-        itemStyle: { color: '#38BDF8', borderRadius: [0, 6, 6, 0] },
+        itemStyle: { color: 'var(--color-info)', borderRadius: [0, 6, 6, 0] },
         label: { show: true, position: 'right', color: LABEL, fontSize: 11, formatter: '{c} 人' }
       }
     ]
@@ -392,7 +392,7 @@ onUnmounted(stopPolling)
   flex-direction: column;
   height: 100vh;
   background: radial-gradient(circle at 20% 0%, #16233a 0%, #0b1220 55%, #080e19 100%);
-  color: #e2e8f0;
+  color: var(--color-border);
   font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   overflow: hidden;
 }
@@ -413,7 +413,7 @@ onUnmounted(stopPolling)
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 20px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid rgba(56, 189, 248, 0.16);
   background: rgba(11, 18, 32, 0.72);
   flex: none;
@@ -422,14 +422,14 @@ onUnmounted(stopPolling)
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .brand-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #38bdf8;
+  background: var(--color-info);
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
 }
 
@@ -438,21 +438,21 @@ onUnmounted(stopPolling)
   font-size: 20px;
   font-weight: 600;
   letter-spacing: 2px;
-  color: #e2e8f0;
+  color: var(--color-border);
 }
 
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
 .ctl {
   height: 30px;
-  padding: 0 10px;
-  font-size: 13px;
-  color: #cbd5e1;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-border-strong);
   background: rgba(30, 41, 59, 0.9);
   border: 1px solid rgba(56, 189, 248, 0.22);
   border-radius: 6px;
@@ -466,22 +466,22 @@ onUnmounted(stopPolling)
 
 .btn:hover {
   border-color: rgba(56, 189, 248, 0.6);
-  color: #e2e8f0;
+  color: var(--color-border);
 }
 
 .live-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--color-muted);
 }
 
 .live-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #64748b;
+  background: var(--color-text-secondary);
 }
 
 .live-status.live .live-dot {
@@ -490,7 +490,7 @@ onUnmounted(stopPolling)
 }
 
 .live-status.fallback .live-dot {
-  background: #fbbf24;
+  background: var(--color-warning);
 }
 
 .live-status.unauthorized .live-dot {
@@ -499,7 +499,7 @@ onUnmounted(stopPolling)
 
 .updated {
   font-size: 12px;
-  color: #64748b;
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -509,15 +509,15 @@ onUnmounted(stopPolling)
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-rows: 104px minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 14px;
-  padding: 14px;
+  gap: var(--space-3);
+  padding: var(--space-3);
 }
 
 .metric-row {
   grid-column: span 12;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 0;
 }
 
@@ -545,7 +545,7 @@ onUnmounted(stopPolling)
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-3);
   background: rgba(17, 28, 46, 0.86);
   border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 10px;
@@ -563,13 +563,13 @@ onUnmounted(stopPolling)
 .panel-head span {
   font-size: 14px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--color-border);
 }
 
 .panel-head em {
   font-style: normal;
   font-size: 12px;
-  color: #64748b;
+  color: var(--color-text-secondary);
 }
 
 .panel-body {
@@ -593,20 +593,20 @@ onUnmounted(stopPolling)
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .data-table th {
   text-align: left;
   font-weight: 500;
-  color: #64748b;
-  padding: 6px 8px;
+  color: var(--color-text-secondary);
+  padding: var(--space-2) 8px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .data-table td {
   padding: 8px;
-  color: #cbd5e1;
+  color: var(--color-border-strong);
   border-bottom: 1px solid rgba(148, 163, 184, 0.07);
   font-variant-numeric: tabular-nums;
 }
@@ -623,29 +623,29 @@ onUnmounted(stopPolling)
 .warn-list li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
   line-height: 20px;
-  color: #cbd5e1;
+  color: var(--color-border-strong);
 }
 
 .warn-name {
   flex: none;
   width: 64px;
   font-weight: 500;
-  color: #e2e8f0;
+  color: var(--color-border);
 }
 
 .warn-class {
   flex: none;
   width: 108px;
-  color: #64748b;
+  color: var(--color-text-secondary);
 }
 
 .warn-reason {
   flex: 1;
   min-width: 0;
-  color: #fbbf24;
+  color: var(--color-warning);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -654,8 +654,8 @@ onUnmounted(stopPolling)
 .empty {
   display: block;
   text-align: center;
-  color: #64748b;
-  padding: 12px 0;
+  color: var(--color-text-secondary);
+  padding: var(--space-3) 0;
 }
 
 @container (max-width: 980px) {

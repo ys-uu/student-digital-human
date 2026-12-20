@@ -148,7 +148,7 @@ onMounted(load)
 
 <style scoped>
 .task-page {
-  padding: 20px 24px 32px;
+  padding: var(--space-4) 24px 32px;
 }
 .page-header {
   display: flex;
@@ -158,13 +158,13 @@ onMounted(load)
   margin-bottom: 16px;
 }
 .page-header h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 20px;
 }
 .hint {
   margin: 0;
-  color: #909399;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 .header-actions {
   display: flex;
@@ -179,18 +179,18 @@ onMounted(load)
 .stat-value {
   font-size: 26px;
   font-weight: 600;
-  color: #409eff;
+  color: var(--color-primary);
 }
 .stat-value.warn {
-  color: #f56c6c;
+  color: var(--color-danger);
 }
 .stat-value.success {
-  color: #67c23a;
+  color: var(--color-success);
 }
 .stat-label {
   margin-top: 4px;
-  font-size: 13px;
-  color: #909399;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 .table-header {
   display: flex;

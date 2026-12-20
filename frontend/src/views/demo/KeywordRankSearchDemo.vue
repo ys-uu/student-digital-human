@@ -90,10 +90,10 @@ async function searchPage(target = Number(pageInput.value)) {
 <style scoped>
 .rank-demo {
   display: grid;
-  gap: 20px;
+  gap: var(--space-4);
   max-width: 1180px;
   margin: 32px auto;
-  padding: 0 24px 40px;
+  padding: 0 24px var(--space-6);
 }
 
 .demo-header,
@@ -111,9 +111,9 @@ async function searchPage(target = Number(pageInput.value)) {
 }
 
 .eyebrow {
-  margin: 0 0 6px;
-  color: #64748b;
-  font-size: 13px;
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 h1 {
@@ -123,8 +123,8 @@ h1 {
 }
 
 .isolation-note {
-  margin: -10px 0 0;
-  color: #64748b;
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--color-text-secondary);
   font-size: 14px;
 }
 
@@ -135,10 +135,10 @@ h1 {
 .result-summary {
   justify-content: flex-start;
   flex-wrap: wrap;
-  padding: 18px 20px;
-  border: 1px solid #e2e8f0;
+  padding: var(--space-4) var(--space-4);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #f8fafc;
+  background: var(--color-surface-2);
 }
 
 .result-summary div {
@@ -154,8 +154,8 @@ h1 {
 
 .result-summary span,
 .jump-panel > span {
-  color: #64748b;
-  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 .jump-panel .el-input {
@@ -164,8 +164,8 @@ h1 {
 
 @media (max-width: 640px) {
   .rank-demo {
-    margin-top: 20px;
-    padding: 0 14px 28px;
+    margin-top: var(--space-4);
+    padding: 0 var(--space-3) var(--space-5);
   }
 
   .demo-header,

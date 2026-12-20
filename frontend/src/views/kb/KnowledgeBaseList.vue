@@ -5,7 +5,7 @@
       description="创建私有、公共或课程知识库；进入详情后上传资料、挂载文档并查看入库状态。"
       :breadcrumb="breadcrumb"
       :back-to="homePath"
-      :back-text="backText"
+
     >
       <template #actions>
         <el-button class="es-hit" :loading="loading" @click="fetchList">刷新</el-button>
@@ -191,7 +191,8 @@ const homePath = computed(() => backToConsole({
   role: roleName.value,
   route: { query: route.query }
 }))
-const backText = computed(() => (roleName.value === 'student' ? '返回学生工作台' : '返回工作台'))
+// 全站返回文案统一为「返回」；目标由 backTo 决定
+const backText = computed(() => '返回')
 const breadcrumb = computed(() => [
   { text: roleName.value === 'admin' ? '工作台' : '工作台', to: homePath.value },
   { text: '知识库管理' }

@@ -2,6 +2,8 @@ package com.edu.aitutor.module.privatechat.controller;
 
 import com.edu.aitutor.common.PageResult;
 import com.edu.aitutor.common.Result;
+import com.edu.aitutor.framework.log.annotation.BusinessType;
+import com.edu.aitutor.framework.log.annotation.OperationLog;
 import com.edu.aitutor.framework.security.SecurityUtils;
 import com.edu.aitutor.module.privatechat.dto.CreateConversationDTO;
 import com.edu.aitutor.module.privatechat.dto.SendPrivateMessageDTO;
@@ -65,6 +67,7 @@ public class PrivateChatController {
     }
 
     /** 18.5.2 创建或复用会话 */
+    @OperationLog(title = "创建私信会话", businessType = BusinessType.INSERT)
     @PostMapping("/conversations")
     public Result<Map<String, Object>> createConversation(@Valid @RequestBody CreateConversationDTO dto) {
         Long userId = SecurityUtils.currentUserId();
@@ -100,7 +103,13 @@ public class PrivateChatController {
         return Result.success(messageService.listSeqRange(userId, conversationId, afterSeq, upToSeq, limit));
     }
 
-    /** 18.5.4 发送消息（HTTP 兜底） */
+    /**
+     * 18.5.4 发送消息（HTTP 兜底）。
+     *
+     * <p>saveParam=false：请求体含私聊正文，属隐私内容，只落操作类型不落参数；
+     * 成功留痕由 PrivateMessageService#send 的 info 日志承担（含 from/to/messageId）。</p>
+     */
+    @OperationLog(title = "发送私信", businessType = BusinessType.INSERT, saveParam = false)
     @PostMapping("/messages")
     public Result<MessageVO> sendMessage(@Valid @RequestBody SendPrivateMessageDTO dto) {
         Long userId = SecurityUtils.currentUserId();
@@ -112,6 +121,7 @@ public class PrivateChatController {
      *
      * @param lastReadSeq 已读到的 seq，不传则视为读到会话内最新一条
      */
+    @OperationLog(title = "标记私信已读", businessType = BusinessType.UPDATE)
     @PostMapping("/conversations/{conversationId}/read")
     public Result<Map<String, Object>> markRead(
             @PathVariable Long conversationId,

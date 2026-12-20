@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/teacher?group=plan'">
-      <span aria-hidden="true">←</span>返回教师工作台
-    </RouterLink>
+    <BackLink to="/teacher?group=plan" />
 
     <header class="page-header">
       <div>
@@ -15,11 +13,11 @@
       <el-button @click="router.push('/admin')">返回控制台</el-button>
     </header>
 
-    <el-row :gutter="16">
-      <el-col :span="14">
+    <el-row :gutter="24">
+      <el-col :span="13">
         <el-card shadow="never">
           <template #header><b>任务信息</b></template>
-          <el-form :model="form" label-width="110px">
+          <el-form :model="form" label-width="118px">
             <el-form-item label="发布对象">
               <el-radio-group v-model="form.target">
                 <el-radio value="student">单个学生</el-radio>
@@ -176,7 +174,7 @@
         </el-card>
       </el-col>
 
-      <el-col :span="10">
+      <el-col :span="11">
         <el-card shadow="never" class="side-card">
           <template #header><b>记忆曲线阶段</b></template>
           <el-table :data="stages" size="small">
@@ -208,6 +206,7 @@ import { listPublishableStudents, publishStudyPlan, publishToClass } from '@/api
 import { listTeacherClasses, listTeacherClassStudents, enrollmentError } from '@/api/v1/enrollment'
 import { listKnowledgePoints, listMaintainableCourses } from '@/api/v1/knowledgePoint'
 import { useUserStore } from '@/stores/user'
+import BackLink from '@/components/BackLink.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -468,34 +467,118 @@ onMounted(() => {
 
 <style scoped>
 .plan-page {
-  padding: 20px 24px 32px;
+  /* 内容收窄并居中：宽屏下不贴满两侧，视线集中在表单本身 */
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-5) 32px 48px;
 }
+
 .page-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 24px;
+  margin-bottom: var(--space-5);
 }
+
 .page-header h2 {
-  margin: 0 0 6px;
-  font-size: 20px;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  line-height: 1.3;
 }
+
 .hint {
-  margin: 4px 0 12px;
-  color: #909399;
-  font-size: 13px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
+
+/* ===== 表单宽松排布 ===== */
+.plan-page :deep(.el-card) {
+  border-radius: 12px;
+}
+
+.plan-page :deep(.el-card__header) {
+  padding: var(--space-4) 24px;
+  font-size: var(--text-md);
+}
+
+.plan-page :deep(.el-card__body) {
+  padding: 24px 24px var(--space-5);
+}
+
+/* 行距：从默认 18px 拉到 26px，13 个字段不再糊成一片 */
+.plan-page :deep(.el-form-item) {
+  margin-bottom: var(--space-5);
+}
+
+/* 标签与控件之间留出呼吸感 */
+.plan-page :deep(.el-form-item__label) {
+  padding-right: 16px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* 单选/复选框组之间也要分开 */
+.plan-page :deep(.el-radio-group) {
+  gap: var(--space-4);
+}
+
+/* 表单底部按钮与最后一个字段拉开距离 */
+.plan-page :deep(.el-form > .el-form-item:last-child) {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+
+.plan-page :deep(.el-form-item:last-child .el-button) {
+  min-width: 104px;
+  min-height: 36px;
+}
+
+/* ===== 右侧卡片 ===== */
 .side-card {
-  margin-bottom: 16px;
+  margin-bottom: 24px;
+  border-radius: 12px;
 }
+
+.side-card :deep(.el-table) {
+  font-size: var(--text-sm);
+}
+
+.side-card :deep(.el-table th),
+.side-card :deep(.el-table td) {
+  padding: var(--space-2) 0;
+}
+
 .result-tip {
-  margin: 12px 0 4px;
+  margin: 16px 0 4px;
 }
+
+/* 字段下方的补充说明：与控件拉开 6px，行高 1.6 避免挤成两行 */
 .field-hint {
-  margin: 4px 0 0;
-  line-height: 1.4;
+  margin: var(--space-2) 0 0;
+  line-height: 1.6;
   font-size: 12px;
-  color: #909399;
+  color: var(--color-muted);
+}
+
+.side-card .hint {
+  margin-top: var(--space-3);
+}
+
+/* 窄屏：铺成一列，不做两栏挤压 */
+@media (max-width: 1280px) {
+  .plan-page {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+  .plan-page :deep(.el-row > .el-col) {
+    width: 100%;
+    max-width: 100%;
+    flex: 0 0 100%;
+  }
+  .plan-page :deep(.el-col:first-child) {
+    margin-bottom: var(--space-4);
+  }
 }
 </style>

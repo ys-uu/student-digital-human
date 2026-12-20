@@ -1,7 +1,7 @@
 <template>
   <main class="hw-workspace">
     <div class="hw-container narrow">
-      <RouterLink class="es-back hw-back" to="/student?group=homework">← 返回作业与习题</RouterLink>
+      <BackLink class="hw-back" :to="'/student?group=homework'" />
       <header class="hw-header">
         <h1>错题本</h1>
         <div v-if="stats" class="hw-toolbar">
@@ -69,6 +69,7 @@ import { applyTheme, currentTheme } from '@/config/themes'
 import { homeworkData } from './shared'
 
 import './workspace.css'
+import BackLink from '@/components/BackLink.vue'
 
 const user = useUserStore()
 const canUpdate = computed(() => user.hasPermission('homework:submit'))

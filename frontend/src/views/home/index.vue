@@ -4,12 +4,12 @@
       <div class="rail-logo">AI</div>
       <button v-for="n in rails" :key="n.key" class="rail-item"
               :class="{ active: rail === n.key }" @click="rail = n.key">
-        <Icon :name="n.icon" />
+        <Icon :name="n.icon" aria-hidden="true" />
         <span>{{ n.name }}</span>
       </button>
       <div class="rail-foot">
-        <button class="rail-item" @click="soon('帮助中心')"><Icon name="help" /><span>帮助</span></button>
-        <button class="rail-item" @click="soon('设置')"><Icon name="settings" /><span>设置</span></button>
+        <button class="rail-item" @click="soon('帮助中心')"><Icon name="help" aria-hidden="true" /><span>帮助</span></button>
+        <button class="rail-item" @click="soon('设置')"><Icon name="settings" aria-hidden="true" /><span>设置</span></button>
       </div>
     </aside>
 
@@ -41,13 +41,13 @@
 
         <div class="toolbar">
           <div class="select" @click="soon('学期筛选')">
-            <span>全部学期</span><Icon name="down" />
+            <span>全部学期</span><Icon name="down" aria-hidden="true" />
           </div>
           <div class="search">
-            <Icon name="search" />
+            <Icon name="search" aria-hidden="true" />
             <input v-model="keyword" placeholder="输入课程名称、老师姓名等" />
           </div>
-          <button class="add" @click="soon('加入课程')"><Icon name="plus" />加入课程</button>
+          <button class="add" @click="soon('加入课程')"><Icon name="plus" aria-hidden="true" />加入课程</button>
           <button class="more" @click="soon('更多')">更多</button>
         </div>
 
@@ -115,7 +115,7 @@
           <div class="ask">
             <input v-model="question" placeholder="请输入你感兴趣的知识内容或问题，点击发送即刻开始探索~"
                    @keyup.enter="send" />
-            <button class="send-btn" @click="send"><Icon name="send" /></button>
+            <button class="send-btn" type="button" aria-label="发送" @click="send"><Icon name="send" aria-hidden="true" /></button>
           </div>
           <small>根据以上探索主题为你推荐</small>
         </div>
@@ -123,7 +123,7 @@
 
       <!-- 其他占位页 -->
       <section v-else class="placeholder">
-        <Icon :name="railMeta.icon" />
+        <Icon :name="railMeta.icon" aria-hidden="true" />
         <h2>{{ railMeta.name }}</h2>
         <p>{{ railMeta.desc }}</p>
         <button class="solid small" @click="soon(railMeta.name)">进入{{ railMeta.name }}</button>
@@ -241,12 +241,12 @@ const send = () => {
 /* 左侧图标栏 */
 .rail {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 18px 8px; background: rgba(255, 255, 255, .66);
+  padding: var(--space-4) 8px;
   border-right: 1px solid var(--border); backdrop-filter: blur(14px);
 }
 .rail-logo {
   width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-  font-weight: 800; font-size: 13px; color: #fff; margin-bottom: 12px;
+  font-weight: 800; font-size: var(--text-sm); color: var(--color-surface); margin-bottom: 12px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
 .rail-item {
@@ -268,13 +268,13 @@ const send = () => {
 
 .auth { display: flex; gap: 10px; }
 .ghost, .solid, .add, .more {
-  font-family: inherit; cursor: pointer; border-radius: 10px; font-size: 13px;
-  padding: 9px 18px; transition: all .16s;
+  font-family: inherit; cursor: pointer; border-radius: 10px; font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-4);
 }
 .ghost { color: var(--text); background: var(--surface); border: 1px solid var(--border); }
 .ghost:hover { border-color: var(--accent); color: var(--accent); }
 .solid {
-  color: #fff; border: 0;
+  color: var(--color-surface); border: 0;
   background: linear-gradient(100deg, var(--accent), var(--accent-2));
   box-shadow: 0 8px 20px rgba(124, 92, 255, .25);
 }
@@ -283,17 +283,17 @@ const send = () => {
 
 .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
 .tab {
-  padding: 8px 18px; border-radius: 999px; cursor: pointer; font-family: inherit;
+  padding: 8px var(--space-4);
   font-size: 13.5px; color: var(--muted); background: transparent; border: 1px solid transparent;
 }
-.tab.active { color: #fff; background: linear-gradient(100deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 18px rgba(124,92,255,.22); }
+.tab.active { color: var(--color-surface); background: linear-gradient(100deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 18px rgba(124,92,255,.22); }
 .tab:not(.active):hover { background: var(--surface); border-color: var(--border); }
 
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
 .select {
   display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px;
   border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
-  font-size: 13px; color: var(--text); cursor: pointer;
+  font-size: var(--text-sm); color: var(--text); cursor: pointer;
 }
 .select .ic { width: 14px; height: 14px; color: var(--muted); }
 .search {
@@ -302,9 +302,9 @@ const send = () => {
   border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
 }
 .search .ic { width: 16px; height: 16px; color: var(--muted); }
-.search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 13px; color: var(--text); font-family: inherit; }
+.search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: var(--text-sm); color: var(--text); font-family: inherit; }
 .add {
-  display: inline-flex; align-items: center; gap: 6px; border: 0; color: #fff;
+  display: inline-flex; align-items: center; gap: 6px; border: 0; color: var(--color-surface);
   background: linear-gradient(100deg, var(--accent), var(--accent-2));
   box-shadow: 0 8px 20px rgba(124, 92, 255, .25);
 }
@@ -324,7 +324,7 @@ const send = () => {
 .b2 { width: 46px; height: 46px; left: 26px; bottom: -14px; opacity: .6; }
 .sem {
   position: absolute; left: 0; bottom: 0; right: 0; padding: 5px 12px;
-  font-size: 11px; color: #fff; letter-spacing: .02em;
+  font-size: 11px; color: var(--color-surface); letter-spacing: .02em;
   background: rgba(30, 44, 80, .35); backdrop-filter: blur(4px);
 }
 .info { padding: 12px 14px 14px; }
@@ -341,7 +341,7 @@ const send = () => {
 /* 探索学习 */
 .explore { position: relative; min-height: calc(100vh - 130px); display: flex; flex-direction: column; }
 .explore-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.explore-head h2 { margin: 0; font-size: 22px; font-family: var(--font-head); }
+.explore-head h2 { margin: 0; font-size: var(--text-lg); font-family: var(--font-head); }
 .seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
 .seg span { padding: 6px 16px; border-radius: 999px; font-size: 12.5px; color: var(--muted); }
 .seg .on { color: var(--text); background: var(--surface-2); }
@@ -349,7 +349,7 @@ const send = () => {
 .bubble {
   position: absolute; transform: translate(-50%, -50%);
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 10px 18px; border-radius: 999px; cursor: pointer;
+  padding: var(--space-2) var(--space-4);
   font-size: 13.5px; color: var(--text); font-family: inherit;
   background: var(--surface); border: 1px solid var(--border);
   box-shadow: var(--shadow); transition: all .18s;
@@ -364,16 +364,16 @@ const send = () => {
 
 .welcome { text-align: center; padding-bottom: 12px; }
 .welcome h3 { margin: 0 0 6px; font-size: 20px; color: var(--text); font-family: var(--font-head); }
-.welcome p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+.welcome p { margin: 0 0 18px; font-size: var(--text-xs); color: var(--muted); }
 .ask {
   display: flex; align-items: center; gap: 10px; max-width: 820px; margin: 0 auto 12px;
-  padding: 8px 8px 8px 20px; border-radius: 16px;
+  padding: 8px 8px 8px var(--space-4);
   background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
 }
 .ask input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 13.5px; color: var(--text); font-family: inherit; }
 .send-btn {
   width: 40px; height: 40px; flex: none; display: grid; place-items: center; cursor: pointer;
-  border: 0; border-radius: 12px; color: #fff;
+  border: 0; border-radius: 12px; color: var(--color-surface);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
 .send-btn .ic { width: 18px; height: 18px; }
@@ -382,7 +382,7 @@ const send = () => {
 .placeholder { display: grid; place-items: center; gap: 10px; padding: 90px 0; text-align: center; }
 .placeholder .ic { width: 44px; height: 44px; color: var(--accent); }
 .placeholder h2 { margin: 6px 0 0; font-size: 20px; font-family: var(--font-head); }
-.placeholder p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.placeholder p { margin: 0 0 12px; font-size: var(--text-xs); color: var(--muted); }
 
 @media (max-width: 760px) {
   .home { grid-template-columns: 1fr; }

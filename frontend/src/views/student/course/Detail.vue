@@ -178,7 +178,7 @@ onMounted(() => {
 
 <style scoped>
 .guide-page {
-  padding: 20px 24px 32px;
+  padding: var(--space-4) 24px 32px;
 }
 .page-header {
   display: flex;
@@ -188,13 +188,13 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 .page-header h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 20px;
 }
 .hint {
   margin: 0;
-  color: #909399;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 .header-actions {
   display: flex;
@@ -212,12 +212,12 @@ onMounted(() => {
 .stat-value {
   font-size: 26px;
   font-weight: 600;
-  color: #409eff;
+  color: var(--color-primary);
 }
 .stat-label {
   margin-top: 4px;
-  font-size: 13px;
-  color: #909399;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 .kp-header {
   display: flex;
@@ -227,22 +227,22 @@ onMounted(() => {
 .kp-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .kp-item {
-  padding: 10px 12px;
-  border: 1px solid #ebeef5;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-surface-3);
   border-radius: 6px;
-  background: #fafafa;
+  background: var(--color-surface-2);
 }
 .kp-name {
   font-size: 14px;
   font-weight: 500;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-2);
 }
 .kp-tags {
   display: flex;
-  gap: 6px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 .chapter-minutes {

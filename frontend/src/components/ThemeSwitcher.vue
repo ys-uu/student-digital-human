@@ -52,7 +52,7 @@ const pick = (key) => {
 
 .trigger {
   display: inline-flex; align-items: center; gap: 7px;
-  padding: 10px 16px; border-radius: 999px; cursor: pointer;
+  padding: var(--space-2) 16px;
   font-size: 12.5px; color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -74,7 +74,7 @@ const pick = (key) => {
 
 .opt {
   width: 100%; display: flex; align-items: center; gap: 10px;
-  padding: 9px 10px; margin-bottom: 4px; border-radius: 10px;
+  padding: var(--space-2) var(--space-2);
   background: transparent; border: 1px solid transparent;
   cursor: pointer; text-align: left; font-family: inherit;
 }
@@ -88,7 +88,7 @@ const pick = (key) => {
 .txt { display: grid; gap: 1px; }
 .txt strong { font-size: 12.5px; color: var(--text); font-weight: 600; }
 .txt em { font-style: normal; font-size: 11px; color: var(--muted); }
-.check { margin-left: auto; color: var(--accent); font-size: 13px; }
+.check { margin-left: auto; color: var(--accent); font-size: var(--text-sm); }
 
 .pop-enter-active, .pop-leave-active { transition: opacity .16s, transform .16s; }
 .pop-enter-from, .pop-leave-to { opacity: 0; transform: translateY(6px); }

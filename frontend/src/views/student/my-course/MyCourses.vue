@@ -62,7 +62,7 @@
           @keydown.space.prevent="openCourse(c.courseId)"
         >
           <header class="cc-head">
-            <span class="cc-icon" aria-hidden="true"><Icon name="book" /></span>
+            <span class="cc-icon" aria-hidden="true"><Icon name="book" aria-hidden="true" /></span>
             <span class="cc-kind official">班级课程</span>
             <el-tag type="success" size="small">在学</el-tag>
           </header>
@@ -107,7 +107,7 @@
           class="course-card elective"
           :to="{ name: 'student-enrollment', query: { customCourseId: c.id, group: 'my-courses', from: 'console' } }">
           <header class="cc-head">
-            <span class="cc-icon" aria-hidden="true"><Icon name="doc" /></span>
+            <span class="cc-icon" aria-hidden="true"><Icon name="doc" aria-hidden="true" /></span>
             <span class="cc-kind custom">自主选修</span>
             <el-tag type="success" size="small">已选课</el-tag>
           </header>
@@ -394,12 +394,13 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import Icon from '@/components/Icon.vue'
 import { listMyCourses, getMyCourseDetail } from '@/api/v1/myCourse'
 import { listSelectedCourses } from '@/api/v1/courses'
 
+const route = useRoute()
 const router = useRouter()
 
 const loading = ref(false)
@@ -412,7 +413,24 @@ const visibleClasses = computed(() => filter.value === 'elective' ? [] : courses
 const visibleElectives = computed(() => filter.value === 'class' ? [] : electives.value)
 const selectedId = ref(null)
 const detail = reactive({})
-const activeTab = ref('log')
+// Tab 与 URL ?tab= 同步（规范 §7）：刷新 / 分享不丢位置
+const TAB_KEYS = ['log', 'content', 'todo', 'score', 'material']
+const activeTab = ref(
+  TAB_KEYS.includes(String(route.query.tab || '')) ? String(route.query.tab) : 'log'
+)
+
+watch(activeTab, (v) => {
+  if (route.query.tab === v) return
+  router.replace({ query: { ...route.query, tab: v } })
+})
+
+watch(
+  () => route.query.tab,
+  (v) => {
+    const key = TAB_KEYS.includes(String(v || '')) ? String(v) : 'log'
+    if (activeTab.value !== key) activeTab.value = key
+  }
+)
 const logFilter = ref('all')
 const todoFilter = ref('all')
 // 记住课程详情视图（课程、页签、筛选），从计划/作业详情返回时回到原来的“未完成”等页签
@@ -617,8 +635,8 @@ onMounted(async () => {
 .yc-page {
   display: grid;
   gap: var(--space-4);
-  padding: 0 0 28px;
-  color: #1f2d3d;
+  padding: 0 0 var(--space-5);
+  color: var(--color-text-strong);
 }
 
 /* ===== 列表 ===== */
@@ -640,7 +658,7 @@ onMounted(async () => {
 .tmc-filter {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 36px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
@@ -677,8 +695,8 @@ onMounted(async () => {
 
 .hint {
   margin: 0;
-  font-size: 13px;
-  color: #7a8699;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
 .elective {
@@ -739,7 +757,7 @@ onMounted(async () => {
 .cc-kind {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: var(--space-1) 8px;
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
@@ -798,7 +816,7 @@ onMounted(async () => {
 
 .cc-stats div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   text-align: center;
 }
 
@@ -838,7 +856,7 @@ onMounted(async () => {
 .cc-status {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -863,14 +881,14 @@ onMounted(async () => {
 }
 
 .muted {
-  color: #8f9bab;
+  color: var(--color-muted);
 }
 
 .stat small {
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #8f9bab;
+  color: var(--color-muted);
 }
 
 .clickable-row {
@@ -885,7 +903,7 @@ onMounted(async () => {
 }
 
 .row-link {
-  color: #2f6feb;
+  color: var(--color-primary);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -897,10 +915,10 @@ onMounted(async () => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 22px 20px;
+  padding: var(--space-4) var(--space-4) var(--space-4);
   border-radius: 10px 10px 0 0;
   background: linear-gradient(180deg, #dbe9fd 0%, #eaf2ff 62%, #f5f9ff 100%);
-  border: 1px solid #dbe6f5;
+  border: 1px solid var(--color-border);
   border-bottom: 0;
 }
 
@@ -908,7 +926,7 @@ onMounted(async () => {
   padding: 0 0 8px;
   border: 0;
   background: transparent;
-  color: #2f6feb;
+  color: var(--color-primary);
   font-size: 12px;
   cursor: pointer;
 }
@@ -918,16 +936,16 @@ onMounted(async () => {
 }
 
 .hero-main h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
-  color: #12233d;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  color: var(--color-text-strong);
   letter-spacing: 0.2px;
 }
 
 .hero-sub {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 12px;
-  color: #55647a;
+  color: var(--color-text);
 }
 
 .hero-meta {
@@ -952,14 +970,14 @@ onMounted(async () => {
   display: grid;
   place-items: center;
   background: rgba(255, 255, 255, 0.75);
-  border: 2px solid #ffffff;
+  border: 2px solid var(--color-surface);
   box-shadow: 0 2px 8px rgba(47, 111, 235, 0.14);
 }
 
 .hero-badge span {
-  font-size: 22px;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: #2f6feb;
+  color: var(--color-primary);
 }
 
 /* ===== 标签栏 ===== */
@@ -967,30 +985,30 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 14px;
-  background: #fff;
-  border: 1px solid #dbe6f5;
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-bottom: 1px solid #e8eef7;
   overflow-x: auto;
 }
 
 .tab {
   position: relative;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-3);
   border: 0;
   background: transparent;
   color: #4a5a70;
-  font-size: 13px;
+  font-size: var(--text-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .tab:hover {
-  color: #2f6feb;
+  color: var(--color-primary);
 }
 
 .tab.active {
-  color: #2f6feb;
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -1002,14 +1020,14 @@ onMounted(async () => {
   bottom: 0;
   height: 2px;
   border-radius: 2px;
-  background: #2f6feb;
+  background: var(--color-primary);
 }
 
 .tab em {
   margin-left: 4px;
   font-style: normal;
   font-size: 11px;
-  padding: 0 5px;
+  padding: 0 var(--space-1);
   border-radius: 99px;
   background: #fdecec;
   color: #d64545;
@@ -1018,44 +1036,44 @@ onMounted(async () => {
 .chipbar {
   display: flex;
   gap: 8px;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-3);
   background: #f7faff;
-  border-left: 1px solid #dbe6f5;
-  border-right: 1px solid #dbe6f5;
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
 }
 
 .chip {
-  padding: 4px 12px;
+  padding: 4px var(--space-3);
   border-radius: 4px;
-  border: 1px solid #dbe6f5;
-  background: #fff;
-  color: #55647a;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 12px;
   cursor: pointer;
 }
 
 .chip.active {
-  border-color: #2f6feb;
-  color: #2f6feb;
-  background: #eef4ff;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .chip em {
   margin-left: 4px;
   font-style: normal;
   font-size: 11px;
-  color: #8f9bab;
+  color: var(--color-muted);
 }
 
 .chip.active em {
-  color: #2f6feb;
+  color: var(--color-primary);
 }
 
 /* ===== 内容面板 ===== */
 .panel {
-  padding: 20px 22px 26px;
-  background: #fff;
-  border: 1px solid #dbe6f5;
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-top: 0;
   border-radius: 0 0 10px 10px;
   min-height: 320px;
@@ -1064,12 +1082,12 @@ onMounted(async () => {
 .stat-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 22px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .stat {
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-3);
   border-radius: 8px;
   background: #f6f9ff;
   border: 1px solid #e4ecfa;
@@ -1079,58 +1097,58 @@ onMounted(async () => {
 
 .stat span {
   font-size: 12px;
-  color: #7a8699;
+  color: var(--color-muted);
 }
 
 .stat b {
   font-size: 20px;
-  color: #12233d;
+  color: var(--color-text-strong);
 }
 
 .stat b.primary {
-  color: #2f6feb;
+  color: var(--color-primary);
 }
 
 .block {
-  margin-bottom: 22px;
+  margin-bottom: var(--space-4);
 }
 
 .block h3,
 .panel h3 {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   font-size: 14px;
-  color: #12233d;
+  color: var(--color-text-strong);
   font-weight: 600;
 }
 
 .panel h3.gap {
-  margin-top: 22px;
+  margin-top: var(--space-4);
 }
 
 .type-block + .type-block {
-  margin-top: 18px;
+  margin-top: var(--space-4);
 }
 
 .group-title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0 0 8px;
   padding-left: 8px;
-  border-left: 3px solid #2f6feb;
-  font-size: 13px;
+  border-left: 3px solid var(--color-primary);
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: #12233d;
+  color: var(--color-text-strong);
 }
 
 .group-count {
   font-style: normal;
   font-size: 11px;
   line-height: 18px;
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   border-radius: 99px;
-  background: #eef4ff;
-  color: #2f6feb;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .chapter-list {
@@ -1138,30 +1156,30 @@ onMounted(async () => {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .chapter-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  margin-bottom: 6px;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-2);
 }
 
 .chapter-name {
-  color: #1f2d3d;
+  color: var(--color-text-strong);
 }
 
 .chapter-meta {
-  color: #8f9bab;
+  color: var(--color-muted);
   font-size: 12px;
 }
 
 .chapter-score {
   margin-left: auto;
   font-weight: 600;
-  color: #2f6feb;
+  color: var(--color-primary);
 }
 
 .bar-track {
@@ -1189,12 +1207,12 @@ onMounted(async () => {
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .data-table th,
 .data-table td {
-  padding: 9px 10px;
+  padding: var(--space-2) var(--space-2);
   border-bottom: 1px solid #eef2f8;
   text-align: left;
   vertical-align: middle;
@@ -1202,7 +1220,7 @@ onMounted(async () => {
 
 .data-table th {
   font-weight: 500;
-  color: #7a8699;
+  color: var(--color-muted);
   font-size: 12px;
   background: #fafcff;
 }
@@ -1220,7 +1238,7 @@ onMounted(async () => {
 
 .tag {
   display: inline-block;
-  padding: 1px 8px;
+  padding: var(--space-1) 8px;
   border-radius: 3px;
   font-size: 12px;
   line-height: 18px;
@@ -1233,12 +1251,12 @@ onMounted(async () => {
 
 .tag.warn {
   color: #a8620a;
-  background: #fdf3e2;
+  background: var(--color-warning-soft);
 }
 
 .tag.danger {
   color: #c0392b;
-  background: #fdeceb;
+  background: var(--color-danger-soft);
 }
 
 .tag.info {
@@ -1248,19 +1266,19 @@ onMounted(async () => {
 
 .empty-text {
   margin: 0;
-  padding: 26px 0;
+  padding: var(--space-5) 0;
   text-align: center;
   color: #9aa6b6;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .empty-panel {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 56px 0;
-  background: #fff;
-  border: 1px solid #dbe6f5;
+  gap: var(--space-2);
+  padding: var(--space-6) 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   text-align: center;
 }
@@ -1272,14 +1290,14 @@ onMounted(async () => {
   display: grid;
   place-items: center;
   background: #e8f0fe;
-  color: #2f6feb;
-  font-size: 15px;
+  color: var(--color-primary);
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
 .empty-panel p {
-  margin: 6px 0 0;
-  color: #55647a;
+  margin: var(--space-2) 0 0;
+  color: var(--color-text);
   font-size: 14px;
 }
 

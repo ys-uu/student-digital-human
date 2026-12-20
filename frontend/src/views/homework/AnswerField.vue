@@ -50,7 +50,7 @@ const selected = computed(() => (props.modelValue.toUpperCase().match(/[A-Z]/g) 
   min-height: 36px;
   height: auto;
   margin: 0;
-  padding-block: 6px;
+  padding-block: var(--space-2);
   white-space: normal;
 }
 

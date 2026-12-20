@@ -181,7 +181,7 @@ onUnmounted(() => {
 <style scoped>
 .auth {
   position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-  padding: 40px 28px; overflow: hidden;
+  padding: var(--space-6) var(--space-5);
   background: var(--bg); background-image: var(--bg-image);
   color: var(--text);
   font-family: "PingFang SC", "Microsoft YaHei", Inter, system-ui, sans-serif;
@@ -192,10 +192,10 @@ onUnmounted(() => {
 
 .auth-shell { position: relative; z-index: 2; width: min(1000px, 100%); display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
 .brand-top { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-.mark { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: var(--shadow); }
+.mark { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: var(--color-surface); background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: var(--shadow); }
 .mark-text { font-size: 11.5px; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
 .brand h1 { margin: 0 0 12px; font-size: clamp(32px, 3.6vw, 44px); line-height: 1.15; font-family: var(--font-head); color: var(--text-h); }
-.slogan { margin: 0 0 10px; font-size: 15px; color: var(--accent); font-weight: 600; letter-spacing: .04em; }
+.slogan { margin: 0 0 10px; font-size: var(--text-md); color: var(--accent); font-weight: 600; letter-spacing: .04em; }
 .sub { margin: 0 0 30px; font-size: 13.5px; line-height: 1.85; color: var(--muted); max-width: 30em; }
 .features { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .features li { display: flex; gap: 12px; align-items: flex-start; }
@@ -204,8 +204,8 @@ onUnmounted(() => {
 .features em { font-style: normal; font-size: 12.5px; color: var(--muted); }
 
 .panel { padding: 34px 34px 24px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-hover); backdrop-filter: blur(14px); }
-.panel h2 { margin: 0 0 6px; font-size: 24px; color: var(--text-h); font-family: var(--font-head); }
-.panel-sub { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+.panel h2 { margin: 0 0 6px; font-size: var(--text-lg); color: var(--text-h); font-family: var(--font-head); }
+.panel-sub { margin: 0 0 18px; font-size: var(--text-xs); color: var(--muted); }
 
 :deep(.el-tabs__nav-wrap::after) { background: var(--border); height: 1px; }
 :deep(.el-tabs__item) { color: var(--muted); font-size: 13.5px; }
@@ -216,7 +216,7 @@ onUnmounted(() => {
 :deep(.el-input__inner) { color: var(--text); }
 :deep(.el-form-item) { margin-bottom: 16px; }
 
-.full-btn { width: 100%; height: 46px; border-radius: 11px; font-size: 15px; letter-spacing: .14em; color: #fff; border: 0; background: linear-gradient(100deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 26px rgba(124, 92, 255, .22); }
+.full-btn { width: 100%; height: 46px; border-radius: 11px; font-size: var(--text-md); letter-spacing: .14em; color: var(--color-surface); border: 0; background: linear-gradient(100deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 26px rgba(124, 92, 255, .22); }
 .full-btn:hover { filter: brightness(1.05); }
 
 .code-line { display: flex; gap: 8px; width: 100%; }

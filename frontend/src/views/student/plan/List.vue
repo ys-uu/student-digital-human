@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/student?group=guide'">
-      <span aria-hidden="true">←</span>返回学生工作台
-    </RouterLink>
+    <BackLink to="/student?group=guide" />
 
     <header class="page-header">
       <div>
@@ -107,6 +105,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listMyPlans } from '@/api/v1/studyPlan'
 import { getTodayTasks } from '@/api/v1/planTask'
+import BackLink from '@/components/BackLink.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -246,7 +245,7 @@ watch(
 
 <style scoped>
 .plan-page {
-  padding: 20px 24px 32px;
+  padding: var(--space-4) 24px 32px;
 }
 .page-header {
   display: flex;
@@ -256,13 +255,13 @@ watch(
   margin-bottom: 16px;
 }
 .page-header h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 20px;
 }
 .hint {
   margin: 0;
-  color: #909399;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 .header-actions {
   display: flex;
@@ -277,12 +276,12 @@ watch(
   display: flex;
 }
 .muted {
-  color: #909399;
+  color: var(--color-muted);
 }
 .empty-block {
-  padding: 28px 12px;
-  color: #909399;
-  font-size: 13px;
+  padding: var(--space-5) var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
   text-align: center;
 }
 </style>

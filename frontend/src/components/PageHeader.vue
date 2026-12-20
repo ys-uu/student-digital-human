@@ -13,7 +13,7 @@
       description="查询登录日志、操作日志与运行日志。"
       :breadcrumb="[{ text: '工作台', to: '/admin' }, { text: '权限与系统' }, { text: '日志管理' }]"
       back-to="/admin"
-      back-text="返回工作台">
+      back-text="返回">
       <template #actions>
         <el-button @click="refresh">刷新</el-button>
       </template>
@@ -34,10 +34,8 @@
 
     <div class="es-page-header__main">
       <div class="es-page-header__text">
-        <!-- 返回上级：内页必备，避免死胡同 -->
-        <RouterLink v-if="backTo" class="es-back" :to="backTo">
-          <span aria-hidden="true">←</span>{{ backText }}
-        </RouterLink>
+        <!-- 返回上级：由 BackLink 统一渲染（规范 §7 不做死胡同页） -->
+        <BackLink v-if="backTo" :to="backTo" />
         <h1 class="es-page-header__title">{{ title }}</h1>
         <p v-if="description" class="es-page-header__desc">{{ description }}</p>
       </div>
@@ -49,6 +47,8 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
+
 defineProps({
   title: { type: String, required: true },
   description: { type: String, default: '' },
@@ -56,7 +56,7 @@ defineProps({
   breadcrumb: { type: Array, default: () => [] },
   /** 可以是路径字符串，也可以是带 query 的 router location 对象 */
   backTo: { type: [String, Object], default: '' },
-  backText: { type: String, default: '返回上一级' }
+  backText: { type: String, default: '返回' }
 })
 </script>
 
@@ -115,25 +115,7 @@ defineProps({
   min-width: 0;
 }
 
-.es-back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  align-self: flex-start;
-  min-height: 24px;
-  padding: 0 var(--space-2);
-  margin-left: calc(-1 * var(--space-2));
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  text-decoration: none;
-}
-
-.es-back:hover {
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  text-decoration: none;
-}
+/* .es-back 样式统一放在 src/style.css（全站唯一），此处不再重复定义 */
 
 .es-page-header__title {
   font-size: var(--text-xl);

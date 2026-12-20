@@ -317,6 +317,19 @@ services:
       LLM_API_KEY: "${LLM_API_KEY:?必须在工程根 .env 中配置 LLM_API_KEY}"
       LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com/v1}"
       LLM_MODEL: "${LLM_MODEL:-deepseek-chat}"
+      # 图片搜题：百度 OCR（未配置时图片搜题返回 503，不影响文本问答）
+      OCR_API_KEY: "${OCR_API_KEY:-}"
+      OCR_SECRET_KEY: "${OCR_SECRET_KEY:-}"
+      # 图片搜题：视觉模型（直接看图，不走 OCR）
+      VISION_MODEL: "${VISION_MODEL:-deepseek-flash}"
+      VISION_MAX_TOKENS: "${VISION_MAX_TOKENS:-3000}"
+      # 图片搜题：按 objectKey 直读 MinIO（与 ingest 共用同一套只读凭证）。
+      # 不能用预签名 URL——URL 的 host 是浏览器视角（localhost:9000），容器内连不上；
+      # 且 SigV4 把 Host 计入签名，改 host 会 403。
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_INGEST_ACCESS_KEY: ${MINIO_INGEST_ACCESS_KEY:-minioadmin}
+      MINIO_INGEST_SECRET_KEY: ${MINIO_INGEST_SECRET_KEY:-minioadmin}
+      MINIO_INGEST_ALLOWED_BUCKETS: documents
       # 容器网络内用服务名：redis 内部固定 6379（宿主映射的 6381 在容器内不可用）
       REDIS_HOST: redis
       REDIS_PORT: "6379"

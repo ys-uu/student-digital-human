@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/student/plans'">
-      <span aria-hidden="true">←</span>返回计划列表
-    </RouterLink>
+    <BackLink to="/student/plans" />
 
     <header class="page-header">
       <div>
@@ -130,6 +128,7 @@ import { ElMessage } from 'element-plus'
 import { listCourses, listKnowledgePoints } from '@/api/v1/courseGuide'
 import { createMyPlan } from '@/api/v1/studyPlan'
 import { listStudentClasses } from '@/api/v1/enrollment'
+import BackLink from '@/components/BackLink.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -311,7 +310,7 @@ onMounted(() => {
 
 <style scoped>
 .plan-page {
-  padding: 20px 24px 32px;
+  padding: var(--space-4) 24px 32px;
 }
 .page-header {
   display: flex;
@@ -321,17 +320,17 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 .page-header h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 20px;
 }
 .hint {
-  margin: 4px 0 12px;
-  color: #909399;
-  font-size: 13px;
+  margin: 4px 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 .kp-count {
   margin-top: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--color-muted);
 }
 </style>

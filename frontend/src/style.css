@@ -427,9 +427,13 @@ textarea:focus-visible,
 }
 /* ---------------------------------------------------------------------------
    返回上级链接（.es-back）
-   用于内页顶部/侧栏回到上一级（《前端页面规范》§7 内页必须能回到上级）。
-   PageHeader 内部有一份同名 scoped 样式；这里是全局版本，
-   供不使用 PageHeader 的页面直接 <RouterLink class="es-back" :to="...">← 返回</RouterLink>。
+   《前端页面规范》§7：内页必须能回到上级，不做死胡同页。
+
+   全站**唯一**定义，由 components/BackLink.vue 渲染。
+   页面里不要再手写 <RouterLink class="es-back" to="/写死的路径">——
+   路径与文案由路由 meta.back 统一管理，改路由不用动页面。
+
+   负 margin-left 让箭头视觉上与标题左边缘对齐（PageHeader 里也依赖这一点）。
    --------------------------------------------------------------------------- */
 .es-back {
   display: inline-flex;
@@ -438,6 +442,7 @@ textarea:focus-visible,
   align-self: flex-start;
   min-height: 32px;
   padding: 0 var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -451,6 +456,7 @@ textarea:focus-visible,
   color: var(--color-primary);
   background: var(--color-primary-soft);
   border-color: var(--color-primary-border);
+  text-decoration: none;
 }
 .es-back:active { color: var(--color-primary-active); }
 .es-back:focus-visible {
@@ -458,8 +464,14 @@ textarea:focus-visible,
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
-.es-back > span[aria-hidden] {
+.es-back__arrow {
   display: inline-block;
   transition: transform 0.15s;
 }
-.es-back:hover > span[aria-hidden] { transform: translateX(-2px); }
+.es-back:hover .es-back__arrow { transform: translateX(-2px); }
+
+/* 紧凑尺寸：侧栏、卡片内等空间受限处 */
+.es-back--sm {
+  min-height: 28px;
+  font-size: var(--text-xs);
+}

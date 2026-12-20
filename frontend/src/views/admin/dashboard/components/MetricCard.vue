@@ -65,7 +65,7 @@ onUnmounted(() => {
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  padding: 12px 18px;
+  padding: var(--space-3) var(--space-4);
   background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), rgba(17, 28, 46, 0.9));
   border: 1px solid rgba(56, 189, 248, 0.18);
   border-radius: 10px;
@@ -73,8 +73,8 @@ onUnmounted(() => {
 }
 
 .metric-label {
-  font-size: 13px;
-  color: #94a3b8;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -89,19 +89,19 @@ onUnmounted(() => {
 .number {
   font-size: 26px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--color-border);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
 }
 
 .unit {
   font-size: 12px;
-  color: #64748b;
+  color: var(--color-text-secondary);
 }
 
 .metric-hint {
   font-size: 11px;
-  color: #64748b;
+  color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

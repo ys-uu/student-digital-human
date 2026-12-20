@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="report-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/student?group=report'">
-      <span aria-hidden="true">←</span>返回学生工作台
-    </RouterLink>
+    <BackLink to="/student?group=report" />
 
     <header class="page-header">
       <div>
@@ -124,6 +122,7 @@ import EChart from '@/views/admin/dashboard/components/EChart.vue'
 import { getTodayStat, getDailyStat, getTotalStat, getMyCourses } from '@/api/v1/studyStat'
 import { listMastery } from '@/api/v1/mastery'
 import { listGrowthReports, getGrowthReport, generateGrowthReport, getReportTask } from '@/api/v1/growthReport'
+import BackLink from '@/components/BackLink.vue'
 
 const loading = ref(false)
 const generating = ref(false)
@@ -314,21 +313,21 @@ onUnmounted(() => clearInterval(pollTimer))
 .report-page { padding: 16px; }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .page-header h2 { margin: 0 0 4px; }
-.hint { color: #909399; font-size: 13px; margin: 0; }
+.hint { color: var(--color-muted); font-size: var(--text-xs); margin: 0; }
 .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.toolbar-label { color: #606266; font-size: 14px; }
+.toolbar-label { color: var(--color-text-secondary); font-size: 14px; }
 .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
-.stat-card { background: #fff; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-.stat-card .label { color: #909399; font-size: 13px; }
-.stat-card .value { font-size: 22px; font-weight: 600; margin-top: 6px; }
+.stat-card { background: var(--color-surface); border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.stat-card .label { color: var(--color-muted); font-size: var(--text-xs); }
+.stat-card .value { font-size: var(--text-lg); font-weight: 600; margin-top: 6px; }
 .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .weak-card { margin-bottom: 12px; }
 .weak-tags .tag { margin: 0 8px 8px 0; }
-.muted { color: #c0c4cc; font-size: 12px; margin-left: 8px; }
-.empty { color: #909399; text-align: center; padding: 24px 0; margin: 0; }
+.muted { color: var(--color-disabled); font-size: 12px; margin-left: 8px; }
+.empty { color: var(--color-muted); text-align: center; padding: 24px 0; margin: 0; }
 .detail-period { font-weight: 600; margin-bottom: 8px; }
 .sub-title { font-weight: 600; margin: 12px 0 6px; }
 .weak-block .weak-item { margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
-.diag-block p { margin: 0; color: #606266; line-height: 1.7; }
+.diag-block p { margin: 0; color: var(--color-text-secondary); line-height: 1.7; }
 .diag-block .tips { white-space: pre-line; }
 </style>

@@ -1,9 +1,7 @@
-﻿<template>
+<template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <RouterLink class="es-back" :to="'/student/plans'">
-      <span aria-hidden="true">←</span>返回计划列表
-    </RouterLink>
+    <BackLink to="/student/plans" />
 
     <header class="page-header">
       <div>
@@ -51,6 +49,12 @@
     <el-card shadow="never" style="margin-top: 16px">
       <template #header><b>任务项（按记忆曲线 6 阶段）</b></template>
       <el-table :data="tasks" v-loading="loading">
+        <!-- 规范 §5：无任务项时不留白 -->
+        <template #empty>
+          <EmptyState
+            title="暂无任务项"
+            description="这个计划还没有生成复习提醒。若发布时未选知识点，则只创建计划、不生成记忆曲线任务项。" />
+        </template>
         <el-table-column prop="kpName" label="知识点" min-width="160">
           <template #default="{ row }">{{ row.kpName || '—' }}</template>
         </el-table-column>
@@ -91,6 +95,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getPlanDetail } from '@/api/v1/studyPlan'
 import { finishTask } from '@/api/v1/planTask'
+import BackLink from '@/components/BackLink.vue'
+import EmptyState from '@/components/states/EmptyState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -156,7 +162,7 @@ onMounted(load)
 
 <style scoped>
 .plan-page {
-  padding: 20px 24px 32px;
+  padding: var(--space-4) 24px 32px;
 }
 .page-header {
   display: flex;
@@ -166,13 +172,13 @@ onMounted(load)
   margin-bottom: 16px;
 }
 .page-header h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 20px;
 }
 .hint {
   margin: 0;
-  color: #909399;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 .header-actions {
   display: flex;
@@ -183,8 +189,8 @@ onMounted(load)
 }
 .summary-card .label {
   font-size: 12px;
-  color: #909399;
-  margin-bottom: 6px;
+  color: var(--color-muted);
+  margin-bottom: var(--space-2);
 }
 .summary-card .value {
   font-size: 20px;
@@ -194,7 +200,7 @@ onMounted(load)
   font-size: 14px;
 }
 .muted {
-  color: #909399;
+  color: var(--color-muted);
   font-size: 12px;
 }
 </style>

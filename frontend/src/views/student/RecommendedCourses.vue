@@ -453,7 +453,7 @@ onUnmounted(() => {
 .course-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--el-border-color); border-radius: 8px; color: inherit; background: var(--el-fill-color-light); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .course-card:hover, .course-card:focus-visible { border-color: var(--el-color-primary); }
 .course-card span, .course-meta { color: var(--el-text-color-secondary); }
-.course-match { font-size: 13px; }
+.course-match { font-size: var(--text-sm); }
 .course-match mark, .course-card strong mark { color: var(--el-color-primary); background: transparent; font-weight: 700; }
 .course-code { font-variant-numeric: tabular-nums; }
 .course-code mark { padding: 1px 4px; border-radius: 4px; color: #854000; background: #ffebba; font-weight: 700; }

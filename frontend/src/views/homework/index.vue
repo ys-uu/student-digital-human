@@ -1,8 +1,8 @@
-﻿<template>
+<template>
   <main class="homework-page">
     <div class="homework-content">
       <div class="homework-navigation">
-        <RouterLink class="es-back back" :to="backToConsole({ role: 'student', route })">← 返回学生工作台</RouterLink>
+        <BackLink class="back" :to="backToConsole({ role: 'student', route })" />
         <RouterLink v-if="canView" class="back" to="/wrongbook">错题本</RouterLink>
       </div>
 
@@ -11,7 +11,7 @@
           <h1>作业列表</h1>
           <p>查看课程作业、提交进度和成绩</p>
         </div>
-        <Icon name="task" class="header-icon" />
+        <Icon name="task" class="header-icon" aria-hidden="true" />
       </header>
 
       <section class="work-panel" aria-label="学生作业">
@@ -88,6 +88,7 @@ import Icon from '@/components/Icon.vue'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { useUserStore } from '@/stores/user'
 import { backToConsole } from '@/utils/consoleNav'
+import BackLink from '@/components/BackLink.vue'
 
 const types = { 1: '普通作业', 2: '模拟卷' }
 const submissionLabels = ['未开始', '作答中', '已提交', '已迟交']
@@ -197,8 +198,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  margin: 18px 0;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
   padding: clamp(18px, 4vw, 34px);
   background: var(--accent-soft);
   border-radius: var(--radius);
@@ -222,7 +223,7 @@ onMounted(() => {
 button {
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 6px 10px;
+  padding: var(--space-2) var(--space-2);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -236,17 +237,17 @@ button:disabled { cursor: default; opacity: .55; }
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(135px, 1fr) minmax(96px, auto);
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   font-size: 14px;
 }
 .work-item + .work-item { border-top: 1px solid var(--border); }
 .work-item h2 { margin: 3px 0; color: var(--text); font: 650 17px/1.4 var(--font-head); letter-spacing: 0; overflow-wrap: anywhere; }
-.course, .details { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.course, .details { margin: 0; color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .due, .progress { display: grid; justify-items: start; gap: 3px; }
-.due span, .progress span { color: var(--muted); font-size: 13px; }
+.due span, .progress span { color: var(--muted); font-size: var(--text-xs); }
 .progress .state { padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .progress .closed { background: var(--surface-2); color: var(--muted); }
-.pagination { justify-content: center; border-top: 1px solid var(--border); font-size: 13px; }
+.pagination { justify-content: center; border-top: 1px solid var(--border); font-size: var(--text-sm); }
 
 @media (max-width: 610px) {
   .work-item { grid-template-columns: 1fr 1fr; }

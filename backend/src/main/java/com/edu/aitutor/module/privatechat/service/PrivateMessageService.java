@@ -241,9 +241,14 @@ public class PrivateMessageService {
             try {
                 pushService.pushMessage(vo);
             } catch (Exception e) {
-                log.warn("事务提交后推送失败，messageId={}：{}", vo.getMessageId(), e.getMessage(), e);
+                log.warn("事务提交后推送失败 messageId={}", vo.getMessageId(), e);
             }
         });
+
+        // 成功留痕：业务主键 messageId + 操作人 fromId（规范 §7.1）
+        log.info("发送私信成功 messageId={} from={} to={} conversationId={} msgType={} seq={}",
+                vo.getMessageId(), fromId, dto.getTo(), vo.getConversationId(),
+                dto.getMsgType(), vo.getSeq());
 
         return vo;
     }
@@ -348,6 +353,9 @@ public class PrivateMessageService {
         Map<String, Object> data = new HashMap<>();
         data.put("conversation_id", String.valueOf(conversation.getId()));
         data.put("conversation_no", conversation.getConversationNo());
+        // 成功留痕：会话主键 + 操作人（规范 §7.1）
+        log.info("创建私信会话成功 conversationId={} conversationNo={} initiator={} peer={}",
+                conversation.getId(), conversation.getConversationNo(), userId, peerId);
         return data;
     }
 
@@ -485,6 +493,10 @@ public class PrivateMessageService {
                 com.edu.aitutor.module.privatechat.websocket.WsPacket.of(
                         com.edu.aitutor.module.privatechat.websocket.WsPacket.PRIVATE_READ, receipt)));
 
+        // 成功留痕：会话主键 + 操作人 + 已读游标（规范 §7.1）
+        log.info("标记私信已读 conversationId={} readerId={} lastReadSeq={} peerId={}",
+                conversation.getId(), userId, cursor, peerId);
+
         return cursor;
     }
 
@@ -621,7 +633,7 @@ public class PrivateMessageService {
                     vo.setFromName(sender.getRealName());
                 }
             } catch (Exception e) {
-                log.debug("补发送者姓名失败，senderId={}：{}", message.getSenderId(), e.getMessage(), e);
+                log.debug("补发送者姓名失败，senderId={}", message.getSenderId(), e);
             }
         }
         return vo;

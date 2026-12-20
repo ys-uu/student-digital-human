@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """DeepSeek 流式客户端（OpenAI 兼容协议）。
 
 设计要点：
@@ -25,18 +25,24 @@ class LLMError(Exception):
     """上游模型调用失败。"""
 
 
-async def stream_chat(messages: list[dict]) -> AsyncIterator[dict]:
+async def stream_chat(messages: list[dict], model: str | None = None,
+                      max_tokens: int | None = None) -> AsyncIterator[dict]:
     """逐块产出 {"delta": str} 或 {"usage": {...}}。
 
     调用方负责异常处理与落库；本函数不吞异常。
+
+    @param model      覆盖模型名（图片搜题走视觉模型时传 settings.VISION_MODEL）
+    @param max_tokens 覆盖输出上限（视觉模型要先花 reasoning token，需给足）
     """
     payload = {
-        "model": settings.LLM_MODEL,
+        "model": model or settings.LLM_MODEL,
         "messages": messages,
         "stream": True,
         "stream_options": {"include_usage": True},
         "temperature": settings.LLM_TEMPERATURE,
     }
+    if max_tokens:
+        payload["max_tokens"] = max_tokens
     headers = {
         "Authorization": f"Bearer {settings.LLM_API_KEY}",
         "Content-Type": "application/json",
@@ -98,11 +104,12 @@ async def stream_chat(messages: list[dict]) -> AsyncIterator[dict]:
             await asyncio.sleep(min(2.0 * attempt, 5.0))
 
 
-async def stream_chat_safe(messages: list[dict]) -> AsyncIterator[dict]:
+async def stream_chat_safe(messages: list[dict], model: str | None = None,
+                           max_tokens: int | None = None) -> AsyncIterator[dict]:
     """包装版：已产出过 delta 后不再重试（避免用户看到重复回答）。"""
     emitted = False
     try:
-        async for item in stream_chat(messages):
+        async for item in stream_chat(messages, model=model, max_tokens=max_tokens):
             if item.get("delta"):
                 emitted = True
             yield item

@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="auth">
     <div class="blob blob-a"></div>
     <div class="blob blob-b"></div>
@@ -184,7 +184,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px 20px;
+  padding: var(--space-6) var(--space-4);
   overflow: hidden;
   background: var(--bg);
   background-image: var(--bg-image);
@@ -216,11 +216,11 @@ onUnmounted(() => {
   place-items: center;
   font-weight: 800;
   font-size: 14px;
-  color: #fff;
+  color: var(--color-surface);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: var(--shadow);
 }
-.panel h2 { margin: 0 0 6px; font-size: 22px; color: var(--text-h); font-family: var(--font-head); }
+.panel h2 { margin: 0 0 6px; font-size: var(--text-lg); color: var(--text-h); font-family: var(--font-head); }
 .panel-sub { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
 
 :deep(.el-form-item) { margin-bottom: 14px; }
@@ -234,9 +234,9 @@ onUnmounted(() => {
   height: 46px;
   margin-top: 4px;
   border-radius: 11px;
-  font-size: 15px;
+  font-size: var(--text-md);
   letter-spacing: .14em;
-  color: #fff;
+  color: var(--color-surface);
   border: 0;
   background: linear-gradient(100deg, var(--accent), var(--accent-2));
   box-shadow: 0 12px 26px rgba(124, 92, 255, .22);
