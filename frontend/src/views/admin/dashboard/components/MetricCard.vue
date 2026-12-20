@@ -65,10 +65,12 @@ onUnmounted(() => {
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  padding: var(--space-3) var(--space-4);
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), rgba(17, 28, 46, 0.9));
-  border: 1px solid rgba(56, 189, 248, 0.18);
-  border-radius: 10px;
+  padding: var(--space-3);
+  line-height: 1.3;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   min-width: 0;
 }
 
@@ -89,13 +91,13 @@ onUnmounted(() => {
 .number {
   font-size: 26px;
   font-weight: 600;
-  color: var(--color-border);
+  color: var(--color-primary);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
 }
 
 .unit {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 

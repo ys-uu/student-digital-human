@@ -1,8 +1,8 @@
 <template>
   <main class="hw-workspace">
     <div class="hw-container narrow">
-      <BackLink v-if="canList" class="hw-back" :to="{ name: 'student-exam-papers', query: route.query }" />
-      <BackLink v-else class="hw-back" :to="backToConsole({ role: 'student', route })" />
+      <BackLink page-title="试卷详情" v-if="canList" class="hw-back" :to="{ name: 'student-exam-papers', query: route.query }" />
+      <BackLink page-title="试卷详情" v-else class="hw-back" :to="backToConsole({ role: 'student', route })" />
       <p v-if="loading" role="status">正在加载试卷…</p>
       <el-alert v-else-if="error" class="hw-error" :title="error" type="error" :closable="false" show-icon>
         <el-button text @click="loadPaper">重试</el-button>

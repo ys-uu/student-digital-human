@@ -1,5 +1,6 @@
 <template>
   <div ref="screenRef" class="screen" :class="{ embedded }">
+    <BackLink page-title="数据大屏" v-if="!embedded" />
     <header class="screen-header">
       <div v-if="!embedded" class="brand">
         <span class="brand-dot"></span>
@@ -23,7 +24,6 @@
         <span class="updated">{{ generatedAt }}</span>
         <button class="ctl btn" @click="loadSnapshot">刷新</button>
         <button class="ctl btn" @click="toggleFullscreen">全屏</button>
-        <button v-if="!embedded" class="ctl btn" @click="router.push(backToConsole({ role: 'admin', route }))">返回</button>
       </div>
     </header>
 
@@ -119,19 +119,15 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getDashboardOverview } from '@/api/v1/dashboard'
 import { useDashboardSocket } from '@/composables/useDashboardSocket'
-import { backToConsole } from '@/utils/consoleNav'
 import EChart from './components/EChart.vue'
 import MetricCard from './components/MetricCard.vue'
 import LiveFeed from './components/LiveFeed.vue'
 
-const router = useRouter()
-// 「返回」要把来源分组带回工作台，否则会落到默认分组（数据统计之外的组）
-const route = useRoute()
 defineProps({ embedded: Boolean })
 
 const screenRef = ref(null)
@@ -160,14 +156,29 @@ function emptyOverview() {
 
 const overview = ref(emptyOverview())
 
-const AXIS = '#334155'
-const LABEL = 'var(--color-muted)'
-const SPLIT = 'rgba(148, 163, 184, 0.12)'
-const TOOLTIP = {
-  backgroundColor: 'rgba(15, 23, 42, 0.94)',
-  borderColor: 'rgba(56, 189, 248, 0.3)',
-  textStyle: { color: 'var(--color-border)', fontSize: 12 }
+// ECharts 的 Canvas 需要具体色值，切换工作台主题时同步更新。
+function readPalette() {
+  const style = getComputedStyle(document.body)
+  const color = name => style.getPropertyValue('--color-' + name).trim()
+  return {
+    axis: color('border'),
+    label: color('text-secondary'),
+    primary: color('primary'),
+    success: color('success'),
+    tooltip: {
+      backgroundColor: color('surface'),
+      borderColor: color('border'),
+      textStyle: { color: color('text'), fontSize: 12 }
+    }
+  }
 }
+
+const palette = ref(readPalette())
+const themeObserver = new MutationObserver(() => {
+  palette.value = readPalette()
+})
+themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+onUnmounted(() => themeObserver.disconnect())
 
 const metrics = computed(() => {
   const s = overview.value.summary || {}
@@ -202,34 +213,36 @@ const metrics = computed(() => {
 })
 
 const trendOption = computed(() => {
+  const { axis, label, primary, success, tooltip } = palette.value
   const list = overview.value.activeTrend || []
   return {
     backgroundColor: 'transparent',
     grid: { left: 52, right: 24, top: 44, bottom: 32 },
-    tooltip: { trigger: 'axis', ...TOOLTIP },
+    tooltip: { trigger: 'axis', ...tooltip },
+    color: [primary, success],
     legend: {
       top: 4,
       right: 8,
       itemWidth: 12,
       itemHeight: 8,
-      textStyle: { color: LABEL, fontSize: 12 }
+      textStyle: { color: label, fontSize: 12 }
     },
     xAxis: {
       type: 'category',
       boundaryGap: false,
       data: list.map((i) => i.date),
-      axisLine: { lineStyle: { color: AXIS } },
+      axisLine: { lineStyle: { color: axis } },
       axisTick: { show: false },
-      axisLabel: { color: LABEL, fontSize: 11 }
+      axisLabel: { color: label, fontSize: 11 }
     },
     yAxis: [
       {
         type: 'value',
         name: '人',
         minInterval: 1,
-        nameTextStyle: { color: LABEL, fontSize: 11 },
-        splitLine: { lineStyle: { color: SPLIT } },
-        axisLabel: { color: LABEL, fontSize: 11 }
+        nameTextStyle: { color: label, fontSize: 11 },
+        splitLine: { lineStyle: { color: axis } },
+        axisLabel: { color: label, fontSize: 11 }
       }
     ],
     series: [
@@ -239,20 +252,8 @@ const trendOption = computed(() => {
         smooth: true,
         symbol: 'none',
         data: list.map((i) => i.activeStudents),
-        lineStyle: { width: 2, color: 'var(--color-info)' },
-        areaStyle: {
-          color: {
-            type: 'linear',
-            x: 0,
-            y: 0,
-            x2: 0,
-            y2: 1,
-            colorStops: [
-              { offset: 0, color: 'rgba(56, 189, 248, 0.35)' },
-              { offset: 1, color: 'rgba(56, 189, 248, 0)' }
-            ]
-          }
-        }
+        lineStyle: { width: 2, color: primary },
+        areaStyle: { color: primary, opacity: 0.12 }
       },
       {
         name: '新增注册学生',
@@ -260,38 +261,39 @@ const trendOption = computed(() => {
         smooth: true,
         symbol: 'none',
         data: list.map((i) => i.newStudents),
-        lineStyle: { width: 2, color: '#34D399' }
+        lineStyle: { width: 2, color: success }
       }
     ]
   }
 })
 
 const rankOption = computed(() => {
+  const { axis, label, primary, tooltip } = palette.value
   const list = [...(overview.value.courseRanking || [])].reverse()
   return {
     backgroundColor: 'transparent',
     grid: { left: 92, right: 56, top: 8, bottom: 8 },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, ...TOOLTIP },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, ...tooltip },
     xAxis: {
       type: 'value',
       minInterval: 1,
-      splitLine: { lineStyle: { color: SPLIT } },
-      axisLabel: { color: LABEL, fontSize: 11 }
+      splitLine: { lineStyle: { color: axis } },
+      axisLabel: { color: label, fontSize: 11 }
     },
     yAxis: {
       type: 'category',
       data: list.map((i) => i.name),
-      axisLine: { lineStyle: { color: AXIS } },
+      axisLine: { lineStyle: { color: axis } },
       axisTick: { show: false },
-      axisLabel: { color: LABEL, fontSize: 12 }
+      axisLabel: { color: label, fontSize: 12 }
     },
     series: [
       {
         type: 'bar',
         barWidth: 12,
         data: list.map((i) => i.value),
-        itemStyle: { color: 'var(--color-info)', borderRadius: [0, 6, 6, 0] },
-        label: { show: true, position: 'right', color: LABEL, fontSize: 11, formatter: '{c} 人' }
+        itemStyle: { color: primary, borderRadius: [0, 6, 6, 0] },
+        label: { show: true, position: 'right', color: label, fontSize: 11, formatter: '{c} 人' }
       }
     ]
   }
@@ -391,13 +393,10 @@ onUnmounted(stopPolling)
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: radial-gradient(circle at 20% 0%, #16233a 0%, #0b1220 55%, #080e19 100%);
-  color: var(--color-border);
-  font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  overflow: hidden;
-}
+  background: var(--color-bg);
+  gap: var(--space-3);
+  color: var(--color-text-strong);
 
-.screen.embedded {
   container-type: inline-size;
   overflow: auto;
 }
@@ -405,7 +404,13 @@ onUnmounted(stopPolling)
 .screen.embedded:not(:fullscreen) {
   flex: 1 0 700px;
   height: auto;
-  border-radius: 14px;
+  background: transparent;
+}
+
+.screen:not(.embedded),
+.screen:fullscreen {
+  padding: var(--space-4);
+  box-sizing: border-box;
 }
 
 .screen-header {
@@ -414,8 +419,11 @@ onUnmounted(stopPolling)
   justify-content: space-between;
   gap: 16px;
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid rgba(56, 189, 248, 0.16);
-  background: rgba(11, 18, 32, 0.72);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  background: var(--color-surface);
+  flex-wrap: wrap;
   flex: none;
 }
 
@@ -430,7 +438,6 @@ onUnmounted(stopPolling)
   height: 8px;
   border-radius: 50%;
   background: var(--color-info);
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
 }
 
 .brand h1 {
@@ -438,7 +445,7 @@ onUnmounted(stopPolling)
   font-size: 20px;
   font-weight: 600;
   letter-spacing: 2px;
-  color: var(--color-border);
+  color: var(--color-text-strong);
 }
 
 .toolbar {
@@ -449,31 +456,31 @@ onUnmounted(stopPolling)
 }
 
 .ctl {
-  height: 30px;
+  height: 34px;
   padding: 0 var(--space-2);
   font-size: var(--text-sm);
-  color: var(--color-border-strong);
-  background: rgba(30, 41, 59, 0.9);
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  border-radius: 6px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   outline: none;
   cursor: pointer;
 }
 
 .ctl:focus {
-  border-color: rgba(56, 189, 248, 0.6);
+  border-color: var(--color-primary);
 }
 
 .btn:hover {
-  border-color: rgba(56, 189, 248, 0.6);
-  color: var(--color-border);
+  border-color: var(--color-primary);
+  color: var(--color-text-strong);
 }
 
 .live-status {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
@@ -485,8 +492,7 @@ onUnmounted(stopPolling)
 }
 
 .live-status.live .live-dot {
-  background: #34d399;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+  background: var(--color-success);
 }
 
 .live-status.fallback .live-dot {
@@ -494,11 +500,11 @@ onUnmounted(stopPolling)
 }
 
 .live-status.unauthorized .live-dot {
-  background: #f87171;
+  background: var(--color-danger);
 }
 
 .updated {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -508,9 +514,8 @@ onUnmounted(stopPolling)
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: 104px minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(260px, 1.2fr) minmax(220px, 1fr);
   gap: var(--space-3);
-  padding: var(--space-3);
 }
 
 .metric-row {
@@ -546,9 +551,10 @@ onUnmounted(stopPolling)
   flex-direction: column;
   min-height: 0;
   padding: var(--space-3) var(--space-3);
-  background: rgba(17, 28, 46, 0.86);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .panel-head {
@@ -563,12 +569,12 @@ onUnmounted(stopPolling)
 .panel-head span {
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-border);
+  color: var(--color-text-strong);
 }
 
 .panel-head em {
   font-style: normal;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 
@@ -601,13 +607,13 @@ onUnmounted(stopPolling)
   font-weight: 500;
   color: var(--color-text-secondary);
   padding: var(--space-2) 8px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .data-table td {
   padding: 8px;
-  color: var(--color-border-strong);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.07);
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
   font-variant-numeric: tabular-nums;
 }
 
@@ -626,14 +632,14 @@ onUnmounted(stopPolling)
   gap: var(--space-2);
   font-size: var(--text-sm);
   line-height: 20px;
-  color: var(--color-border-strong);
+  color: var(--color-text);
 }
 
 .warn-name {
   flex: none;
   width: 64px;
   font-weight: 500;
-  color: var(--color-border);
+  color: var(--color-text-strong);
 }
 
 .warn-class {
@@ -667,7 +673,7 @@ onUnmounted(stopPolling)
   .grid > * { grid-column: 1 / -1; }
   .metric-row {
     grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-    grid-auto-rows: 104px;
+    grid-auto-rows: minmax(104px, auto);
   }
   .ctl { max-width: 100%; }
   .toolbar { min-width: 0; }

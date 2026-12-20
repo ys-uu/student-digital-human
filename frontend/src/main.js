@@ -9,6 +9,7 @@ import 'element-plus/dist/index.css'
 import 'katex/dist/katex.min.css'
 import { permission, role } from './directives/permission'
 import './style.css'
+import './styles/card-pages.css'
 // 埋点 SDK：import 一次即激活全局采集与批量上报
 import './utils/track'
 

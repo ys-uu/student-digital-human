@@ -232,7 +232,16 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "用户不存在");
         }
-        return buildUserInfoVO(user);
+        UserInfoVO info = buildUserInfoVO(user);
+        info.setGender(user.getGender());
+        info.setPhoneVerified(user.getPhoneVerified());
+        info.setCreateTime(user.getCreateTime());
+        if (Integer.valueOf(1).equals(user.getRole())) {
+            info.setStudentProfile(userMapper.studentProfile(userId));
+        } else if (Integer.valueOf(2).equals(user.getRole())) {
+            info.setTeacherProfile(userMapper.teacherProfile(userId));
+        }
+        return info;
     }
 
     @Override
@@ -266,35 +275,37 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public UserInfoVO updateProfile(Long userId, UserUpdateDTO dto) {
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "用户不存在");
         }
+        String newHash = null;
         if (dto.getNewPassword() != null) {
             if (dto.getOldPassword() == null || user.getPasswordHash() == null
                     || !passwordEncoder.matches(dto.getOldPassword(), user.getPasswordHash())) {
                 throw new BusinessException(ErrorCode.NO_PERMISSION, "原密码不正确");
             }
-            user.setPasswordHash(passwordEncoder.encode(dto.getNewPassword()));
-        }
-        if (dto.getRealName() != null) {
-            user.setRealName(dto.getRealName());
-        }
-        if (dto.getAvatarUrl() != null) {
-            user.setAvatarUrl(dto.getAvatarUrl());
+            newHash = passwordEncoder.encode(dto.getNewPassword());
         }
         if (dto.getPhone() != null) {
-            user.setPhone(dto.getPhone());
+            String phone = dto.getPhone();
+            if (phone.equals(user.getPhone()) && Integer.valueOf(1).equals(user.getPhoneVerified())) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "请输入新的手机号");
+            }
+            if (blankToNull(dto.getSmsCode()) == null || !smsService.checkVerifyCode(phone, dto.getSmsCode())) {
+                throw new BusinessException(ErrorCode.SMS_CODE_ERROR, "验证码错误或已过期");
+            }
+            if (userMapper.countPhoneUsedByOther(phone, userId) > 0) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "手机号已被其他账号绑定");
+            }
         }
-        if (dto.getEmail() != null) {
-            user.setEmail(dto.getEmail());
-        }
-        userMapper.updateProfile(user);
+        userMapper.updateProfile(userId, dto, newHash);
         log.info("修改个人信息成功 userId={} passwordChanged={} nameChanged={} avatarChanged={} phoneChanged={} emailChanged={}",
                 userId, dto.getNewPassword() != null, dto.getRealName() != null, dto.getAvatarUrl() != null,
                 dto.getPhone() != null, dto.getEmail() != null);
-        return UserInfoVO.from(userMapper.selectById(userId));
+        return me(userId);
     }
 
     // ==================== 私有辅助 ====================

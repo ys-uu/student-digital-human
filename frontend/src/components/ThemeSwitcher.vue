@@ -53,7 +53,7 @@ const pick = (key) => {
 .trigger {
   display: inline-flex; align-items: center; gap: 7px;
   padding: var(--space-2) 16px;
-  font-size: 12.5px; color: var(--text);
+  font-size: 13.5px; color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
@@ -86,7 +86,7 @@ const pick = (key) => {
 .dots i + i { margin-left: -5px; }
 
 .txt { display: grid; gap: 1px; }
-.txt strong { font-size: 12.5px; color: var(--text); font-weight: 600; }
+.txt strong { font-size: 13.5px; color: var(--text); font-weight: 600; }
 .txt em { font-style: normal; font-size: 11px; color: var(--muted); }
 .check { margin-left: auto; color: var(--accent); font-size: var(--text-sm); }
 

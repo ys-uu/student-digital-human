@@ -1,7 +1,7 @@
 <template>
   <div class="plan-page">
     <!-- 返回上级 -->
-    <BackLink to="/teacher?group=plan" />
+    <BackLink page-title="发布学习任务" to="/teacher?group=plan" />
 
     <header class="page-header">
       <div>
@@ -10,7 +10,6 @@
           发布后由后端按艾宾浩斯记忆曲线自动生成 6 次复习提醒，再由定时任务扫描到期并生成通知。
         </p>
       </div>
-      <el-button @click="router.push('/admin')">返回控制台</el-button>
     </header>
 
     <el-row :gutter="24">
@@ -200,7 +199,6 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listPublishableStudents, publishStudyPlan, publishToClass } from '@/api/v1/studyPlan'
 import { listTeacherClasses, listTeacherClassStudents, enrollmentError } from '@/api/v1/enrollment'
@@ -208,7 +206,6 @@ import { listKnowledgePoints, listMaintainableCourses } from '@/api/v1/knowledge
 import { useUserStore } from '@/stores/user'
 import BackLink from '@/components/BackLink.vue'
 
-const router = useRouter()
 const userStore = useUserStore()
 const isTeacher = computed(() => userStore.roleName === 'teacher')
 
@@ -559,7 +556,7 @@ onMounted(() => {
 .field-hint {
   margin: var(--space-2) 0 0;
   line-height: 1.6;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 

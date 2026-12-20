@@ -31,3 +31,7 @@ export function getPlanDetail(planId) {
 export function createMyPlan(data) {
   return request.post('/api/v1/study-plans', data)
 }
+
+export function deletePlan(planId) {
+  return request.delete(`/api/v1/study-plans/${planId}`)
+}

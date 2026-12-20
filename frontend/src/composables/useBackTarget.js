@@ -1,83 +1,70 @@
-/**
- * 返回目标的统一解析。
- *
- * 背景：《前端页面规范》§7 要求「每个内页都要能回到上级，不做死胡同页」，
- * 且「返回文案与上级页面标题同名」「顶层分组与 ?group= 同步」。
- * 之前 29 个页面里 23 个是手写 <RouterLink class="es-back" :to="/写死的路径">，
- * 路径和文案散落各处，改路由就得逐个页面改，还容易丢 group。
- *
- * 这里把四种来源收敛成一个解析器，优先级从高到低：
- *   ① 显式传入的 to                —— 弹窗、跨层跳转等特殊场景
- *   ② 路由 meta.back.parent        —— 路由表集中声明，页面零配置（推荐）
- *   ③ 按 role 回落工作台           —— 无上级配置时的兜底，走 consoleNav 保证 group 不丢
- *   都拿不到就返回 null，由 BackLink 决定不渲染（宁可没有，也不做死链）。
- *
- * 文案规则：
- *   ① 显式 text
- *   ② 上级路由的 meta.title（保证与导航项同名）
- *   ③ meta.back.label
- *   ④ 角色对应的「学生工作台 / 教师工作台 / 管理后台」
- */
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { backToConsole, CONSOLE_HOME } from '@/utils/consoleNav'
+import { useUserStore } from '@/stores/user'
+import { useConsoleGroup } from './useConsoleGroup'
 
-/** 角色 → 工作台名称，用于兜底文案 */
-const ROLE_HOME_LABEL = {
-  student: '学生工作台',
-  teacher: '教师工作台',
-  admin: '管理后台'
+// 从收藏夹或新标签页进入详情时，没有可退回的站内历史。
+const parents = {
+  'student-homework-detail': 'student-homework',
+  'student-exam-paper': 'student-exam-papers',
+  'teacher-homework-submissions': 'teacher-homework',
+  'teacher-custom-course-detail': 'teacher-custom-courses',
+  'teacher-enrollment': 'teacher-custom-courses',
+  'student-course-detail': 'student-enrollment',
+  'student-plan-detail': 'student-plans',
+  'student-plan-create': 'student-plans',
+  'kb-detail': 'kb-list'
 }
 
 export function useBackTarget(props = {}) {
   const route = useRoute()
   const router = useRouter()
+  const user = useUserStore()
+  const { groups, activeKey } = useConsoleGroup()
 
-  const backMeta = computed(() => route.meta?.back || null)
+  function allowed(page) {
+    const { roles, permissions, public: isPublic } = page.meta
+    return page.matched.length && !isPublic && !page.matched.some(record => record.redirect)
+      && (!roles || user.hasRole(roles))
+      && (!permissions || permissions.some(code => user.hasPermission(code)))
+  }
+
+  // Vue Router 的 back 指向上一条站内记录，刷新后仍保留；不把登录页当作上级。
+  const previous = computed(() => {
+    const state = router.options.history.state
+    if (state?.current !== route.fullPath) return null
+    const back = state.back
+    if (typeof back !== 'string' || !back.startsWith('/') || back.startsWith('//')) return null
+    const page = router.resolve(back)
+    return page.path !== route.path && allowed(page) ? page.fullPath : null
+  })
 
   const target = computed(() => {
-    // ① 显式指定
-    if (props.to) return props.to
-
-    // ② 路由表声明
-    const parent = backMeta.value?.parent
+    if (previous.value) return previous.value
+    const group = activeKey.value
+    const parent = parents[route.name]
     if (parent) {
-      if (!router.hasRoute(parent)) {
-        // 路由名写错时给出明确提示，避免线上出现死链却没人发现
-        if (import.meta.env.DEV) {
-          console.warn(`[BackLink] meta.back.parent="${parent}" 在路由表中不存在，已跳过渲染`)
-        }
-        return null
-      }
-      // §7：顶层分组与 ?group= 同步，返回时把当前 query 带回去
-      return { name: parent, query: route.query }
+      const page = { name: parent, query: { group } }
+      if (allowed(router.resolve(page))) return page
     }
-
-    // ③ 按角色回落工作台（consoleNav 内部会做 group 白名单校验）
-    if (props.role) return backToConsole({ role: props.role, route })
-
-    return null
+    if (props.to) {
+      const page = router.resolve(props.to)
+      if (!['teacher', 'admin', 'student'].includes(page.name) && allowed(page)) return props.to
+    }
+    const requested = groups.value.find(item => item.key === route.query.group)
+    const fallback = user.roleName === 'student' ? 'guide' : user.roleName === 'teacher' ? 'kb' : 'course'
+    return {
+      name: user.roleName === 'student' ? 'student' : 'admin',
+      query: { group: requested?.key || (group === 'my-courses' ? fallback : group) }
+    }
   })
 
-  const labelText = computed(() => {
-    // ① 显式文案
-    if (props.text) return props.text
-
-    // ② 上级路由的 title，保证「标题与导航项同名」
-    const parent = backMeta.value?.parent
-    if (parent && router.hasRoute(parent)) {
-      const parentTitle = router.getRoutes().find((r) => r.name === parent)?.meta?.title
-      if (parentTitle) return parentTitle
-      if (backMeta.value?.label) return backMeta.value.label
-    }
-
-    // ③ 角色兜底
-    if (props.role) return ROLE_HOME_LABEL[props.role] || '上一级'
-
-    return '上一级'
-  })
-
-  return { target, labelText }
+  function goBack(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    if (previous.value) router.back()
+    else router.replace(target.value)
+  }
+  const href = computed(() => router.resolve(target.value).href)
+  return { target, href, goBack }
 }
-
-export { ROLE_HOME_LABEL, CONSOLE_HOME }

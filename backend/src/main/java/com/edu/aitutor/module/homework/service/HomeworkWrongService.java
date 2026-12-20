@@ -27,7 +27,8 @@ public class HomeworkWrongService {
     public PageResult<WrongItem> list(long student, Long course, Long kp, Integer mastery, int page, int size) {
         List<WrongItem> rows = mapper.list(student, course, kp, mastery, size, (page - 1L) * size).stream()
                 .map(w -> new WrongItem(id(w.id()), id(w.questionId()), id(w.courseId()), w.courseName(), id(w.kpId()),
-                        w.kpName(), w.content(), w.userAnswer(), w.answer(), w.analysis(), w.wrongCount(), w.masteryStatus(),
+                        w.kpName(), w.content(), w.questionType(), views.options(w.questionId(), w.options()),
+                        w.userAnswer(), w.answer(), w.analysis(), w.wrongCount(), w.masteryStatus(),
                         atZone(w.lastWrongAt()))).toList();
         return new PageResult<>(mapper.count(student, course, kp, mastery), rows);
     }

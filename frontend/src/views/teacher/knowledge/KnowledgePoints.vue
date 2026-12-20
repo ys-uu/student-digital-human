@@ -1,14 +1,13 @@
 <template>
   <div class="kp-page">
     <!-- 返回上级 -->
-    <BackLink to="/teacher?group=kb" />
+    <BackLink page-title="知识点维护" to="/teacher?group=kb" />
 
     <header class="page-head">
       <div>
         <h2>知识点维护</h2>
         <p class="hint">支持 Excel 与 Word 表格批量导入，并可调整重点、难点、考点、易错点标签与重要度。</p>
       </div>
-      <el-button @click="router.push('/admin')">返回控制台</el-button>
     </header>
 
     <el-card shadow="never" class="card">
@@ -245,7 +244,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   addCourseChapter,
@@ -260,7 +259,6 @@ import {
 import BackLink from '@/components/BackLink.vue'
 
 const route = useRoute()
-const router = useRouter()
 const courses = ref([])
 const chapters = ref([])
 const selectedCourseKey = ref('')

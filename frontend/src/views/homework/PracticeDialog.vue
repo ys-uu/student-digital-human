@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" :title="similar ? '同类题练习' : '错题重做'" width="min(570px, 94vw)"
+  <el-dialog v-model="visible" title="错题重做" width="min(570px, 94vw)"
              :show-close="!saving" :close-on-click-modal="false" :close-on-press-escape="!saving" destroy-on-close>
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
     <p v-if="loading" role="status">正在选题…</p>
@@ -18,7 +18,7 @@
       </div>
       <p v-else class="hint">答对会将本题标为已掌握，答错会记入错题本。练习不改变作业成绩。</p>
     </template>
-    <el-empty v-else-if="!error" :description="similar ? '暂无同知识点、难度相近的可练习题' : '该题暂不可重做，请确认已交卷且题目支持自动判分'" />
+    <el-empty v-else-if="!error" description="该题暂不可重做，请确认已交卷且题目支持自动判分" />
     <template #footer>
       <el-button :disabled="saving" @click="visible = false">{{ result ? '完成' : '关闭' }}</el-button>
       <el-button v-if="item && !result" type="primary" :loading="saving" :disabled="!answer.trim()" @click="submit">提交答案</el-button>
@@ -29,13 +29,12 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { retryQuestion, similarQuestions, submitPractice } from '@/api/v1/homework'
+import { retryQuestion, submitPractice } from '@/api/v1/homework'
 import AnswerField from './AnswerField.vue'
 import { homeworkData, questionTypes } from './shared'
 
 const emit = defineEmits(['saved'])
 const visible = ref(false)
-const similar = ref(false)
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -54,18 +53,17 @@ function next() {
   error.value = ''
 }
 
-async function open(row, mode) {
+async function open(row) {
   const current = ++request
   origin = row.question_id
-  similar.value = mode
   items.value = []
   index.value = -1
   next()
   visible.value = true
   loading.value = true
   try {
-    const data = await homeworkData(mode ? similarQuestions(origin) : retryQuestion(origin))
-    if (current === request) items.value = mode ? data.list : data
+    const data = await homeworkData(retryQuestion(origin))
+    if (current === request) items.value = data
   } catch (cause) {
     if (current === request) error.value = cause.message
   } finally {

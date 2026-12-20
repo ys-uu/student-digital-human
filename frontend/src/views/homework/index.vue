@@ -1,12 +1,9 @@
 <template>
-  <main class="homework-page">
-    <div class="homework-content">
-      <div class="homework-navigation">
-        <BackLink class="back" :to="backToConsole({ role: 'student', route })" />
-        <RouterLink v-if="canView" class="back" to="/wrongbook">错题本</RouterLink>
-      </div>
+  <main class="card-page">
+    <div class="card-content">
+      <BackLink page-title="作业列表" class="back" :to="{ name: 'student', query: { group: 'homework' } }" />
 
-      <header class="page-header">
+      <header class="card-hero">
         <div>
           <h1>作业列表</h1>
           <p>查看课程作业、提交进度和成绩</p>
@@ -14,7 +11,7 @@
         <Icon name="task" class="header-icon" aria-hidden="true" />
       </header>
 
-      <section class="work-panel" aria-label="学生作业">
+      <section class="card-panel" aria-label="学生作业">
         <div class="filters">
           <CourseFilter @change="changeCourse" />
           <label>
@@ -81,13 +78,11 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { listStudentHomework } from '@/api/v1/homework'
 import CourseFilter from './CourseFilter.vue'
 import Icon from '@/components/Icon.vue'
 import { applyTheme, currentTheme } from '@/config/themes'
 import { useUserStore } from '@/stores/user'
-import { backToConsole } from '@/utils/consoleNav'
 import BackLink from '@/components/BackLink.vue'
 
 const types = { 1: '普通作业', 2: '模拟卷' }
@@ -113,8 +108,6 @@ const loading = ref(true)
 const error = ref('')
 const pageCount = computed(() => Math.ceil(total.value / pageSize))
 const user = useUserStore()
-// 「返回学生工作台」带回来源分组（作业与习题组），避免落到默认分组
-const route = useRoute()
 const canView = computed(() => user.hasPermission('homework:view'))
 let latestRequest = 0
 
@@ -176,49 +169,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.homework-page {
-  box-sizing: border-box;
-  min-height: 100vh;
-  padding: clamp(20px, 5vw, 64px);
-  background-color: var(--bg);
-  background-image: var(--bg-image);
-  color: var(--text);
-  text-align: left;
-  font-family: var(--font-head);
-}
-
-.homework-content { max-width: 980px; margin: 0 auto; }
-.homework-navigation { display: flex; justify-content: space-between; gap: 12px; }
 .title-link { color: inherit; text-decoration: none; }
 .title-link:hover { color: var(--accent); text-decoration: underline; }
 /* 返回链接统一走全局 .es-back */
 .back { margin-bottom: 8px; }
 
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin: var(--space-4) 0;
-  padding: clamp(18px, 4vw, 34px);
-  background: var(--accent-soft);
-  border-radius: var(--radius);
-}
-
-.page-header h1 { margin: 0 0 6px; color: var(--text); font: 700 clamp(26px, 5vw, 38px)/1.2 var(--font-head); letter-spacing: 0; }
-.page-header p { margin: 0; font-size: 14px; color: var(--muted); }
-.page-header .header-icon { width: 42px; height: 42px; color: var(--accent); flex: none; }
-
-.work-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
 .filters, .work-item, .pagination { padding: 16px clamp(16px, 4vw, 28px); }
 .filters, .filters label, .pagination { display: flex; align-items: center; gap: 10px; }
-.filters { gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border); font-size: 14px; }
+.filters { gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
 .result-count { margin-left: auto; color: var(--muted); }
 button {
   border: 1px solid var(--border);
@@ -238,7 +196,7 @@ button:disabled { cursor: default; opacity: .55; }
   grid-template-columns: minmax(0, 1.6fr) minmax(135px, 1fr) minmax(96px, auto);
   align-items: center;
   gap: var(--space-3);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 .work-item + .work-item { border-top: 1px solid var(--border); }
 .work-item h2 { margin: 3px 0; color: var(--text); font: 650 17px/1.4 var(--font-head); letter-spacing: 0; overflow-wrap: anywhere; }

@@ -11,7 +11,7 @@ import java.util.List;
 public interface HomeworkWrongMapper {
     String WRONG_FIELDS = """
             select w.id, q.id as question_id, c.id as course_id, cc.course_name, q.kp_id, kp.kp_name,
-                   q.content, a.user_answer, q.answer, q.analysis, w.wrong_count, w.mastery_status, w.last_wrong_at
+                   q.content, q.question_type, q.options, a.user_answer, q.answer, q.analysis, w.wrong_count, w.mastery_status, w.last_wrong_at
             """;
 
     String VISIBLE = """

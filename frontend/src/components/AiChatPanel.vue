@@ -15,7 +15,7 @@
       <div class="avatar-card">
         <!-- 头部行：内嵌在工作台时侧栏可直接切分组，返回按钮只在独立页显示 -->
         <div v-if="showBack" class="avatar-card__head">
-          <BackLink :to="backTarget" size="sm" class="avatar-back" />
+          <BackLink page-title="数字人陪伴" :to="backTarget" size="sm" />
         </div>
 
         <!-- 形象主体：可点进入「形象与情绪」 -->
@@ -1449,7 +1449,7 @@ onBeforeUnmount(() => {
 .session-item .session-title { padding-right: 26px; }
 
 .session-title {
-  font-size: var(--text-sm);
+  font-size: var(--text-heading-sm);
   color: var(--color-text-strong);
   white-space: nowrap;
   overflow: hidden;
@@ -1528,7 +1528,7 @@ onBeforeUnmount(() => {
   max-width: 76%;
   padding: var(--space-2) var(--space-3);
   border-radius: 10px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.7;
   word-break: break-word;
 }
@@ -1732,7 +1732,7 @@ onBeforeUnmount(() => {
   padding-top: 8px;
   border-top: 1px dashed var(--color-surface-3);
 }
-.citation-label { font-size: 12px; color: var(--color-muted); margin-bottom: 6px; }
+.citation-label { font-size: var(--text-xs); color: var(--color-muted); margin-bottom: 6px; }
 
 /* 来源计数徽标：区分知识库与网络 */
 .cite-count {
@@ -1768,7 +1768,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   margin-bottom: 4px;
 }
@@ -1804,7 +1804,7 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--color-surface-3);
   padding: var(--space-3) var(--space-4) var(--space-3);
 }
-.input-area :deep(.el-textarea__inner) { font-size: 14px; }
+.input-area :deep(.el-textarea__inner) { font-size: var(--text-sm); }
 
 /* 输入框上方的课程 / 知识库切换条 */
 .kb-switch-bar {
@@ -1816,9 +1816,9 @@ onBeforeUnmount(() => {
   margin-bottom: var(--space-2);
   border-bottom: 1px dashed var(--color-surface-3);
 }
-.kb-switch-label { font-size: 12px; color: var(--color-muted); flex-shrink: 0; }
+.kb-switch-label { font-size: var(--text-xs); color: var(--color-muted); flex-shrink: 0; }
 .kb-switch-select { width: 240px; }
-.kb-switch-tip { font-size: 12px; color: var(--color-disabled); }
+.kb-switch-tip { font-size: var(--text-xs); color: var(--color-disabled); }
 
 .input-actions {
   display: flex;
@@ -1826,7 +1826,7 @@ onBeforeUnmount(() => {
   align-items: center;
   margin-top: 8px;
 }
-.input-hint { font-size: 12px; color: var(--color-muted); }
+.input-hint { font-size: var(--text-xs); color: var(--color-muted); }
 
-.form-tip { font-size: 12px; color: var(--color-warning); margin-top: 4px; line-height: 1.5; }
+.form-tip { font-size: var(--text-xs); color: var(--color-warning); margin-top: 4px; line-height: 1.5; }
 </style>

@@ -1,7 +1,8 @@
 <template>
-  <div class="chat-page">
+  <div class="chat-page" :class="{ embedded }">
     <!-- ============ 左栏：联系人 / 会话列表 ============ -->
     <aside class="side">
+      <BackLink page-title="私信" v-if="!embedded" :to="backTarget" />
       <header class="side-head">
         <div class="brand">
           <div class="logo">私</div>
@@ -63,13 +64,11 @@
         </template>
       </div>
 
-      <div class="side-foot">
-        <BackLink :to="backTarget" class="side-foot__back" />
-      </div>
+
     </aside>
 
     <!-- ============ 右栏：聊天窗口 ============ -->
-    <main class="main">
+    <section class="main" aria-label="聊天窗口">
       <!-- 未选中会话 -->
       <div v-if="!active" class="empty">
         <div class="empty-ico">💬</div>
@@ -184,13 +183,13 @@
           <button class="send" :disabled="!draft.trim()" @click="submit">发送</button>
         </footer>
       </template>
-    </main>
+    </section>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { usePrivateSocket } from '@/composables/usePrivateSocket'
@@ -204,7 +203,7 @@ import { backToConsole } from '@/utils/consoleNav'
 import BackLink from '@/components/BackLink.vue'
 import { currentTraceId } from '@/utils/trace'
 
-const router = useRouter()
+defineProps({ embedded: Boolean })
 const userStore = useUserStore()
 const route = useRoute()
 
@@ -834,6 +833,22 @@ onUnmounted(() => setActiveConversation(null))
 <style scoped>
 .chat-page { display: flex; height: 100vh; background: var(--bg, var(--color-surface-2)); color: var(--text); font-family: var(--font-body, system-ui, sans-serif); }
 
+.chat-page.embedded {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.embedded .main, .embedded .side { min-height: 0; }
+.embedded .empty { text-align: center; padding: 12px; overflow-y: auto; }
+.embedded .composer textarea { min-width: 0; }
+@media (min-width: 761px) and (max-width: 1040px) {
+  .embedded .side { width: 240px; flex-basis: 240px; }
+}
+
 /* ---------- 左栏 ---------- */
 .side { width: 320px; flex: 0 0 320px; display: flex; flex-direction: column; background: var(--surface, var(--color-surface)); border-right: 1px solid var(--border, var(--color-border)); }
 .side-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 12px; }
@@ -867,7 +882,7 @@ onUnmounted(() => setActiveConversation(null))
 .row1 strong { font-size: 13.5px; font-weight: 600; }
 .row1 time { font-size: 11px; color: var(--muted); flex: 0 0 auto; }
 .row2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; }
-.preview { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { font-style: normal; font-size: 10.5px; background: var(--color-danger); color: var(--color-surface); border-radius: 9px; padding: 1px 6px; }
 .role-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; }
 .role-tag.teacher { background: #fff1e3; color: #c47a1c; }
@@ -892,14 +907,14 @@ onUnmounted(() => setActiveConversation(null))
 .more { margin-left: auto; width: 30px; height: 30px; border: 1px solid var(--border, var(--color-border)); border-radius: 8px; background: transparent; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
 
 .messages { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
-.load-more { align-self: center; margin: 0; font-size: 12px; color: var(--color-primary); cursor: pointer; }
+.load-more { align-self: center; margin: 0; font-size: var(--text-xs); color: var(--color-primary); cursor: pointer; }
 .load-more.done { color: var(--muted); cursor: default; }
 
 .msg { display: flex; gap: 8px; max-width: 70%; }
 .msg.mine { flex-direction: row-reverse; align-self: flex-end; }
 .bubble-wrap { display: flex; flex-direction: column; gap: 3px; }
 .msg.mine .bubble-wrap { align-items: flex-end; }
-.bubble { padding: 9px 12px; border-radius: 12px; background: var(--surface, var(--color-surface)); border: 1px solid var(--border, var(--color-border)); font-size: 13.5px; line-height: 1.55; word-break: break-word; white-space: pre-wrap; }
+.bubble { padding: 9px 12px; border-radius: 12px; background: var(--surface, var(--color-surface)); border: 1px solid var(--border, var(--color-border)); font-size: 14.5px; line-height: 1.55; word-break: break-word; white-space: pre-wrap; }
 .msg.mine .bubble { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-surface); }
 .bubble .media { color: var(--muted); }
 
@@ -913,7 +928,7 @@ onUnmounted(() => setActiveConversation(null))
 .img-fallback {
   display: flex; align-items: center; justify-content: center;
   width: 160px; height: 110px; border-radius: 12px;
-  background: #f2f5fa; color: var(--muted); font-size: 12px;
+  background: #f2f5fa; color: var(--muted); font-size: var(--text-xs);
 }
 
 /* 音频：播放器 + 时长角标 */
@@ -930,7 +945,7 @@ onUnmounted(() => setActiveConversation(null))
 }
 .msg.mine .msg-file { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .3); }
 .msg-file .file-icon { font-size: var(--text-md); line-height: 1; }
-.msg-file .file-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-file .file-name { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 输入区工具栏：图片/音频按钮 */
 .composer .tools { display: flex; gap: 6px; align-items: center; }
@@ -955,13 +970,16 @@ onUnmounted(() => setActiveConversation(null))
 .bubble.failed { background: #fff2f2 !important; border-color: #ffd0d0 !important; color: #d64545 !important; }
 
 .composer { display: flex; gap: 10px; align-items: flex-end; padding: 12px 18px 16px; background: var(--surface, var(--color-surface)); border-top: 1px solid var(--border, var(--color-border)); }
-.composer textarea { flex: 1; resize: none; min-height: 40px; max-height: 120px; padding: 10px 12px; border: 1px solid var(--border, var(--color-border)); border-radius: 10px; font-size: 13.5px; font-family: inherit; outline: none; }
+.composer textarea { flex: 1; resize: none; min-height: 40px; max-height: 120px; padding: 10px 12px; border: 1px solid var(--border, var(--color-border)); border-radius: 10px; font-size: 14.5px; font-family: inherit; outline: none; }
 .composer textarea:focus { border-color: var(--color-primary); }
-.send { padding: 10px 20px; border: none; border-radius: 10px; background: var(--color-primary); color: var(--color-surface); font-size: 13.5px; cursor: pointer; }
+.send { padding: 10px 20px; border: none; border-radius: 10px; background: var(--color-primary); color: var(--color-surface); font-size: 14.5px; cursor: pointer; }
 .send:disabled { background: #c5d4f0; cursor: not-allowed; }
 
 @media (max-width: 760px) {
   .chat-page { flex-direction: column; }
+  .embedded .side { flex-basis: 38%; }
+  .embedded .composer { flex-wrap: wrap; gap: 6px; padding: 10px; }
+  .embedded .composer .tools { width: 100%; }
   .side { width: 100%; flex: 0 0 45vh; border-right: none; border-bottom: 1px solid var(--border, var(--color-border)); }
   .msg { max-width: 86%; }
 }

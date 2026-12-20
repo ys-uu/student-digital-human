@@ -74,6 +74,14 @@ public class StudyPlanService {
     @Resource
     private PermissionService permissionService;
 
+    @Transactional
+    public void deletePlan(Long planId, Long userId) {
+        if (studyPlanMapper.softDeleteOwned(planId, userId) != 1) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学习计划不存在或无权删除");
+        }
+        reviewReminderMapper.softDeleteByPlan(planId, userId);
+    }
+
     /**
      * 可接收学习任务的学生列表（发布页下拉）。
      * 教务可发布给全部在籍学生；教师只能发布给自己负责班级（班主任或任课）的学生。

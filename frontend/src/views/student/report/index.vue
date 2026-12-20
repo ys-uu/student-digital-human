@@ -1,7 +1,7 @@
 <template>
   <div class="report-page">
     <!-- 返回上级 -->
-    <BackLink to="/student?group=report" />
+    <BackLink page-title="学情统计与成长报告" to="/student?group=report" />
 
     <header class="page-header">
       <div>
@@ -315,7 +315,7 @@ onUnmounted(() => clearInterval(pollTimer))
 .page-header h2 { margin: 0 0 4px; }
 .hint { color: var(--color-muted); font-size: var(--text-xs); margin: 0; }
 .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.toolbar-label { color: var(--color-text-secondary); font-size: 14px; }
+.toolbar-label { color: var(--color-text-secondary); font-size: var(--text-sm); }
 .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
 .stat-card { background: var(--color-surface); border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .stat-card .label { color: var(--color-muted); font-size: var(--text-xs); }
@@ -323,7 +323,7 @@ onUnmounted(() => clearInterval(pollTimer))
 .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .weak-card { margin-bottom: 12px; }
 .weak-tags .tag { margin: 0 8px 8px 0; }
-.muted { color: var(--color-disabled); font-size: 12px; margin-left: 8px; }
+.muted { color: var(--color-disabled); font-size: var(--text-xs); margin-left: 8px; }
 .empty { color: var(--color-muted); text-align: center; padding: 24px 0; margin: 0; }
 .detail-period { font-weight: 600; margin-bottom: 8px; }
 .sub-title { font-weight: 600; margin: 12px 0 6px; }

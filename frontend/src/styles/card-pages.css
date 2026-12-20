@@ -1,0 +1,141 @@
+/* 作业列表及工作台卡片入口共享同一套页面尺寸与主题变量。 */
+:is(.card-page, .hw-workspace, .enrollment-workspace) {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: clamp(20px, 5vw, 64px);
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  color: var(--text);
+  text-align: left;
+  font-family: var(--font-head);
+}
+
+.card-content, .hw-container, .enrollment-container {
+  max-width: 980px;
+  margin-inline: auto;
+}
+
+/* 没有外层容器的独立页面，留白计入总宽度。 */
+#app :is(.es-page:not(.ai-chat-page), .teacher-page, .persona-page, .plan-page, .guide-page, .task-page, .notice-page,
+  .report-page, .teacher-analytics, .course-detail, .kp-page, .user-page, .role-page) {
+  --page-gutter: clamp(20px, 5vw, 64px);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(980px + 2 * var(--page-gutter));
+  margin-inline: auto;
+  padding: var(--page-gutter);
+  color: var(--text);
+  text-align: left;
+  font-family: var(--font-head);
+}
+
+#app :is(.card-hero, .hw-header, .page-header, .page-head, .qa-hero) {
+  margin-block: var(--space-4);
+  padding: clamp(18px, 4vw, 34px);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+}
+#app :is(.card-hero, .page-header, .page-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+#app .card-hero:has(> .header-icon) { flex-wrap: nowrap; }
+#app :is(.card-hero, .hw-header, .page-header, .page-head, .qa-hero) :is(h1, h2) {
+  margin: 0 0 6px;
+  font: 700 clamp(26px, 5vw, 38px)/1.2 var(--font-head);
+  color: var(--text);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+#app :is(.card-hero, .hw-header, .page-header, .page-head, .qa-hero) p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+#app .card-hero > .header-icon { width: 42px; height: 42px; color: var(--accent); flex: none; }
+#app :is(.page-header, .page-head) > div { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+#app :is(.card-panel, .hw-panel, .enrollment-panel, .es-card, .group-cards,
+  .persona-page > section, .preview-page .modules, .preview-page .plan-card,
+  .course-grid, .class-grid, .stat-card, .summary-card, .kpi),
+#app :is(.plan-page, .guide-page, .task-page, .notice-page, .report-page,
+  .teacher-analytics, .course-detail, .kp-page) > .el-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+#app :is(.qa-inner, .main > .yc-page, .main > .tmc, .main > .setup-list, .main > .preview-page) {
+  max-width: 980px;
+  margin-inline: auto;
+}
+#app .main:has(> :is(.yc-page, .tmc, .setup-list, .preview-page)) > .topbar {
+  max-width: 980px;
+  margin-inline: auto;
+}
+#app .qa-hero .ava-wrap { float: right; margin: 0 0 8px 16px; }
+#app .qa-hero { display: flow-root; }
+
+/* 同一组内容共用外框，行与行之间保留分隔线。 */
+#app :is(.course-grid, .class-grid, .preview-page .modules, .group-cards) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+#app :is(.course-grid > .course-card, .class-grid > article, .preview-page .module, .group-cards > .q-card) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px clamp(16px, 4vw, 28px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  min-height: 0;
+  text-align: left;
+}
+#app :is(.course-grid > .course-card, .class-grid > article, .preview-page .module, .group-cards > .q-card):not(:first-child) {
+  border-top: 1px solid var(--border);
+}
+#app :is(.course-grid > .course-card, .group-cards > .q-card):is(:hover, :focus-visible) {
+  background: var(--surface-2);
+}
+#app :is(.course-grid > .course-card, .group-cards > .q-card):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (min-width: 900px) {
+  #app :is(.yc-page, .tmc, .setup-list) .course-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 24px;
+  }
+  #app .course-card > :is(.cc-head, h3, .cc-code, .cc-meta, .cc-intro) { grid-column: 1; }
+  #app .course-card > .progress-line { grid-column: 2; grid-row: 3; }
+  #app .course-card > .cc-stats { grid-column: 2; grid-row: 1 / 3; }
+  #app .course-card > .cc-foot { grid-column: 2; grid-row: 4 / 6; flex-wrap: wrap; }
+}
+@media (max-width: 620px) {
+  #app .card-hero > .header-icon { width: 30px; height: 30px; }
+  #app .card-hero.topbar { align-items: stretch; }
+  #app .hw-toolbar > .el-select { max-width: 100%; }
+}
+
+#app .preview-page { padding: 0; }
+#app .preview-page .module:is(:hover, :focus-visible) { background: var(--surface-2); }
+#app .persona-page > .card-hero { grid-column: 1 / -1; margin: 0; }
+#app .teacher-page { background: transparent; }
+#app .teacher-page .actions { flex-wrap: wrap; }
+#app .teacher-page .content { max-width: none; padding: 0; }
+@media (max-width: 960px) {
+  #app .persona-page { grid-template-columns: minmax(0, 1fr); }
+  #app .persona-page .preview-panel { position: static; }
+}

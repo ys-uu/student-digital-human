@@ -71,6 +71,20 @@ class StudyPlanServiceTest {
     @InjectMocks
     private StudyPlanService service;
 
+    @Test
+    void deletesOwnedPlanAndItsReminders() {
+        when(studyPlanMapper.softDeleteOwned(5L, 7L)).thenReturn(1);
+        service.deletePlan(5L, 7L);
+        verify(reviewReminderMapper).softDeleteByPlan(5L, 7L);
+    }
+
+    @Test
+    void missingOrUnownedPlanLeavesRemindersAlone() {
+        assertThatThrownBy(() -> service.deletePlan(5L, 7L))
+                .isInstanceOf(BusinessException.class);
+        verify(reviewReminderMapper, never()).softDeleteByPlan(5L, 7L);
+    }
+
     @BeforeEach
     void setUpSecurityContext() {
         LoginUser principal = new LoginUser(TEACHER_ID, "T20001", null, 1, List.of());

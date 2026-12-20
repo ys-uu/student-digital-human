@@ -62,7 +62,7 @@ public final class HomeworkData {
 
     public record WrongItem(
             long id, long questionId, long courseId, String courseName, Long kpId, String kpName,
-            String content, String userAnswer, String answer, String analysis, int wrongCount,
+            String content, int questionType, String options, String userAnswer, String answer, String analysis, int wrongCount,
             int masteryStatus, LocalDateTime lastWrongAt
     ) {}
 

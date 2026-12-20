@@ -1,12 +1,12 @@
 <template>
   <div class="task-page">
+    <BackLink page-title="今日任务" />
     <header class="page-header">
       <div>
         <h2>今日任务</h2>
         <p class="hint">今日到期与逾期未完成的复习任务。完成后点「刷新」确认状态；通知已读与任务完成相互独立。</p>
       </div>
       <div class="header-actions">
-        <el-button @click="router.push(backTarget)">返回</el-button>
         <el-button type="primary" :loading="loading" @click="load">刷新</el-button>
       </div>
     </header>
@@ -81,16 +81,14 @@
 </template>
 
 <script setup>
+import BackLink from '@/components/BackLink.vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getTodayTasks, finishTask } from '@/api/v1/planTask'
-import { backToConsole } from '@/utils/consoleNav'
 
 const router = useRouter()
-const route = useRoute()
 // 「返回」回到来源工作台分组，没有 group 时回工作台首页
-const backTarget = computed(() => backToConsole({ role: 'student', route }))
 const loading = ref(false)
 const finishingId = ref(null)
 const tasks = ref([])

@@ -132,7 +132,7 @@ const start = (text) => {
   display: flex; flex-direction: column;
   background: var(--bg); background-image: var(--bg-image);
   color: var(--text);
-  font-family: "PingFang SC", "Microsoft YaHei", Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; pointer-events: none; }
 .b1 { width: 520px; height: 520px; top: -180px; left: -120px; background: var(--accent-soft); }
@@ -175,14 +175,14 @@ const start = (text) => {
   padding: var(--space-2) 32px var(--space-5);
 }
 .hero h1 { margin: 8px 0 10px; font-size: clamp(26px, 3vw, 36px); font-family: var(--font-head); color: var(--text-h); }
-.sub { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
+.sub { margin: 0 0 8px; font-size: 14.5px; color: var(--muted); }
 
 .orbit { position: relative; width: min(1080px, 100%); height: 380px; }
 .bubble {
   position: absolute; transform: translate(-50%, -50%);
   display: inline-flex; align-items: center; gap: 8px;
   padding: var(--space-2) var(--space-4);
-  font-size: 13.5px; color: var(--text); font-family: inherit; white-space: nowrap;
+  font-size: 14.5px; color: var(--text); font-family: inherit; white-space: nowrap;
   background: var(--surface); border: 1px solid var(--border);
   box-shadow: var(--shadow); transition: all .18s;
 }
@@ -199,7 +199,7 @@ const start = (text) => {
   padding: 8px 8px 8px var(--space-4);
   background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
 }
-.ask input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13.5px; color: var(--text); font-family: inherit; }
+.ask input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14.5px; color: var(--text); font-family: inherit; }
 .send {
   width: 40px; height: 40px; flex: none; display: grid; place-items: center; cursor: pointer;
   border: 0; border-radius: 12px; color: var(--color-surface);
@@ -215,7 +215,7 @@ const start = (text) => {
   color: var(--accent); background: var(--accent-soft);
 }
 .feats .ic .ic { width: 17px; height: 17px; }
-.feats strong { display: block; font-size: var(--text-sm); color: var(--text); }
+.feats strong { display: block; font-size: var(--text-heading-sm); color: var(--text); }
 .feats em { font-style: normal; font-size: 11.5px; color: var(--muted); }
 
 @media (max-width: 760px) {
@@ -223,7 +223,7 @@ const start = (text) => {
   .name span { display: none; }
   .orbit { height: 300px; }
   .mascot svg { width: 190px; height: 190px; }
-  .bubble { padding: 8px 12px; font-size: 12px; }
+  .bubble { padding: 8px 12px; font-size: var(--text-xs); }
   .feats { gap: 18px; }
 }
 </style>

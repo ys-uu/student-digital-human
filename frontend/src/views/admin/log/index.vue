@@ -17,8 +17,7 @@
   <div class="es-page">
     <PageHeader
       title="日志管理"
-      :breadcrumb="breadcrumb"
-      back-to="/admin"
+      back-to="/admin?group=system"
       />
 
     <section class="es-card es-card--flush">
@@ -588,11 +587,6 @@ const businessTypeMap = { 1: '新增', 2: '修改', 3: '删除', 4: '导出', 5:
 const TAB_NAMES = ['login', 'operation', 'error']
 
 /* 面包屑：Nav 规范要求「面包屑告诉用户层级路径」 */
-const breadcrumb = [
-  { text: '工作台', to: '/admin' },
-  { text: '权限与系统' },
-  { text: '日志管理' }
-]
 
 /* Tab 深链：刷新 / 分享链接后仍停留在同一个 Tab（原则五：操作后界面状态不丢） */
 const activeTab = ref(TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'login')

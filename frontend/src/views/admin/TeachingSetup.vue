@@ -1,95 +1,43 @@
 <template>
   <EnrollmentWorkspace :embedded="embedded" title="课程与班级管理" back="/admin?group=course">
-    <section class="enrollment-panel">
-      <el-alert v-if="error" class="enrollment-alert" :title="error" type="error" :closable="false" show-icon />
-      <el-select v-model="college" clearable filterable placeholder="全部学院" aria-label="按学院筛选" style="max-width:260px">
-        <el-option v-for="item in colleges" :key="item" :value="item" />
-      </el-select>
-      <el-tabs v-model="tab">
-        <el-tab-pane label="班级管理" name="classes">
-          <div class="enrollment-toolbar">
-            <el-button type="primary" @click="openForm('class')">创建班级</el-button>
-            <el-button :loading="busy" @click="load">刷新</el-button>
+    <section class="setup-list" aria-label="课程与班级管理">
+      <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+      <TeachingToolbar v-model:tab="tab" v-model:college="college" v-model:keyword="keyword"
+        :groups="groups" :colleges="colleges" :busy="busy" :create-label="current.create"
+        :create-disabled="tab === 'offerings' && !activeCatalog.length"
+        @refresh="load" @create="openForm(current.mode)" />
+
+      <div :key="tab" v-loading="busy" class="course-grid" :aria-label="current.label">
+        <el-empty v-if="!current.rows.length" :description="busy ? '加载中…' : '暂无符合条件的记录'" />
+        <article v-for="row in current.rows" :key="row.id" class="course-card">
+          <header class="cc-head">
+            <span class="cc-icon"><Icon :name="current.icon" aria-hidden="true" /></span>
+            <span class="cc-kind" :class="tab === 'offerings' ? 'custom' : 'official'">{{ current.kind }}</span>
+            <el-tag size="small" :type="row.status === 1 ? 'success' : 'info'">
+              {{ row.status === 1 ? '正常' : tab === 'offerings' ? '停开' : '停用' }}
+            </el-tag>
+          </header>
+          <h3>{{ tab === 'classes' ? row.className : row.courseName }}</h3>
+          <p class="cc-code">{{ tab === 'classes' ? '班级编号：' + row.classCode : '课程号：' + row.courseCode }}</p>
+          <p class="cc-meta">{{ row.college || '未设置学院' }}<template v-if="tab === 'offerings'"> · {{ row.academicTerm || '未填写学期' }}</template></p>
+          <p v-if="tab === 'courses' && row.intro" class="cc-intro" :title="row.intro">{{ row.intro }}</p>
+
+          <div class="cc-stats">
+            <div v-if="tab === 'classes'"><strong>{{ row.ownerTeacherName || '未设置' }}</strong><span>班主任</span></div>
+            <template v-else-if="tab === 'courses'">
+              <div><strong>{{ row.credit ?? '—' }}</strong><span>学分</span></div>
+              <div><strong>{{ staffReady ? teacherNames(row.id) : '—' }}</strong><span>授课教师</span></div>
+            </template>
+            <template v-else>
+              <div><strong>{{ row.className || '未分配' }}</strong><span>开课班级</span></div>
+              <div><strong>{{ row.teacherName || '未分配' }}</strong><span>任课教师</span></div>
+            </template>
           </div>
-          <el-table v-loading="busy" :data="byCollege(classes)" row-key="id" empty-text="暂无班级">
-            <el-table-column prop="classCode" label="班级编号" min-width="110" />
-            <el-table-column prop="className" label="班级名称" min-width="150" />
-            <el-table-column prop="college" label="学院" min-width="110" />
-            <el-table-column label="班主任" min-width="110">
-              <template #default="{ row }">{{ row.ownerTeacherName || '未设置' }}</template>
-            </el-table-column>
-            <el-table-column label="状态" width="85">
-              <template #default="{ row }">{{ row.status === 1 ? '正常' : '停用' }}</template>
-            </el-table-column>
-            <el-table-column label="成员" width="125">
-              <template #default="{ row }">
-                <el-button link type="primary" @click="openRoster(row)">查看与分配</el-button>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="80">
-              <template #default="{ row }">
-                <el-button link type="danger" :disabled="removing || busy" @click="remove(row, 'class')">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="课程目录" name="courses">
-          <div class="enrollment-toolbar">
-            <el-button type="primary" @click="openForm('catalog')">新建课程</el-button>
-            <el-button :loading="busy" @click="load">刷新</el-button>
-          </div>
-          <el-table v-loading="busy" :data="byCollege(catalog)" row-key="id" empty-text="暂无课程">
-            <el-table-column prop="courseCode" label="课程编号" min-width="100" />
-            <el-table-column prop="courseName" label="课程名称" min-width="130" />
-            <el-table-column prop="college" label="学院" min-width="110" />
-            <el-table-column prop="credit" label="学分" width="85" />
-            <el-table-column label="状态" width="85">
-              <template #default="{ row }">{{ row.status === 1 ? '正常' : '停用' }}</template>
-            </el-table-column>
-            <el-table-column label="授课教师" min-width="130">
-              <template #default="{ row }">
-                <el-button link type="primary" :disabled="!staffReady" @click="openForm('staff', row)">
-                  {{ teachersFor(row.id).map(item => item.realName).join('、') || '指定教师' }}
-                </el-button>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="110">
-              <template #default="{ row }">
-                <el-button link type="primary" :disabled="row.status !== 1" @click="openForm('offering', row)">安排开课</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="开课管理" name="offerings">
-          <div class="enrollment-toolbar">
-            <el-button type="primary" :disabled="!activeCatalog.length" @click="openForm('offering')">安排开课</el-button>
-            <el-button :loading="busy" @click="load">刷新</el-button>
-          </div>
-          <el-table v-loading="busy" :data="byCollege(courses)" row-key="id" empty-text="暂无开课记录">
-            <el-table-column prop="courseCode" label="课程编号" min-width="100" />
-            <el-table-column prop="courseName" label="课程名称" min-width="130" />
-            <el-table-column prop="college" label="开课学院" min-width="110" />
-            <el-table-column label="学期" min-width="125">
-              <template #default="{ row }">{{ row.academicTerm || '未填写' }}</template>
-            </el-table-column>
-            <el-table-column label="开课班级" min-width="120">
-              <template #default="{ row }">{{ row.className || '未分配' }}</template>
-            </el-table-column>
-            <el-table-column label="任课老师" min-width="110">
-              <template #default="{ row }">{{ row.teacherName || '未分配' }}</template>
-            </el-table-column>
-            <el-table-column label="状态" width="85">
-              <template #default="{ row }">{{ row.status === 1 ? '正常' : '停开' }}</template>
-            </el-table-column>
-            <el-table-column label="操作" width="115">
-              <template #default="{ row }">
-                <el-button link type="primary" @click="openForm('assignment', row)">调整分配</el-button>
-                <el-button link type="danger" :disabled="removing || busy" @click="remove(row, 'course')">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
+          <TeachingActions :tab="tab" :active="row.status === 1" :staff-ready="staffReady"
+            :delete-disabled="removing || busy" @form="openForm($event, row)" @roster="openRoster(row)"
+            @remove="remove(row, tab === 'classes' ? 'class' : 'course')" />
+        </article>
+      </div>
     </section>
 
     <el-dialog v-model="formOpen" :title="formTitle" width="min(94vw, 490px)" :before-close="closeWhenIdle"
@@ -181,6 +129,9 @@
 </template>
 
 <script setup>
+import TeachingToolbar from './TeachingToolbar.vue'
+import TeachingActions from './TeachingActions.vue'
+import Icon from '@/components/Icon.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -230,6 +181,21 @@ const staff = ref([])
 const staffReady = ref(false)
 const teachersFor = id => staff.value.filter(t => t.catalogId === id)
 const byCollege = rows => college.value ? rows.filter(row => row.college?.trim() === college.value) : rows
+const teacherNames = id => teachersFor(id).map(item => item.realName).join('、') || '未指定'
+const keyword = ref('')
+const groups = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  const filter = rows => byCollege(rows).filter(row =>
+    [row.courseName, row.courseCode, row.className, row.classCode].some(value =>
+      String(value ?? '').toLowerCase().includes(query)))
+  return [
+    { key: 'classes', label: '班级管理', kind: '班级', icon: 'users', mode: 'class', create: '创建班级', rows: filter(classes.value) },
+    { key: 'courses', label: '课程目录', kind: '课程', icon: 'book', mode: 'catalog', create: '新建课程', rows: filter(catalog.value) },
+    { key: 'offerings', label: '开课管理', kind: '开课', icon: 'calendar', mode: 'offering', create: '安排开课', rows: filter(courses.value) }
+  ]
+})
+const current = computed(() => groups.value.find(group => group.key === tab.value))
+
 function fillTemplate(item) {
   form.intro = item.intro || ''
   form.coverUrl = item.coverUrl || ''
@@ -435,3 +401,10 @@ watch(() => route.query.tab, (value) => {
 }, { immediate: true })
 onMounted(load)
 </script>
+
+<style scoped src="../../styles/course-list.css"></style>
+<style scoped>
+.setup-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.course-card { display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.course-card .cc-stats strong { white-space: normal; }
+</style>

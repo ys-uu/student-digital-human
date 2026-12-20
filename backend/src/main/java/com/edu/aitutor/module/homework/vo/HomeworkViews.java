@@ -78,7 +78,7 @@ public final class HomeworkViews {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record WrongItem(
             String id, String questionId, String courseId, String courseName, String kpId, String kpName,
-            String questionContent, String userAnswer, String answer, String analysis,
+            String questionContent, int questionType, Object options, String userAnswer, String answer, String analysis,
             int wrongCount, int masteryStatus, OffsetDateTime lastWrongAt
     ) {}
 

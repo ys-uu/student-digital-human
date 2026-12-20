@@ -15,11 +15,22 @@
  * ========================================================================== */
 
 /* ---------------------------------------------------------------------------
- * 1. 字号阶梯（严格 6 档，禁止新增第 7 档）
+ * 1. 字号阶梯（正文与标题分别控制）
  * ------------------------------------------------------------------------ */
+/* 只用宋体绘制汉字和中文标点，拉丁字母与数字沿用学术主题字体。 */
+@font-face {
+  font-family: "Console Song";
+  src: local("Songti SC"), local("Songti SC Regular"), local("SimSun"), local("宋体"),
+    local("Noto Serif CJK SC"), local("Source Han Serif SC");
+  unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+    U+FE10-FE1F, U+FE30-FE4F, U+FF01-FF0F, U+FF1A-FF20, U+FF3B-FF40,
+    U+FF5B-FF65, U+20000-323AF;
+}
+
 :root {
-  --text-xs: 12px;   /* 辅助说明、表格次要信息、时间戳 */
-  --text-sm: 14px;   /* 正文默认、表单标签、表格内容 */
+  --text-xs: 13px;   /* 辅助说明、表格次要信息、时间戳 */
+  --text-sm: 15px;   /* 正文默认、表单标签、表格内容 */
+  --text-heading-sm: 14px; /* 小标题独立于正文 */
   --text-md: 16px;   /* 强调正文、卡片标题 */
   --text-lg: 20px;   /* 区块标题 */
   --text-xl: 28px;   /* 页面主标题（每页只出现一次） */
@@ -34,9 +45,11 @@
   --weight-bold: 700;
 
   /* 字体族 */
-  --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", Inter, system-ui,
+  --font-sans: "Console Song", "PingFang SC", "Microsoft YaHei", "Segoe UI", Inter, system-ui,
     -apple-system, sans-serif;
-  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
+  --font-head: var(--font-sans);
+  --font-body: var(--font-sans);
+  --el-font-family: var(--font-sans);
   --font-mono: ui-monospace, "JetBrains Mono", Consolas, "Courier New", monospace;
 }
 
@@ -211,7 +224,6 @@ body.theme-academic {
   --color-muted: #5b6478;
   --color-sidebar: #ffffff;
   --radius-lg: 14px;
-  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
 }
 
 /* 6.2 暖阳纸张：米白 + 暖橙（主色仍只有一个） */
@@ -232,7 +244,6 @@ body.theme-paper {
   --color-muted: #6f5d49;
   --color-sidebar: #fffdf8;
   --radius-lg: 14px;
-  --font-head: Georgia, "Songti SC", "SimSun", serif;
 }
 
 /* 6.3 极简商务：纯白 + 靛蓝，无阴影 */
@@ -256,7 +267,6 @@ body.theme-minimal {
   --shadow-sm: none;
   --shadow-md: none;
   --shadow-lg: 0 10px 26px rgba(17, 17, 20, 0.1);
-  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
 }
 
 /* 6.4 薄雾渐变：雾蓝 + 紫（玻璃拟态，但正文仍用深色保证对比度） */
@@ -280,7 +290,6 @@ body.theme-soft {
   --color-muted: #4f4a75;
   --color-sidebar: #ffffff;
   --radius-lg: 18px;
-  --font-head: "PingFang SC", "Microsoft YaHei", var(--font-sans);
 }
 
 /* 兼容层在主题切换后需要重新求值 */

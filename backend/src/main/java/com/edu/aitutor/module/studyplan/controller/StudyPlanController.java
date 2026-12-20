@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Positive;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,6 +38,14 @@ public class StudyPlanController {
 
     @Resource
     private StudyPlanService studyPlanService;
+
+    @OperationLog(title = "删除学习计划", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{planId}")
+    @PreAuthorize("@ss.hasRole('student')")
+    public Result<Void> deletePlan(@PathVariable @Positive long planId) {
+        studyPlanService.deletePlan(planId, SecurityUtils.currentUserId());
+        return Result.success(null);
+    }
 
     /** 9.1 我的学习计划列表 */
     @GetMapping

@@ -189,7 +189,7 @@ onUnmounted(() => {
   background: var(--bg);
   background-image: var(--bg-image);
   color: var(--text);
-  font-family: "PingFang SC", "Microsoft YaHei", Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; pointer-events: none; }
 .blob-a { width: 520px; height: 520px; top: -180px; left: -120px; background: var(--accent-soft); }
@@ -221,10 +221,10 @@ onUnmounted(() => {
   box-shadow: var(--shadow);
 }
 .panel h2 { margin: 0 0 6px; font-size: var(--text-lg); color: var(--text-h); font-family: var(--font-head); }
-.panel-sub { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+.panel-sub { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--muted); }
 
 :deep(.el-form-item) { margin-bottom: 14px; }
-:deep(.el-form-item__label) { color: var(--muted); font-size: 12.5px; padding-bottom: 4px; }
+:deep(.el-form-item__label) { color: var(--muted); font-size: 13.5px; padding-bottom: 4px; }
 :deep(.el-input__wrapper) { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border) inset; border-radius: 11px; padding: 2px 13px; }
 :deep(.el-input__wrapper.is-focus) { box-shadow: 0 0 0 1px var(--accent) inset, 0 0 0 3px var(--accent-soft); }
 :deep(.el-input__inner) { color: var(--text); }
@@ -246,7 +246,7 @@ onUnmounted(() => {
 .code-line { display: flex; gap: 8px; width: 100%; }
 .code-line .el-input { flex: 1; }
 
-.link-line { margin-top: 14px; text-align: right; font-size: 12.5px; color: var(--muted); }
+.link-line { margin-top: 14px; text-align: right; font-size: 13.5px; color: var(--muted); }
 
 @media (max-width: 600px) {
   .panel { padding: 26px 20px 20px; }

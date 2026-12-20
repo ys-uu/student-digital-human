@@ -235,7 +235,7 @@ const send = () => {
   min-height: 100vh;
   background: var(--bg); background-image: var(--bg-image);
   color: var(--text);
-  font-family: "PingFang SC", "Microsoft YaHei", Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* 左侧图标栏 */
@@ -264,7 +264,7 @@ const send = () => {
 .body { padding: 24px 32px 30px; overflow: auto; }
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
 .head h1 { margin: 0 0 4px; font-size: 27px; font-family: var(--font-head); letter-spacing: .01em; }
-.sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+.sub { margin: 0; font-size: 13.5px; color: var(--muted); }
 
 .auth { display: flex; gap: 10px; }
 .ghost, .solid, .add, .more {
@@ -284,7 +284,7 @@ const send = () => {
 .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
 .tab {
   padding: 8px var(--space-4);
-  font-size: 13.5px; color: var(--muted); background: transparent; border: 1px solid transparent;
+  font-size: 14.5px; color: var(--muted); background: transparent; border: 1px solid transparent;
 }
 .tab.active { color: var(--color-surface); background: linear-gradient(100deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 18px rgba(124,92,255,.22); }
 .tab:not(.active):hover { background: var(--surface); border-color: var(--border); }
@@ -333,7 +333,7 @@ const send = () => {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.meta span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta span { font-size: var(--text-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta em { font-style: normal; font-size: 10.5px; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
 
 .tip { margin-top: 20px; text-align: center; font-size: 11.5px; color: var(--muted); }
@@ -343,14 +343,14 @@ const send = () => {
 .explore-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .explore-head h2 { margin: 0; font-size: var(--text-lg); font-family: var(--font-head); }
 .seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
-.seg span { padding: 6px 16px; border-radius: 999px; font-size: 12.5px; color: var(--muted); }
+.seg span { padding: 6px 16px; border-radius: 999px; font-size: 13.5px; color: var(--muted); }
 .seg .on { color: var(--text); background: var(--surface-2); }
 .orbit { position: relative; flex: 1; min-height: 340px; }
 .bubble {
   position: absolute; transform: translate(-50%, -50%);
   display: inline-flex; align-items: center; gap: 8px;
   padding: var(--space-2) var(--space-4);
-  font-size: 13.5px; color: var(--text); font-family: inherit;
+  font-size: 14.5px; color: var(--text); font-family: inherit;
   background: var(--surface); border: 1px solid var(--border);
   box-shadow: var(--shadow); transition: all .18s;
 }
@@ -370,7 +370,7 @@ const send = () => {
   padding: 8px 8px 8px var(--space-4);
   background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
 }
-.ask input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 13.5px; color: var(--text); font-family: inherit; }
+.ask input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 14.5px; color: var(--text); font-family: inherit; }
 .send-btn {
   width: 40px; height: 40px; flex: none; display: grid; place-items: center; cursor: pointer;
   border: 0; border-radius: 12px; color: var(--color-surface);
