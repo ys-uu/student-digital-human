@@ -197,6 +197,7 @@ function trackCourse(eventType, id, duration) {
   track(eventType, { targetType: 'custom_course', targetId: id, stayMs: duration })
 }
 
+// ===== 【1.1 曝光｜开始】 ===== 记录学生实际看到的推荐卡片，避免滚动时重复计数。
 // 曝光埋点 course_rec_view：卡片至少露出一半，同一次进入页面每门推荐课只记一次。
 function observeCourses() {
   observer?.disconnect()
@@ -212,7 +213,9 @@ function observeCourses() {
   }, { threshold: 0.5 })
   courseList.value.querySelectorAll('[data-course-id]').forEach((card) => observer.observe(card))
 }
+// ===== 【1.1 曝光｜结束】 =====
 
+// ===== 【1.2 停留时长｜开始】 ===== 把学生在前台预览这门课的几段时间加起来，结束时再上报。
 // 切到后台时暂停累计，回到前台后继续计算同一段课程预览。
 function pauseStay() {
   if (stayStartedAt === null) return
@@ -244,6 +247,7 @@ function onVisibilityChange() {
   if (stayCourseId) startStay()
   observeCourses()
 }
+// ===== 【1.2 停留时长｜结束】 =====
 
 async function loadRecommendations() {
   const version = ++listVersion
@@ -340,6 +344,7 @@ async function loadSelected() {
   }
 }
 
+// ===== 【1.3 点击｜开始】 ===== 打开新预览时记一次，加载失败或重复打开当前详情不计。
 async function openCourse(id) {
   const version = ++previewVersion
   try {
@@ -362,6 +367,7 @@ async function openCourse(id) {
     loadSelected()
   }
 }
+// ===== 【1.3 点击｜结束】 =====
 
 async function react(type, active) {
   const id = preview.value.id
@@ -387,6 +393,7 @@ function selectShareUrl(event) {
   event.target.select()
 }
 
+// ===== 【1.4 分享｜开始】 ===== 系统分享、自动复制和手动复制链接都记为分享。
 // 分享埋点 share：手动复制链接，或系统分享和剪贴板操作成功时记录。
 function recordCopiedLink() {
   if (preview.value) trackCourse('share', preview.value.id)
@@ -407,6 +414,7 @@ async function shareCourse() {
     if (error.name !== 'AbortError' && preview.value?.id === course.id) shareUrl.value = url.href
   }
 }
+// ===== 【1.4 分享｜结束】 =====
 
 watch(subjectType, refreshRecommendations)
 watch([visibleCourses, courseList], observeCourses, { flush: 'post' })

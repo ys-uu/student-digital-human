@@ -16,6 +16,7 @@ public interface CourseFeatureMapper {
             where target_type = 'custom_course' and create_time >= current_timestamp - interval 25 hour
             """)
     long latestEventId();
+    // ===== 【3.1 时间窗口与行为权重｜开始】 ===== 按学生和课程统计近 24 小时热度、近 1 小时兴趣和近 5 分钟曝光及点击次数。
     //统计窗口与行为权重
     @Select("""
             with events as (
@@ -54,4 +55,5 @@ public interface CourseFeatureMapper {
             """)
     List<WindowSignal> currentWindow(@Param("asOf") long asOf, @Param("dayAgo") long dayAgo,
                                      @Param("hourAgo") long hourAgo, @Param("fiveMinutesAgo") long fiveMinutesAgo);
+    // ===== 【3.1 时间窗口与行为权重｜结束】 =====
 }

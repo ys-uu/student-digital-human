@@ -314,7 +314,7 @@ services:
       # 这三个值必须与宿主机 application-dev.yaml、.env 保持一致。
       JWT_SECRET: "${JWT_SECRET:?必须在工程根 .env 中配置 JWT_SECRET 且与 Java 一致}"
       INTERNAL_TOKEN: "${INTERNAL_TOKEN:?必须在工程根 .env 中配置 INTERNAL_TOKEN}"
-      LLM_API_KEY: "${LLM_API_KEY:?必须在工程根 .env 中配置 LLM_API_KEY}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
       LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com/v1}"
       LLM_MODEL: "${LLM_MODEL:-deepseek-chat}"
       # 图片搜题：百度 OCR（未配置时图片搜题返回 503，不影响文本问答）

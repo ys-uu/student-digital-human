@@ -95,6 +95,7 @@ public class CourseFeatureStore {
         return executor;
     }
 
+    // ===== 【3.2 定时汇总｜开始】 ===== 默认每轮结束 2 秒后再检查。按课程累加热度和次数，按学生和学科累加兴趣分。
     @Scheduled(fixedDelayString = "${job.course-feature.fixed-delay-ms:2000}")
     public void refresh() {
         // 数据库/Redis 不可用时进入退避：跳过执行而不是每 2 秒白跑一次（日志也随之收敛）
@@ -128,6 +129,7 @@ public class CourseFeatureStore {
             taskGuard.recordFailure(REFRESH_TASK, "刷新课程实时特征失败", error);
         }
     }
+    // ===== 【3.2 定时汇总｜结束】 =====
 
     public Features read(long studentId) {
         try {
@@ -147,6 +149,7 @@ public class CourseFeatureStore {
         onlineReads.shutdown();
     }
 
+    // ===== 【4.2 读取｜开始】 ===== Redis 一次读取课程统计和当前学生的兴趣分，没有个人记录时用空的兴趣表。
     private Features readSnapshot(long studentId) {
         List<String> values = hashes.multiGet(KEY, List.of(ITEMS, userField(studentId)));
         if (values == null || values.isEmpty() || values.get(0) == null) return Features.EMPTY;
@@ -155,7 +158,9 @@ public class CourseFeatureStore {
         User user = values.get(1) == null ? new User(Map.of()) : json.readValue(values.get(1), User.class);
         return new Features(items, user.subjects());
     }
+    // ===== 【4.2 读取｜结束】 =====
 
+    // ===== 【3.3 写入｜开始】 ===== Redis 把课程统计和学生兴趣先写到临时键，再整体替换旧快照，有效期 45 秒。
     private void replaceSnapshot(Map<String, String> snapshot) {
         List<String> args = new ArrayList<>(1 + snapshot.size() * 2);
         args.add("45");
@@ -165,6 +170,7 @@ public class CourseFeatureStore {
         });
         redis.execute(PUBLISH, List.of(KEY, KEY + ":staging"), args.toArray());
     }
+    // ===== 【3.3 写入｜结束】 =====
 
     private static String userField(long studentId) {
         return "user:" + studentId;

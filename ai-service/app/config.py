@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     # ----- 第三方大模型（DeepSeek，OpenAI 兼容协议）-----
     LLM_BASE_URL: str = "https://api.deepseek.com/v1"
-    LLM_API_KEY: str
+    LLM_API_KEY: str = ""
     LLM_MODEL: str = "deepseek-chat"
     LLM_TEMPERATURE: float = 0.7
     # 连接超时 / 读取超时（秒）。读取超时需小于 Nginx 的 proxy_read_timeout(300s)
@@ -137,4 +137,4 @@ class Settings(BaseSettings):
     WEB_SEARCH_MAX_CHARS: int = 1500
 
 
-settings = Settings()  # 缺失 JWT_SECRET / INTERNAL_TOKEN / LLM_API_KEY 时此处直接抛错
+settings = Settings()  # JWT_SECRET 和 INTERNAL_TOKEN 仍用于服务认证

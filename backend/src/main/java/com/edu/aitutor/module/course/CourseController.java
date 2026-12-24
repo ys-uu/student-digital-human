@@ -52,11 +52,13 @@ public class CourseController {
         this.courses = courses;
     }
 
+    // ===== 【4.1 推荐接口｜开始】 ===== 学生请求推荐时，按登录学生和可选的学科筛选条件获取课程。
     @GetMapping("/student/custom-courses/recommendations")
     @PreAuthorize(STUDENT)
     public Result<List<PublishedCourse>> recommendations(@RequestParam(required = false) @Min(1) @Max(6) Integer subjectType) {
         return Result.success(courses.recommendations(SecurityUtils.currentUserId(), subjectType));
     }
+    // ===== 【4.1 推荐接口｜结束】 =====
 
     @GetMapping("/student/custom-courses/search")
     @PreAuthorize(STUDENT)
@@ -129,8 +131,8 @@ public class CourseController {
 
     @GetMapping("/teacher/custom-courses")
     @PreAuthorize(TEACHER)
-    public Result<List<CustomCourseOverview>> recentCustomCourses() {
-        return Result.success(courses.recentCustomCourses(SecurityUtils.currentUserId()));
+    public Result<List<CustomCourseOverview>> customCourses(@RequestParam(defaultValue = "false") boolean all) {
+        return Result.success(courses.customCourses(SecurityUtils.currentUserId(), all));
     }
 
     /** 自建课的教学班列表：教师通过班级组织学生、查看班级号与学生数 */

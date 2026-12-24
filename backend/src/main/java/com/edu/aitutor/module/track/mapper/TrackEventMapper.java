@@ -18,6 +18,7 @@ import java.util.List;
 @Mapper
 public interface TrackEventMapper {
 
+    // ===== 【2.4 写入行为日志｜开始】 ===== 每个事件对应 track_event 表的一行，foreach 将多行拼成一次 INSERT。
     /**
      * 批量插入事件流水。values 最多 500 条，由 Service 层分片控制。
      */
@@ -28,6 +29,7 @@ public interface TrackEventMapper {
             "</foreach>" +
             "</script>")
     int insertBatch(@Param("list") List<TrackEvent> list);
+    // ===== 【2.4 写入行为日志｜结束】 =====
 
     @Select("""
             <script>

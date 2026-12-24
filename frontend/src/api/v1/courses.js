@@ -38,7 +38,7 @@ export const listSelectedCourses = () => courseRequest({ url: studentCoursesUrl 
 export const setCourseReaction = (id, type, active, sessionId) =>
   courseRequest({ url: studentCoursesUrl + '/' + id + '/reactions/' + type, method: 'put', data: { active, sessionId } })
 
-export const listCustomCourses = () => courseRequest({ url: teacherCoursesUrl })
+export const listCustomCourses = () => courseRequest({ url: teacherCoursesUrl, params: { all: true } })
 
 export const createCustomCourse = (data) => courseRequest({ url: '/api/v1/courses', method: 'post', data })
 

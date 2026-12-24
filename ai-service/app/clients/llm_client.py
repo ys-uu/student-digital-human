@@ -26,7 +26,7 @@ class LLMError(Exception):
 
 
 async def stream_chat(messages: list[dict], model: str | None = None,
-                      max_tokens: int | None = None) -> AsyncIterator[dict]:
+                      max_tokens: int | None = None, *, api_key: str | None = None) -> AsyncIterator[dict]:
     """逐块产出 {"delta": str} 或 {"usage": {...}}。
 
     调用方负责异常处理与落库；本函数不吞异常。
@@ -44,7 +44,7 @@ async def stream_chat(messages: list[dict], model: str | None = None,
     if max_tokens:
         payload["max_tokens"] = max_tokens
     headers = {
-        "Authorization": f"Bearer {settings.LLM_API_KEY}",
+        "Authorization": f"Bearer {api_key or settings.LLM_API_KEY}",
         "Content-Type": "application/json",
     }
     timeout = httpx.Timeout(
@@ -53,19 +53,21 @@ async def stream_chat(messages: list[dict], model: str | None = None,
         write=30.0,
         pool=settings.LLM_CONNECT_TIMEOUT,
     )
-    url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
+    # Never forward user credentials to a deployment-specific provider.
+    base = "https://api.deepseek.com/v1" if api_key else settings.LLM_BASE_URL.rstrip("/")
+    url = f"{base}/chat/completions"
 
     attempt = 0
     while True:
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 async with client.stream("POST", url, json=payload, headers=headers) as resp:
-                    if resp.status_code >= 400:
-                        body = (await resp.aread()).decode("utf-8", "ignore")[:300]
+                    if resp.status_code >= 300:
+                        if resp.status_code < 400:
+                            raise LLMError("上游模型重定向已拒绝")
                         # 4xx（除 429）属于配置/参数错误，重试没有意义
                         if 400 <= resp.status_code < 500 and resp.status_code != 429:
-                            log.error("上游模型返回客户端错误 status=%s body=%s",
-                                      resp.status_code, body)
+                            log.error("上游模型返回客户端错误 status=%s", resp.status_code)
                             raise LLMError(f"上游模型返回 {resp.status_code}")
                         raise httpx.HTTPStatusError("upstream", request=resp.request, response=resp)
 
@@ -78,7 +80,7 @@ async def stream_chat(messages: list[dict], model: str | None = None,
                         try:
                             chunk = json.loads(data)
                         except json.JSONDecodeError:
-                            log.warning("上游返回无法解析的流数据，已跳过: %s", data[:120])
+                            log.warning("上游返回无法解析的流数据，已跳过")
                             continue
 
                         # 用量通常只出现在最后一个 chunk（choices 为空）
@@ -105,11 +107,11 @@ async def stream_chat(messages: list[dict], model: str | None = None,
 
 
 async def stream_chat_safe(messages: list[dict], model: str | None = None,
-                           max_tokens: int | None = None) -> AsyncIterator[dict]:
+                           max_tokens: int | None = None, *, api_key: str | None = None) -> AsyncIterator[dict]:
     """包装版：已产出过 delta 后不再重试（避免用户看到重复回答）。"""
     emitted = False
     try:
-        async for item in stream_chat(messages, model=model, max_tokens=max_tokens):
+        async for item in stream_chat(messages, model=model, max_tokens=max_tokens, api_key=api_key):
             if item.get("delta"):
                 emitted = True
             yield item

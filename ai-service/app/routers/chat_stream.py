@@ -11,6 +11,7 @@ FastAPI 会把 Depends 与 Body 一起解析，若把鉴权写成 Depends，
 from __future__ import annotations
 
 import logging
+import re
 
 import asyncio
 import base64
@@ -213,6 +214,7 @@ async def stream_chat(
     session_id: str,
     body: dict,
     authorization: str | None = Header(default=None),
+    x_deepseek_key: str | None = Header(default=None, alias="X-DeepSeek-Key"),
 ):
     """返回 text/event-stream。"""
     # 调试用：记录收到的关键字段，便于区分「前端没传」与「后端没读到」
@@ -238,6 +240,11 @@ async def stream_chat(
 
     # ---------- 2. 鉴权（放在取图之前：不让未登录用户触达对象存储）----------
     user: CurrentUser = current_user(authorization)
+    if x_deepseek_key is not None:
+        if not re.fullmatch(r"sk-[A-Za-z0-9_-]{8,250}", x_deepseek_key):
+            raise HTTPException(status_code=400, detail="DeepSeek API Key 格式有误，请在「形象与情绪」中重新设置")
+    elif settings.LLM_API_KEY in ("", "offline-demo"):
+        raise HTTPException(status_code=400, detail="请点击数字人头像，在「形象与情绪」中设置 DeepSeek API Key")
 
     # ---------- 3. 图片搜题：图片直接交给视觉模型 ----------
     # msgType=3 表示用户上传了题目图片：从 MinIO 取出图片转成 data URL，
@@ -273,6 +280,7 @@ async def stream_chat(
             client_msg_id=req.clientMsgId,
             user=user,
             image_data_url=image_data_url,
+            api_key=x_deepseek_key,
         ),
         media_type="text/event-stream; charset=utf-8",
         headers={

@@ -72,7 +72,7 @@ java_client.save_messages = _save
 
 
 def patch_llm(chunks=None, fail: bool = False):
-    async def _stream(messages):
+    async def _stream(messages, **kwargs):
         if fail:
             raise llm_client.LLMError("上游模型调用失败")
         for c in chunks:
