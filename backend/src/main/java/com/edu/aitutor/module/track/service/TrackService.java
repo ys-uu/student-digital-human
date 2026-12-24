@@ -34,6 +34,7 @@ public class TrackService {
     @Resource
     private TrackQueueService trackQueueService;
 
+    // ===== 【2.2 事件校验｜开始】 ===== 检查学生身份、课程是否已发布、行为类型和停留时长，修正异常时间戳。
     // 课程埋点仅接收学生对已发布自建课的允许事件。
     public void recordClientBatch(Long userId, List<TrackEventItem> items, boolean canTrackCustomCourses) {
         List<Long> requestedIds = canTrackCustomCourses ? items.stream()
@@ -66,11 +67,13 @@ public class TrackService {
         }
         recordBatch(userId, accepted);
     }
+    // ===== 【2.2 事件校验｜结束】 =====
 
     private boolean isCourseEvent(TrackEventItem item) {
         return item.getTargetType() != null && CUSTOM_COURSE.equalsIgnoreCase(item.getTargetType().strip());
     }
 
+    // ===== 【2.3 批量落库｜开始】 ===== 将行为整理成数据库记录，每批最多写入 500 条，有事务时等提交后再入队。
     /**
      * 接收一批事件：先落库（事实源），再投队列（供实时消费）。
      * 落库失败直接抛异常让接口返回错误，前端会重试；投队列失败（队列满）静默丢弃。
@@ -107,6 +110,7 @@ public class TrackService {
             enqueue(events);
         }
     }
+    // ===== 【2.3 批量落库｜结束】 =====
 
     private void enqueue(List<TrackEvent> events) {
         events.forEach(trackQueueService::offer);

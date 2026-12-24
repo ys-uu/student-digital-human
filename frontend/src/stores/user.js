@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { clearDeepSeekKey } from '@/utils/deepSeekKey'
 import { logout as logoutApi, getMe, refreshToken as refreshApi } from '@/api/v1/auth'
 
 export const useUserStore = defineStore('user', {
@@ -25,6 +26,7 @@ export const useUserStore = defineStore('user', {
   actions: {
     /** 登录成功后统一保存（后端 TokenVO 结构，已不含 refreshToken） */
     setLogin(loginData) {
+      clearDeepSeekKey()
       this.token = loginData.accessToken
       this.userInfo = loginData.user || {}
       this.permissions = loginData.user?.permissions || []
@@ -70,6 +72,7 @@ export const useUserStore = defineStore('user', {
       this.clear()
     },
     clear() {
+      clearDeepSeekKey()
       this.token = ''
       this.permissions = []
       this.userInfo = {}

@@ -32,6 +32,7 @@ public class TrackController {
     @Resource
     private PermissionService permissionService;
 
+    // ===== 【2.1 接收埋点｜开始】 ===== 从登录信息确定是谁在操作，再把整批行为交给服务层检查。
     /**
      * 前端批量上报入口。课程曝光、点击、分享和停留由此进入校验，学生身份取自登录态。
      */
@@ -45,6 +46,7 @@ public class TrackController {
         trackService.recordClientBatch(userId, request.getEvents(), permissionService.hasRole("student"));
         return Result.success(null);
     }
+    // ===== 【2.1 接收埋点｜结束】 =====
 
     /**
      * 查询当前用户的实时特征（近 1h / 24h 滑动窗口）。

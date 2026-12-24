@@ -144,6 +144,7 @@ public interface CourseMapper {
     CustomCourse lockCustomCourse(@Param("teacherId") long teacherId, @Param("requestId") String requestId);
 
     @Select("""
+            <script>
             select c.id, c.course_code, c.course_name, c.subject_type, c.college, c.credit, c.intro, c.source_catalog_id,
                    c.create_time, c.published_at,
                    (select count(*) from chapter ch where ch.custom_course_id = c.id and ch.is_deleted = 0) as chapter_count,
@@ -155,9 +156,11 @@ public interface CourseMapper {
                     where ci.custom_course_id = c.id and ci.is_deleted = 0) as student_count
             from teacher_custom_course c
             where c.teacher_id = #{teacherId}
-            order by c.id desc limit 20
+            order by c.id desc
+            <if test="!all">limit 20</if>
+            </script>
             """)
-    List<CourseData.CustomCourseOverview> recentCustomCourseOverviews(long teacherId);
+    List<CourseData.CustomCourseOverview> customCourseOverviews(@Param("teacherId") long teacherId, @Param("all") boolean all);
 
     @Select("select " + CUSTOM_COLUMNS + " from teacher_custom_course where id = #{courseId} and teacher_id = #{teacherId}")
     CustomCourse findOwnedCourse(@Param("teacherId") long teacherId, @Param("courseId") long courseId);

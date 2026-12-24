@@ -1,69 +1,72 @@
 <template>
   <EnrollmentWorkspace title="教学课程" back="/teacher?group=kb">
-    <section class="enrollment-panel" style="margin-bottom: 20px">
+    <section class="enrollment-panel course-panel">
       <div class="course-heading">
-        <h2>我教的课</h2>
-        <el-select v-model="college" filterable clearable placeholder="全部学院" aria-label="开课学院" style="width:180px">
+        <div class="course-tabs" role="group" aria-label="课程类型">
+          <button type="button" :aria-pressed="custom" @click="custom = true">我的自建课 <span>{{ courses.length }}</span></button>
+          <button type="button" :aria-pressed="!custom" @click="custom = false">我教的课 <span>{{ teaching.length }}</span></button>
+        </div>
+        <el-button type="primary" @click="openCreate">创建自建课</el-button>
+      </div>
+      <div class="filters">
+        <el-input v-model="keyword" clearable :placeholder="custom ? '搜索课程名称或课程号' : '搜索课程名称或教学班'" aria-label="搜索课程" />
+        <el-select v-if="custom" v-model="status" clearable placeholder="全部状态" aria-label="发布状态">
+          <el-option label="已发布" value="published" />
+          <el-option label="未发布" value="draft" />
+        </el-select>
+        <el-select v-else v-model="college" filterable clearable placeholder="全部学院" aria-label="开课学院">
           <el-option v-for="item in colleges" :key="item" :value="item" />
         </el-select>
       </div>
       <el-alert v-if="setupError" type="error" :title="setupError" :closable="false" />
-      <el-table :data="teaching.filter(row => !college || row.college?.trim() === college)" row-key="id" empty-text="暂无任教班级">
-        <el-table-column prop="courseName" label="课程名称" min-width="140" />
-        <el-table-column prop="college" label="开课学院" min-width="120" />
-        <el-table-column prop="credit" label="学分" width="65" />
-        <el-table-column prop="className" label="教学班" min-width="140" />
-        <el-table-column prop="academicTerm" label="学期" min-width="110" />
-        <el-table-column prop="studentCount" label="学生人数" width="90" />
-      </el-table>
-    </section>
-    <section class="enrollment-panel">
-      <div class="course-heading">
-        <h2>我的自建课</h2>
-        <el-button type="primary" @click="openCreate">创建自建课</el-button>
-      </div>
-      <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
-      <el-table v-loading="loading" :data="courses" row-key="id" empty-text="暂无自建课">
-        <el-table-column prop="courseName" label="课程名称" min-width="150" />
-        <el-table-column label="课程号" width="140">
-          <template #default="{ row }">
-            <span class="course-code">{{ row.courseCode }}</span>
-            <el-button link type="primary" @click.stop="copyCourseCode(row.courseCode)">复制</el-button>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.publishedAt ? 'success' : 'info'" size="small">
-              {{ row.publishedAt ? '已发布' : '未发布' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="college" label="学院" min-width="110" />
-        <el-table-column prop="credit" label="学分" width="65" />
-        <el-table-column label="学科" min-width="80">
-          <template #default="{ row }">{{ courseSubjects[row.subjectType - 1] }}</template>
-        </el-table-column>
-        <el-table-column prop="chapterCount" label="章节" width="70" align="center" />
-        <el-table-column prop="knowledgePointCount" label="知识点" width="80" align="center" />
-        <el-table-column prop="classCount" label="班级" width="70" align="center" />
-        <el-table-column prop="studentCount" label="学生" width="70" align="center" />
-        <el-table-column label="操作" min-width="290">
-          <template #default="{ row }">
-            <div class="row-actions" @click.stop>
+      <el-alert v-if="custom && listError" :title="listError" type="error" :closable="false" show-icon />
+      <div v-loading="custom ? loading : teachingLoading" class="course-list">
+        <article v-for="row in visibleRows" :key="row.id" class="course-row">
+          <div class="identity">
+            <div class="title-line">
+              <h3>{{ row.courseName }}</h3>
+              <el-tag v-if="custom" :type="row.publishedAt ? 'success' : 'info'" size="small">
+                {{ row.publishedAt ? '已发布' : '未发布' }}
+              </el-tag>
+            </div>
+            <div v-if="custom && row.courseCode" class="course-code">
+              课程号 <strong>{{ row.courseCode }}</strong>
+              <el-button link type="primary" @click="copyCourseCode(row.courseCode)">复制</el-button>
+            </div>
+            <div class="details">
+              <span v-if="row.college">{{ row.college }}</span>
+              <span v-if="custom && row.subjectType">{{ courseSubjects[row.subjectType - 1] }}</span>
+              <span v-if="row.credit != null">{{ row.credit }} 学分</span>
+            </div>
+          </div>
+          <template v-if="custom">
+            <dl class="metrics">
+              <div><dt>章节</dt><dd>{{ row.chapterCount ?? 0 }}</dd></div>
+              <div><dt>知识点</dt><dd>{{ row.knowledgePointCount ?? 0 }}</dd></div>
+              <div><dt>班级</dt><dd>{{ row.classCount ?? 0 }}</dd></div>
+              <div><dt>学生</dt><dd>{{ row.studentCount ?? 0 }}</dd></div>
+            </dl>
+            <div class="row-actions">
               <el-button type="primary" link @click="goDetail(row)">班级与任务</el-button>
               <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
               <el-button type="primary" link @click="goKnowledge(row)">知识点维护</el-button>
-              <el-button v-if="!row.publishedAt" type="success" link :loading="publishing.has(row.id)"
-                @click="togglePublication(row)">发布</el-button>
-              <el-button v-else type="warning" link :loading="publishing.has(row.id)"
-                @click="togglePublication(row)">下架</el-button>
+              <el-button :type="row.publishedAt ? 'warning' : 'success'" link :loading="publishing.has(row.id)"
+                @click="togglePublication(row)">{{ row.publishedAt ? '下架' : '发布' }}</el-button>
             </div>
           </template>
-        </el-table-column>
-      </el-table>
-      <p class="table-tip">
-        课程归属教师，每门课有唯一课程号：点击「发布」后课程进入学生端课程中心展示；学生可输入课程号或课程名称查找课程并申请加入其教学班，也可以在「班级与入班申请」中凭班级号申请加入。
-      </p>
+          <template v-else>
+            <div>{{ row.className || '未分班' }}<div class="details">{{ row.academicTerm || '学期待定' }}</div></div>
+            <div>学生 {{ row.studentCount ?? 0 }} 人</div>
+          </template>
+        </article>
+        <el-empty v-if="!visibleRows.length && !(custom ? loading || listError : teachingLoading || setupError)"
+          :image-size="72" :description="hasFilter ? '没有匹配的课程' : custom ? '暂无自建课' : '暂无任教班级'" />
+      </div>
+      <footer class="pager">
+        <span>共 {{ filtered.length }} 门</span>
+        <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[5, 10, 20]"
+          :total="filtered.length" :pager-count="5" layout="sizes, prev, pager, next" background />
+      </footer>
     </section>
 
     <el-dialog v-model="open" :title="editId ? '编辑自建课' : '创建自建课'" width="min(500px, 94vw)" destroy-on-close
@@ -89,7 +92,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import EnrollmentWorkspace from '@/components/EnrollmentWorkspace.vue'
@@ -120,6 +123,30 @@ const loading = ref(false)
 const listError = ref('')
 const formError = ref('')
 let lastSubmission
+
+const custom = ref(true)
+const teachingLoading = ref(true)
+const keyword = ref('')
+const status = ref('')
+const page = ref(1)
+const pageSize = ref(5)
+const hasFilter = computed(() => keyword.value.trim() || (custom.value ? status.value : college.value))
+const filtered = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  return (custom.value ? courses.value : teaching.value).filter(row => {
+    if (custom.value) {
+      if (status.value && Boolean(row.publishedAt) !== (status.value === 'published')) return false
+    } else if (college.value && row.college?.trim() !== college.value) return false
+    return [row.courseName, custom.value ? row.courseCode : row.className]
+      .some(value => String(value ?? '').toLowerCase().includes(query))
+  })
+})
+const visibleRows = computed(() => filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
+watch(custom, () => { keyword.value = '' })
+watch([custom, keyword, status, college, pageSize], () => { page.value = 1 })
+watch(() => filtered.value.length, total => {
+  page.value = Math.min(page.value, Math.max(1, Math.ceil(total / pageSize.value)))
+})
 
 async function loadCourses() {
   loading.value = true
@@ -152,10 +179,6 @@ function openEdit(row) {
   })
   formError.value = ''
   open.value = true
-}
-
-function handleRowClick(row) {
-  if (row) openEdit(row)
 }
 
 function goKnowledge(row) {
@@ -226,7 +249,11 @@ async function save() {
       const course = await createCustomCourse({ ...payload, requestId: lastSubmission.requestId })
       open.value = false
       ElMessage.success('草稿已保存')
-      courses.value = [course, ...courses.value.filter((item) => item.id !== course.id)].slice(0, 20)
+      custom.value = true
+      keyword.value = ''
+      status.value = ''
+      page.value = 1
+      courses.value = [course, ...courses.value.filter(item => item.id !== course.id)]
       await loadCourses()
     }
   } catch (error) {
@@ -237,21 +264,52 @@ async function save() {
 }
 
 onMounted(() => {
+  listTeachingCourses().then(rows => { teaching.value = rows })
+    .catch(error => { setupError.value = enrollmentError(error) })
+    .finally(() => { teachingLoading.value = false })
   loadCourses()
-  for (const [target, fetchRows] of [[teaching, listTeachingCourses], [templates, listCourseTemplates], [colleges, listColleges]]) {
+  for (const [target, fetchRows] of [[templates, listCourseTemplates], [colleges, listColleges]]) {
     fetchRows().then(rows => { target.value = rows }).catch(error => { setupError.value = enrollmentError(error) })
   }
 })
 </script>
 
 <style scoped>
-.course-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.course-heading h2 { margin: 0; }
-.form-error { color: var(--el-color-danger); }
-.course-code { font-weight: 600; letter-spacing: 0.5px; }
-.course-link { color: var(--el-color-primary); cursor: pointer; }
-.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.course-panel { container-type: inline-size; }
+.course-heading, .course-tabs, .filters, .title-line, .course-code, .details, .pager {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.course-heading, .pager { justify-content: space-between; }
+.course-tabs button {
+  background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 4px;
+  color: var(--el-text-color-regular); font: inherit; font-weight: 600; cursor: pointer;
+}
+.course-tabs button[aria-pressed=true] { color: var(--el-color-primary); border-color: currentColor; }
+.course-tabs span { font-size: 13px; padding: 2px 7px; background: var(--el-fill-color-light); border-radius: 12px; }
+.filters { margin: 16px 0; }
+.filters .el-input { flex: 1 1 200px; }
+.filters .el-select { width: 150px; }
+.course-list { min-height: 96px; }
+.course-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(225px, 33%) 155px;
+  gap: 20px; align-items: center; padding: 15px 4px; border-top: 1px solid var(--el-border-color-lighter);
+  overflow-wrap: anywhere;
+}
+.title-line h3 { margin: 0; font-size: 16px; line-height: 1.4; }
+.details, .course-code, .pager, .metrics dt { color: var(--el-text-color-secondary); font-size: 13px; }
+.details:not(:empty), .course-code { margin-top: 5px; }
+.course-code strong { color: var(--el-text-color-primary); font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+.metrics { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; }
+.metrics dd { margin: 6px 0 0; font-weight: 600; }
+.row-actions { display: grid; grid-template-columns: auto auto; gap: 10px; }
 .row-actions :deep(.el-button + .el-button) { margin-left: 0; }
-.table-tip { margin: 10px 0 0; font-size: var(--text-xs); color: var(--el-text-color-secondary); }
-:deep(.clickable-row) { cursor: pointer; }
+.pager { padding-top: 16px; border-top: 1px solid var(--el-border-color-lighter); }
+.pager :deep(.el-pagination) { max-width: 100%; flex-wrap: wrap; row-gap: 10px; }
+.form-error { color: var(--el-color-danger); }
+@container (max-width: 680px) {
+  .course-row { grid-template-columns: 1fr; gap: 14px; }
+  .metrics { text-align: left; }
+  .row-actions { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .pager :deep(.el-pagination__sizes) { width: 100%; margin: 0; }
+}
 </style>

@@ -34,7 +34,7 @@ Object.assign(s['ai-service'].environment,{AITUTOR_JAVA_INTERNAL_BASE_URL:'http:
 Object.assign(s['ai-service-sse'].environment,{JAVA_BASE_URL:'http://backend:8080',
       JWT_SECRET:jwt,
       INTERNAL_TOKEN:token,
-      LLM_API_KEY:'${LLM_API_KEY:-offline-demo}',
+      LLM_API_KEY:'',
       ROLE:'sse'})
 for(const key of ['backend','backend2']){
  s[key]={image:'aitutor-demo-java:1',depends_on:Object.fromEntries(['mysql','mongo','redis','kafka','minio-init'].map(k=>[k,{condition:k==='minio-init'?'service_completed_successfully':'service_healthy'}])),
@@ -59,6 +59,7 @@ for(const key of ['backend','backend2']){
       TZ:'Asia/Shanghai'},
  healthcheck:{test:['CMD-SHELL','nc -z 127.0.0.1 8080'],interval:'5s',timeout:'4s',retries:40}}
 }
+s.mysql.ports=['127.0.0.1:13307:3306']
 s.nginx={image:'aitutor-demo-web:1',ports:['127.0.0.1:18090:80'],depends_on:{backend:{condition:'service_healthy'},backend2:{condition:'service_healthy'}}}
 write('html/default.conf',read('nginx/nginx.conf').replace(/^#[^\n]*\n/gm,'').replace('server {',`upstream applications {
     zone applications 64k;

@@ -12,11 +12,11 @@ set "BACKUP=before-course-fix-%RANDOM%-%RANDOM%.sql"
 if exist "%BACKUP%" goto failed
 docker exec "%DB%" sh -c "MYSQL_PWD=$MYSQL_PASSWORD mysqldump -u$MYSQL_USER --single-transaction --no-tablespaces --set-gtid-purged=OFF ai_tutor" > "%BACKUP%" || goto failed
 echo Backup saved to %BACKUP%
-for %%F in (init\98-course-code.sql init\97-study-plan.sql) do (
+for %%F in (init\98-course-code.sql init\97-study-plan.sql init\99a-course-knowledge.sql init\99b-course-class.sql) do (
  docker exec -i "%DB%" sh -c "MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER ai_tutor" < "%%F" || goto failed
 )
-docker exec "%DB%" sh -c "MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER ai_tutor -e 'SELECT c.course_code FROM teacher_custom_course c LIMIT 0; SELECT custom_course_id FROM study_plan LIMIT 0'" || goto failed
-echo OK. Refresh the student page.
+docker exec "%DB%" sh -c "MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER ai_tutor -e 'SELECT c.course_code FROM teacher_custom_course c LIMIT 0; SELECT custom_course_id FROM study_plan LIMIT 0; SELECT custom_course_id FROM class_info LIMIT 0; SELECT custom_course_id FROM chapter LIMIT 0; SELECT custom_course_id FROM knowledge_point LIMIT 0'" || goto failed
+echo OK. Refresh the teacher and student pages.
 pause
 exit /b 0
 :failed

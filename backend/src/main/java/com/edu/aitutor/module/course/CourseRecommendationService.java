@@ -24,6 +24,7 @@ public class CourseRecommendationService {
         this.featureStore = featureStore;
     }
 
+    // ===== 【4.3 召回与排序｜开始】 ===== 从新课、热门课和感兴趣的学科中找候选课，去重排序后最多推荐 6 门。
     public List<PublishedCourse> recommend(long studentId, Integer subjectType) {
         Features features = featureStore.read(studentId);
         List<PublishedCourse> fresh = courses.recall(studentId, subjectType, null, null, false, RECALL_LIMIT);
@@ -67,7 +68,9 @@ public class CourseRecommendationService {
         }
         return result;
     }
+    // ===== 【4.3 召回与排序｜结束】 =====
 
+    // ===== 【4.4 学科打散｜开始】 ===== 未指定学科时，每个学科先选最多两门，名额有剩余再从暂缓的课程中补齐。
     private static List<PublishedCourse> diversify(List<PublishedCourse> ranked, boolean mixSubjects) {
         List<PublishedCourse> result = new ArrayList<>(RESULTS);
         List<PublishedCourse> deferred = new ArrayList<>();
@@ -84,13 +87,16 @@ public class CourseRecommendationService {
         result.addAll(deferred.subList(0, Math.min(deferred.size(), RESULTS - result.size())));
         return result;
     }
+    // ===== 【4.4 学科打散｜结束】 =====
 
+    // ===== 【4.5 推荐打分｜开始】 ===== 总分等于课程热度加学科兴趣分（最多 6 分）和近期点击表现分（最多 2 分）。
     private static double score(PublishedCourse course, Features features) {
         Item item = item(features, course);
         double momentum = Math.min(2, item.clicks5m() / (item.impressions5m() + 5.0) * 2);
         double interest = Math.min(6, features.subjects().getOrDefault(course.subjectType(), 0.0));
         return course.heat() + momentum + interest;
     }
+    // ===== 【4.5 推荐打分｜结束】 =====
 
     private static Item item(Features features, PublishedCourse course) {
         return features.items().getOrDefault(course.id(), Item.EMPTY);

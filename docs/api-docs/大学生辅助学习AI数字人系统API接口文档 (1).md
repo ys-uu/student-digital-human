@@ -389,7 +389,7 @@
 | `intro` | text | 否 | 课程简介，最多 2000 字符 |
 | `sourceCatalogId` | string | 否 | 可关联的课程主档 ID |
 
-**响应 data** 返回已保存课程及字符串 ID。`GET /api/v1/teacher/custom-courses` 返回当前教师最近创建的 20 门自建课。
+**响应 data** 返回已保存课程及字符串 ID。`GET /api/v1/teacher/custom-courses` 默认返回当前教师最近创建的 20 门自建课，传入 `all=true` 时返回该教师全部自建课，按创建 ID 降序排列，供前端筛选和分页。
 
 #### 4.3.1 课程发布、推荐和选择
 

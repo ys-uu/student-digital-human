@@ -82,8 +82,8 @@ public class CourseService {
         return courses.selectedCourses(studentId);
     }
 
-    public List<CustomCourseOverview> recentCustomCourses(long teacherId) {
-        return courses.recentCustomCourseOverviews(teacherId);
+    public List<CustomCourseOverview> customCourses(long teacherId, boolean all) {
+        return courses.customCourseOverviews(teacherId, all);
     }
 
     /** 自建课下的教学班列表（仅课程所属教师可查看） */
@@ -205,6 +205,7 @@ public class CourseService {
         return course;
     }
 
+    // ===== 【1.6 后端互动｜开始】 ===== 点赞、收藏、选课及取消操作先更新状态，只有状态改变才记一条行为。
     @Transactional
     public PublishedCourse react(long studentId, long courseId, ReactionType type, Reaction reaction) {
         if (courses.lockPublishedCourse(courseId) == null) {
@@ -227,6 +228,7 @@ public class CourseService {
                 courseId, studentId, type, active, changed > 0);
         return publishedCourse(studentId, courseId);
     }
+    // ===== 【1.6 后端互动｜结束】 =====
 
     private void requireActiveTemplate(long catalogId, long teacherId) {
         if (enrollment.lockActiveCatalog(catalogId) == null || enrollment.lockTeacherBinding(catalogId, teacherId) == null) {

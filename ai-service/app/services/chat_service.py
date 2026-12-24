@@ -73,6 +73,7 @@ async def stream(
     client_msg_id: str,
     user: CurrentUser,
     image_data_url: str | None = None,
+    api_key: str | None = None,
 ) -> AsyncIterator[str]:
     started = time.monotonic()
 
@@ -121,7 +122,7 @@ async def stream(
 
     # ---------- 3. 调上游模型，边收边转 ----------
     try:
-        async for item in llm_client.stream_chat_safe(messages, model=model, max_tokens=max_tokens):
+        async for item in llm_client.stream_chat_safe(messages, model=model, max_tokens=max_tokens, api_key=api_key):
             if "usage" in item:
                 usage = item["usage"]
                 continue
@@ -174,7 +175,11 @@ async def stream(
 
     # ---------- 4. 结果事件 ----------
     if fail_reason:
-        yield sse("error", {"code": CODE_AI_FAILED, "msg": "AI 调用失败，已切换兜底话术"})
+        message = {
+            "上游模型返回 401": "DeepSeek 密钥无效，请在「形象与情绪」中更新",
+            "上游模型返回 402": "DeepSeek 账户余额不足，请检查账户余额",
+        }.get(fail_reason, "AI 调用失败，请稍后重试")
+        yield sse("error", {"code": CODE_AI_FAILED, "msg": message})
         return
 
     yield sse("done", {

@@ -39,6 +39,7 @@ function getTrackingUser() {
   }
 }
 
+// ===== 【1.5 批量上报｜开始】 ===== 先把行为放进队列，满 10 条或每隔 5 秒发送，页面隐藏时也会尝试发送。
 /**
  * 业务埋点入口。
  * @param {string} eventType click / like / favorite / share / stay
@@ -91,6 +92,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) queueMicrotask(flushTracking)
 })
 window.addEventListener('pagehide', () => queueMicrotask(flushTracking))
+// ===== 【1.5 批量上报｜结束】 =====
 
 // ---- 自动采集 1：带 data-track 属性的元素点击 ----
 //   用法：<button data-track data-track-type="course" data-track-id="1">进入课程</button>

@@ -17,6 +17,8 @@
  *   event: done    data: {"messageId": 9101, "promptTokens": 320, ...}
  */
 import { currentTraceId, randomTraceId } from '@/utils/trace'
+import { useUserStore } from '@/stores/user'
+import { getDeepSeekKey } from '@/utils/deepSeekKey'
 
 /** 解析单个 SSE 事件块，返回 { event, data } */
 function parseBlock(block) {
@@ -69,11 +71,15 @@ export async function streamChat(sessionId, payload, handlers = {}) {
   } = handlers
 
   const url = `/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}/stream`
+  const account = useUserStore()
+  const apiKey = getDeepSeekKey(account.userInfo?.id || account.userInfo?.userId)
   const resp = await fetch(url, {
+    redirect: 'error',
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + token,
+      ...(apiKey ? { 'X-DeepSeek-Key': apiKey } : {}),
       // 链路追踪：与 utils/request.js 保持一致
       'X-Trace-Id': currentTraceId() || randomTraceId()
     },

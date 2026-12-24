@@ -46,6 +46,23 @@
 
     <!-- 右：配置表单 -->
     <section class="config-panel">
+      <div class="key-panel">
+        <div class="key-heading">
+          <label for="deepseek-key">DeepSeek API Key</label>
+          <el-tag size="small" :type="keySet ? 'success' : 'info'" role="status">
+            {{ keySet ? '本页已设置' : '未设置' }}
+          </el-tag>
+        </div>
+        <div class="key-controls">
+          <el-input id="deepseek-key" v-model="keyDraft" type="password" show-password
+            autocomplete="new-password" :maxlength="253" spellcheck="false"
+            :placeholder="keySet ? '输入新密钥以替换' : '粘贴 sk- 开头的密钥'"
+            @keyup.enter="applyKey" />
+          <el-button type="primary" :disabled="!keyDraft.trim()" @click="applyKey">应用</el-button>
+          <el-button :disabled="!keySet && !keyDraft" @click="removeKey">清除</el-button>
+        </div>
+        <p>仅在当前标签页使用，刷新或退出后清除。提问时由问答服务转发给 DeepSeek，费用由该密钥账户承担。</p>
+      </div>
 
       <el-form :model="form" label-width="88px" label-position="left">
         <el-form-item label="配置名">
@@ -110,6 +127,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { backToConsole } from '@/utils/consoleNav'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/stores/user'
+import { clearDeepSeekKey, getDeepSeekKey, setDeepSeekKey } from '@/utils/deepSeekKey'
 
 import { getAvatarConfig, updateAvatarConfig } from '@/api/aiChatApi'
 import {
@@ -171,6 +190,26 @@ const route = useRoute()
 //      并保留当时的会话与来源分组，用户改完形象能接着聊；
 //   2) 其余情况（工作台「形象与情绪」入口）→ 回工作台并带回来源分组。
 const cameFromChat = computed(() => route.query.from === 'ai-chat')
+
+const account = useUserStore()
+const accountId = computed(() => account.userInfo?.id || account.userInfo?.userId)
+const keyDraft = ref('')
+const keySet = computed(() => Boolean(getDeepSeekKey(accountId.value)))
+
+function applyKey() {
+  if (!accountId.value) return ElMessage.warning('请先登录')
+  if (!setDeepSeekKey(accountId.value, keyDraft.value.trim())) {
+    return ElMessage.warning('请检查密钥格式，应以 sk- 开头且不含空格')
+  }
+  keyDraft.value = ''
+  ElMessage.success('密钥已应用，下一次提问时验证')
+}
+
+function removeKey() {
+  keyDraft.value = ''
+  clearDeepSeekKey()
+  ElMessage.success('已清除本页密钥')
+}
 
 const backTarget = computed(() => {
   if (cameFromChat.value) {
@@ -388,6 +427,12 @@ onBeforeUnmount(() => {
 .preview-greeting { margin: 6px 0 0; font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.6; }
 
 /* ---------- 右：配置 ---------- */
+.key-panel { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--el-border-color-lighter); }
+.key-heading, .key-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.key-heading { font-weight: 600; margin-bottom: 10px; }
+.key-controls .el-input { flex: 1 1 200px; min-width: 0; }
+.key-controls .el-button + .el-button { margin-left: 0; }
+.key-panel p { margin: 8px 0 0; font-size: 12px; line-height: 1.65; color: var(--el-text-color-regular); }
 .config-panel {
   background: var(--color-surface);
   border-radius: 12px;
